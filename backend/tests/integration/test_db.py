@@ -6,7 +6,7 @@ PostgreSQL 16; in locale si puo' usare il container di docker compose.
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -158,3 +158,27 @@ def test_missing_event_must_be_estimated(repo: Repository) -> None:
                 "('X','V','missing','2026-01-01','sec_edgar','official',now(),false,now())"
             )
         )
+
+
+def test_large_batches_are_split(repo: Repository) -> None:
+    # Bilanci come quelli di Apple superano il limite di 65535 parametri di PostgreSQL
+    # se inseriti in un'unica istruzione: si inserisce a blocchi.
+    repo.upsert_source(sec_edgar.INFO)
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+    facts = [
+        Fact(
+            subject="CIK1",
+            metric=f"m{i % 7}",
+            value=Decimal(i),
+            unit=parse_xbrl_unit("USD"),
+            period=Period(type=PeriodType.INSTANT, end=date(2000, 1, 1) + timedelta(days=i)),
+            provenance=Provenance(
+                source_id="sec_edgar", nature=Nature.OFFICIAL, known_at=now, retrieved_at=now
+            ),
+        )
+        for i in range(5000)
+    ]
+    assert repo.add_facts(facts) == 5000
+    assert repo.add_facts(facts) == 0  # gia' presenti: nessun duplicato
+    assert repo.last_fact_end("CIK1", "m0") == date(2000, 1, 1) + timedelta(days=4998)
+    assert repo.last_fact_end("CIK1", "nessuna") is None

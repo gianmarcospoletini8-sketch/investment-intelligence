@@ -51,6 +51,8 @@ def metric_for(maturity: str) -> str:
 
 def parse_csv(text: str, maturity: str, clock: Clock = utcnow) -> FetchResult:
     retrieved_at = clock()
+    if not text.strip():
+        return FetchResult()  # nessuna osservazione nel periodo (fine settimana, festivi)
     metric = metric_for(maturity)
     reader = csv.DictReader(io.StringIO(text))
     missing_cols = {"TIME_PERIOD", "OBS_VALUE"} - set(reader.fieldnames or [])
@@ -118,5 +120,8 @@ class EcbYieldCurveAdapter:
                 "startPeriod": start.isoformat(),
                 "endPeriod": end.isoformat(),
             },
+            not_found_ok=True,
         )
+        if resp.status_code == 404:
+            return FetchResult()  # la BCE risponde 404 quando il periodo non ha dati
         return parse_csv(resp.text, maturity, self._clock)

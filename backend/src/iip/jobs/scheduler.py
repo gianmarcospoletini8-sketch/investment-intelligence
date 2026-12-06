@@ -108,13 +108,17 @@ def run_due(
     store: RunStore,
     now: Callable[[], datetime],
     tz: ZoneInfo = ROME,
+    force: bool = False,
 ) -> list[JobReport]:
     """Esegue ogni job per i giorni dovuti. Un errore ferma il recupero di quel job (i giorni
-    successivi restano da fare e verranno ritentati alla prossima esecuzione), non degli altri."""
+    successivi restano da fare e verranno ritentati alla prossima esecuzione), non degli altri.
+    Con ``force`` ogni job gira comunque per oggi, anche se oggi e' gia' andato a buon fine."""
     reports = []
     for spec in specs:
         today = now().astimezone(tz).date()
         p = plan(spec, store.last_ok(spec.name), today)
+        if force and today not in p.to_run:
+            p.to_run.append(today)
         rep = JobReport(job=spec.name)
         for d in p.unrecoverable:
             t = now()

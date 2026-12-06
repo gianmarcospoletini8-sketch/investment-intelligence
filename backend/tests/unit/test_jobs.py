@@ -107,6 +107,15 @@ class TestRunDue:
         assert store.last_ok("j") == date(2026, 11, 26)  # sara' ritentato
         assert rep[1].ran == [MON]  # gli altri job proseguono
 
+    def test_force_reruns_today(self) -> None:
+        store = seeded_store(MON)
+        ran: list[date] = []
+        job = spec(Mode.PER_DAY, lambda d: ran.append(d) or {})
+        run_due([job], store, at_mon_23)
+        assert ran == []  # oggi e' gia' fatto
+        run_due([job], store, at_mon_23, force=True)
+        assert ran == [MON]
+
     def test_snapshot_gaps_are_recorded(self) -> None:
         store = seeded_store(date(2026, 11, 26))
         run_due([spec(Mode.SNAPSHOT)], store, at_mon_23)
@@ -185,3 +194,12 @@ def test_stooq_antibot_page_is_reported() -> None:
 def test_example_watchlist_is_valid() -> None:
     wl = load_watchlist(Path(__file__).resolve().parents[3] / "config" / "watchlist.json")
     assert wl.instruments and all(i.sources for i in wl.instruments)
+
+
+def test_fetch_start_loads_history_then_only_new_days() -> None:
+    from iip.jobs.tasks import fetch_start
+
+    day = date(2026, 12, 7)
+    assert fetch_start(None, day, 5) == date(2021, 12, 7)
+    assert fetch_start(date(2026, 12, 4), day, 5) == date(2026, 12, 5)
+    assert fetch_start(day, day, 5) > day  # gia' aggiornato: niente da scaricare

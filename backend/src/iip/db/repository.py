@@ -37,6 +37,14 @@ from iip.db.schema import (
     QuarantineRow,
 )
 
+# PostgreSQL accetta al massimo 65535 parametri per istruzione: si inserisce a blocchi.
+CHUNK_ROWS = 1000
+
+
+def _chunks(rows: list[dict[str, Any]], size: int = CHUNK_ROWS) -> Iterable[list[dict[str, Any]]]:
+    for i in range(0, len(rows), size):
+        yield rows[i : i + size]
+
 
 class Repository:
     def __init__(self, session: Session):
@@ -64,6 +72,28 @@ class Repository:
         )
         self.s.execute(stmt)
         self._tiers[info.source_id] = info
+
+    def _insert_new(self, table: Any, rows: list[dict[str, Any]]) -> int:
+        """Inserisce a blocchi ignorando le righe gia' presenti; restituisce quante sono nuove."""
+        added = 0
+        for chunk in _chunks(rows):
+            stmt = insert(table).values(chunk).on_conflict_do_nothing().returning(table.id)
+            added += len(self.s.execute(stmt).all())
+        return added
+
+    def last_bar_date(self, instrument: str) -> date | None:
+        """Ultimo giorno di borsa salvato per lo strumento, da qualunque fonte."""
+        stmt = select(func.max(PriceBarRow.trade_date)).where(PriceBarRow.instrument == instrument)
+        result: date | None = self.s.execute(stmt).scalar_one_or_none()
+        return result
+
+    def last_fact_end(self, subject: str, metric: str) -> date | None:
+        """Fine dell'ultimo periodo salvato per una serie di fatti."""
+        stmt = select(func.max(FactRow.period_end)).where(
+            FactRow.subject == subject, FactRow.metric == metric
+        )
+        result: date | None = self.s.execute(stmt).scalar_one_or_none()
+        return result
 
     def _check_tier(self, source_id: str, nature: Nature) -> None:
         info = self._tiers.get(source_id)
@@ -98,10 +128,7 @@ class Repository:
                     quality=(quality or {}).get(i),
                 )
             )
-        if not rows:
-            return 0
-        stmt = insert(FactRow).values(rows).on_conflict_do_nothing().returning(FactRow.id)
-        return len(self.s.execute(stmt).all())
+        return self._insert_new(FactRow, rows)
 
     def add_bars(self, bars: Iterable[PriceBar], reconciliation: str) -> int:
         rows = []
@@ -127,10 +154,7 @@ class Repository:
                     adjustment=b.adjustment.value,
                 )
             )
-        if not rows:
-            return 0
-        stmt = insert(PriceBarRow).values(rows).on_conflict_do_nothing().returning(PriceBarRow.id)
-        return len(self.s.execute(stmt).all())
+        return self._insert_new(PriceBarRow, rows)
 
     def add_actions(self, actions: Iterable[CorporateAction]) -> int:
         rows = [
@@ -146,20 +170,12 @@ class Repository:
             )
             for a in actions
         ]
-        if not rows:
-            return 0
-        stmt = (
-            insert(CorporateActionRow)
-            .values(rows)
-            .on_conflict_do_nothing()
-            .returning(CorporateActionRow.id)
-        )
-        return len(self.s.execute(stmt).all())
+        return self._insert_new(CorporateActionRow, rows)
 
     def quarantine(self, items: Iterable[Quarantined]) -> int:
         rows = [q.model_dump() for q in items]
-        if rows:
-            self.s.execute(insert(QuarantineRow).values(rows))
+        for chunk in _chunks(rows):
+            self.s.execute(insert(QuarantineRow).values(chunk))
         return len(rows)
 
     def add_listing_events(self, events: Iterable[ListingEvent]) -> int:
@@ -182,10 +198,7 @@ class Repository:
                     retrieved_at=p.retrieved_at,
                 )
             )
-        if not rows:
-            return 0
-        stmt = insert(ListingEventRow).values(rows).on_conflict_do_nothing()
-        return len(self.s.execute(stmt.returning(ListingEventRow.id)).all())
+        return self._insert_new(ListingEventRow, rows)
 
     def listing_events_known_at(self, as_of: datetime) -> list[ListingEvent]:
         """Eventi di quotazione noti a ``as_of``, da passare a ``universe.universe_as_of``."""

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -54,6 +54,14 @@ def _store(repo: Repository, res: FetchResult) -> dict[str, int]:
         "quarantined": repo.quarantine(res.quarantined),
         "missing": res.missing,
     }
+
+
+def fetch_start(last: date | None, day: date, history_years: int) -> date:
+    """Primo giorno da scaricare: il giorno dopo l'ultimo salvato oppure, se non c'e' ancora
+    niente, ``history_years`` anni prima (cosi' la prima esecuzione carica lo storico)."""
+    if last is None:
+        return day - timedelta(days=round(365.25 * history_years))
+    return last + timedelta(days=1)
 
 
 def ingest_prices(
@@ -144,8 +152,13 @@ def build_jobs(
     # Cambi BCE: nessuna chiave necessaria.
     fx = ecb_fx.EcbFxAdapter()
 
+    years = settings.history_years
+
     def fx_job(repo: Repository, day: date) -> dict[str, Any]:
-        out = {q: _store(repo, fx.rates(q, day, day)) for q in watchlist.fx_quotes}
+        out: dict[str, Any] = {}
+        for q in watchlist.fx_quotes:
+            start = fetch_start(repo.last_fact_end(f"FX:EUR/{q}", "ecb_reference_rate"), day, years)
+            out[q] = _store(repo, fx.rates(q, start, day)) if start <= day else "aggiornato"
         return {"quotes": out}
 
     jobs.append(JobSpec("fx_ecb", Mode.PER_DAY, with_repo(fx_job)))
@@ -154,7 +167,11 @@ def build_jobs(
     yc = ecb_yc.EcbYieldCurveAdapter()
 
     def yc_job(repo: Repository, day: date) -> dict[str, Any]:
-        out = {m: _store(repo, yc.spot_rates(m, day, day)) for m in watchlist.ecb_yield_maturities}
+        out: dict[str, Any] = {}
+        for m in watchlist.ecb_yield_maturities:
+            last = repo.last_fact_end(ecb_yc.SUBJECT, ecb_yc.metric_for(m))
+            start = fetch_start(last, day, years)
+            out[m] = _store(repo, yc.spot_rates(m, start, day)) if start <= day else "aggiornato"
         return {"maturities": out}
 
     jobs.append(JobSpec("rates_ecb_yc", Mode.PER_DAY, with_repo(yc_job)))
@@ -175,12 +192,14 @@ def build_jobs(
         disabled.append("stooq: IIP_STOOQ_API_KEY mancante (Stooq oggi accetta solo browser)")
 
     def prices_job(repo: Repository, day: date) -> dict[str, Any]:
-        return {
-            "instruments": [
-                ingest_prices(repo, item, price_adapters, day, day, now)
-                for item in watchlist.instruments
-            ]
-        }
+        out = []
+        for item in watchlist.instruments:
+            start = fetch_start(repo.last_bar_date(item.id), day, years)
+            if start > day:
+                out.append({"instrument": item.id, "bars": 0, "note": "aggiornato"})
+                continue
+            out.append(ingest_prices(repo, item, price_adapters, start, day, now))
+        return {"instruments": out}
 
     jobs.append(JobSpec("prices", Mode.PER_DAY, with_repo(prices_job)))
 
@@ -189,7 +208,15 @@ def build_jobs(
         fr = fred.FredAdapter(settings.fred_api_key)
 
         def macro_job(repo: Repository, day: date) -> dict[str, Any]:
-            return {sid: _store(repo, fr.series(sid)) for sid in watchlist.fred_series}
+            out: dict[str, Any] = {}
+            for sid in watchlist.fred_series:
+                try:
+                    out[sid] = _store(repo, fr.series(sid))
+                except ProviderError as exc:  # una serie difettosa non blocca le altre
+                    out[sid] = {"error": str(exc)}
+            if out and all("error" in v for v in out.values()):
+                raise ProviderError(f"fred: nessuna serie scaricata ({out})")
+            return out
 
         jobs.append(JobSpec("macro_fred", Mode.LATEST, with_repo(macro_job)))
     else:
