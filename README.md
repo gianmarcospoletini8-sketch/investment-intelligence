@@ -22,7 +22,7 @@ Fondamentali e valutazione: [`docs/METHODOLOGY-valutazione.md`](docs/METHODOLOGY
 | Adapter: SEC EDGAR, FRED/ALFRED, tassi BCE, Tiingo | fatto, testati su dati sintetici |
 | Adapter Stooq, yfinance, bilanci ESEF (filings.xbrl.org), ESMA FIRDS, elenchi SEC | fatto, testati su dati sintetici |
 | Universo point-in-time (contro il survivorship bias) | fatto: eventi ufficiali + istantanee |
-| Verifica delle fonti reali al primo avvio (formati, chiave Stooq) | da fare sul computer personale |
+| Verifica delle fonti reali al primo avvio (`iip check-sources`) | fatta il 6/12/2026: tutte OK tranne Stooq, che oggi accetta solo browser |
 | Job notturni con recupero dei giorni persi, backup cifrati (ADR 0006) | fatto |
 | Bilanci normalizzati US-GAAP/IFRS e indici, comando `iip fondamentali` (ADR 0007) | fatto, Fase 1 |
 | WACC, beta, DCF, scenari Bear/Base/Bull, sensitivita', DCF inverso | fatto, Fase 1 (motori) |

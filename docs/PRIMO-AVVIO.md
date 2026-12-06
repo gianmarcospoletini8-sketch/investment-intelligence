@@ -24,7 +24,7 @@ cd investment-intelligence
 | SEC | nessuna chiave: basta nome ed email | `IIP_SEC_USER_AGENT="Nome Cognome tua@email"` |
 | FRED | https://fred.stlouisfed.org/docs/api/api_key.html | `IIP_FRED_API_KEY` |
 | Tiingo | registrazione su https://www.tiingo.com, poi pagina API | `IIP_TIINGO_TOKEN` |
-| Stooq | https://stooq.com/q/d/?s=spy.us&get_apikey | `IIP_STOOQ_API_KEY` |
+| Stooq | oggi non disponibile per i programmi (controllo anti-robot): lasciare vuoto | `IIP_STOOQ_API_KEY` |
 
 BCE, ESMA, filings.xbrl.org e Yahoo non richiedono chiavi.
 
@@ -57,12 +57,12 @@ docker compose run --rm api alembic upgrade head
 docker compose run --rm worker iip check-sources
 ```
 
-Ogni riga dice `OK` o `ERR` per una fonte. **Copia l'output e incollalo nella chat del
-progetto**: serve a verificare i punti che dall'ambiente di sviluppo non si potevano provare
-(formato delle risposte, parametro della chiave Stooq, rettifica dei prezzi Stooq).
+Ogni riga dice `OK` o `ERR` per una fonte, oppure `--` per una fonte disattivata di proposito.
+Se qualche riga dice `ERR`, **copia l'output e incollalo nella chat del progetto**.
 
-Se la riga di Stooq indica `rettifica dedotta: raw` o `split_dividend`, scrivi quel valore in
-`.env` alla voce `IIP_STOOQ_ADJUSTMENT`.
+Stooq risulta `--`: dal 2026 risponde ai programmi con un controllo anti-robot pensato per i
+browser, e quel controllo non va aggirato. I prezzi arrivano da Yahoo e Tiingo; per i titoli
+europei, senza Stooq, resta solo Yahoo e non c'e' una seconda fonte di confronto.
 
 ## 7. Avvio definitivo
 
@@ -79,6 +79,22 @@ giorni eseguiti, quelli falliti (ritentati la volta dopo) e quelli non recuperab
 I backup cifrati finiscono nella cartella `backups/` del progetto: gli ultimi 14 giorni piu'
 il primo di ogni mese per 12 mesi. Copia periodicamente quella cartella su un disco esterno
 o su un servizio cloud: un backup sullo stesso disco non protegge da un guasto del disco.
+
+Se la cartella del progetto e' sincronizzata (OneDrive, Dropbox...) e preferisci tenere i
+backup fuori da li', crea accanto a `docker-compose.yml` un file
+`docker-compose.override.yml` che li sposta in un volume Docker:
+
+```yaml
+services:
+  worker:
+    volumes:
+      - backups:/backups
+volumes:
+  backups:
+```
+
+In questo caso per copiarli altrove: `docker compose cp worker:/backups ./copia-backup`
+(con il worker avviato).
 
 Ripristino:
 

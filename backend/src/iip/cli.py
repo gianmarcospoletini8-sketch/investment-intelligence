@@ -139,7 +139,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "check-sources":
         results = check_all(settings, _now().date())
         for c in results:
-            print(f"{'OK ' if c.ok else 'ERR'} {c.source:14} {c.detail}")  # noqa: T201
+            print(f"{c.label} {c.source:14} {c.detail}")  # noqa: T201
         return 0 if all(c.ok for c in results) else 1
     if args.cmd in ("fondamentali", "valuta"):
         # Fine della giornata indicata: vale cio' che era noto entro quel giorno.

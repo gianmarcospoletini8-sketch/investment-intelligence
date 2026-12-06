@@ -5,7 +5,13 @@ storici (stooq.com/q/d/?s=spy.us&get_apikey). URL di download: https://stooq.com
 con i parametri ``s`` (simbolo, es. 'eni.it'), ``i=d`` (giornaliero), ``d1``/``d2`` (date
 AAAAMMGG). Colonne: Date, Open, High, Low, Close, Volume.
 
-DA VERIFICARE al primo avvio reale (dall'ambiente di sviluppo Stooq non e' raggiungibile):
+VERIFICA DEL 6 DICEMBRE 2026 dal computer personale: a un client che non e' un browser
+/q/d/l/ risponde con una pagina HTML di controllo anti-robot (JavaScript, proof of work) e la
+pagina della chiave non mostra alcuna chiave. Il controllo non va aggirato: la fonte resta
+disattivata (``check-sources`` la segnala come non disponibile) finche' Stooq non offre un
+accesso per programmi.
+
+Punti ancora aperti, se l'accesso tornera' possibile:
 - il nome del parametro della chiave (configurabile, predefinito 'apikey');
 - se le chiusure sono rettificate per split e dividendi: finche' non e' verificato le barre
   sono marcate ``PriceAdjustment.UNKNOWN`` e non vengono confrontate con altre fonti.
@@ -62,7 +68,9 @@ def parse_csv(
     retrieved_at = clock()
     head = text.lstrip()[:200].lower()
     if head.startswith("<") or "access denied" in head:
-        raise ProviderError("stooq: risposta HTML invece di CSV (chiave mancante o limite)")
+        raise ProviderError(
+            "stooq: risposta HTML invece di CSV (controllo anti-robot, chiave mancante o limite)"
+        )
     if head.startswith("no data") or not head:
         return FetchResult()
     reader = csv.DictReader(io.StringIO(text))

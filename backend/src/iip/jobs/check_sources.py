@@ -38,6 +38,18 @@ class CheckResult:
     source: str
     ok: bool
     detail: str
+    # Fonte disattivata di proposito: non e' un errore e non cambia l'esito del comando.
+    skipped: bool = False
+
+    @property
+    def label(self) -> str:
+        return "-- " if self.skipped else ("OK " if self.ok else "ERR")
+
+
+STOOQ_UNAVAILABLE = (
+    "non disponibile: dal 2026 Stooq accetta solo browser (controllo anti-robot); "
+    "i prezzi arrivano da Yahoo e Tiingo"
+)
 
 
 def infer_adjustment(
@@ -125,7 +137,7 @@ def check_all(settings: Settings, today: date) -> list[CheckResult]:
     if settings.stooq_api_key:
         out.append(_check("stooq", lambda: _stooq_probe(settings, today)))
     else:
-        out.append(CheckResult("stooq", False, "IIP_STOOQ_API_KEY mancante"))
+        out.append(CheckResult("stooq", True, STOOQ_UNAVAILABLE, skipped=True))
     return out
 
 
