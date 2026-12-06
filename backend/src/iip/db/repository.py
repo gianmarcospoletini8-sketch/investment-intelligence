@@ -381,11 +381,19 @@ class Repository:
     def calc_run(self, run_id: int) -> CalcRun | None:
         return self.s.get(CalcRun, run_id)
 
-    def calc_runs(self, limit: int = 50, model_name: str | None = None) -> list[CalcRun]:
-        """Ultimi calcoli registrati, dal piu' recente."""
+    def calc_runs(
+        self, limit: int = 50, model_name: str | None = None, instrument: str | None = None
+    ) -> list[CalcRun]:
+        """Ultimi calcoli registrati, dal piu' recente; il titolo e' quello della valutazione
+        (params.instrument) o il titolo analizzato nei multipli (params.target.instrument)."""
         q = select(CalcRun).order_by(CalcRun.id.desc()).limit(limit)
         if model_name:
             q = q.where(CalcRun.model_name == model_name)
+        if instrument:
+            q = q.where(
+                (CalcRun.params["instrument"].astext == instrument)
+                | (CalcRun.params["target"]["instrument"].astext == instrument)
+            )
         return list(self.s.scalars(q))
 
     def save_ai_analysis(self, row: AiAnalysisRow) -> int:

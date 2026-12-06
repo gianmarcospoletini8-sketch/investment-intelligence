@@ -74,7 +74,33 @@ docker compose logs -f worker     # Ctrl+C per uscire dai log
 Il worker esegue subito i job dovuti e poi aspetta le 23:00. Nei log trovi, per ogni job, i
 giorni eseguiti, quelli falliti (ritentati la volta dopo) e quelli non recuperabili.
 
-## 8. Backup
+## 8. Interfaccia web
+
+Con `docker compose up -d` parte anche l'interfaccia. Apri nel browser:
+
+**http://localhost:3000**
+
+Trovi i titoli della watchlist; per ognuno il grafico dei prezzi, bilanci e indici, la
+valutazione (pulsante "Calcola la valutazione"), i multipli e l'analista AI. E' visibile
+solo dal tuo computer.
+
+L'analista AI e' facoltativo e a pagamento a consumo: per accenderlo segui
+[`ANALISTA-AI.md`](ANALISTA-AI.md).
+
+### Aggiornare a una nuova versione
+
+Dal Prompt dei comandi, nella cartella del progetto:
+
+```bash
+git pull
+docker compose build
+docker compose run --rm api alembic upgrade head
+docker compose up -d
+```
+
+Il terzo comando aggiorna le tabelle del database senza toccare i dati gia' salvati.
+
+## 9. Backup
 
 I backup cifrati finiscono nella cartella `backups/` del progetto: gli ultimi 14 giorni piu'
 il primo di ogni mese per 12 mesi. Copia periodicamente quella cartella su un disco esterno

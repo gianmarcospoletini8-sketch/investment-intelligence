@@ -110,6 +110,9 @@ def test_valuation_history_and_analysis(client: TestClient) -> None:
     run_id = r.json()["calc_run_id"]
     runs = client.get("/api/v1/calc-runs").json()
     assert runs[0]["id"] == run_id and runs[0]["instrument"] == "EXMPL"
+    mine = client.get("/api/v1/calc-runs", params={"instrument": "EXMPL", "model": "dcf_fcff"})
+    assert [x["id"] for x in mine.json()] == [run_id]
+    assert client.get("/api/v1/calc-runs", params={"instrument": "ALTRO"}).json() == []
     assert client.get(f"/api/v1/calc-runs/{run_id}").json()["output"]["currency"] == "USD"
 
     a = client.post("/api/v1/analyst", json={"calc_run_id": run_id})

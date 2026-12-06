@@ -1,0 +1,34 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: "Investment Intelligence",
+  description: "Piattaforma personale di ricerca sugli investimenti",
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="it">
+      <body>
+        <header className="top">
+          <Link href="/" className="brand">
+            Investment Intelligence
+          </Link>
+          <nav>
+            <Link href="/">Titoli</Link>
+            <Link href="/calcoli">Storico calcoli</Link>
+          </nav>
+        </header>
+        <main>
+          {children}
+          <p className="disclaimer">
+            Strumento di ricerca e supporto alle decisioni. Non costituisce consulenza finanziaria e non
+            garantisce rendimenti. Ogni numero mostra la sua natura (dato ufficiale o osservato, calcolo,
+            ipotesi) e la sua fonte.
+          </p>
+        </main>
+      </body>
+    </html>
+  );
+}

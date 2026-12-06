@@ -202,14 +202,13 @@ def multiples(
 
 def _run_summary(r: CalcRun) -> dict[str, Any]:
     params = r.params or {}
-    out = r.output or {}
-    instrument = params.get("instrument") or (out.get("target") or {}).get("name")
+    instrument = params.get("instrument") or (params.get("target") or {}).get("instrument")
     return {
         "id": r.id,
         "model_name": r.model_name,
         "model_version": r.model_version,
         "instrument": instrument,
-        "as_of": params.get("as_of") or out.get("as_of"),
+        "as_of": params.get("as_of"),
         "started_at": r.started_at.isoformat(),
         "status": r.status,
     }
@@ -220,8 +219,9 @@ def calc_runs(
     session: SessionDep,
     limit: Annotated[int, Query(ge=1, le=500)] = 50,
     model: str | None = None,
+    instrument: str | None = None,
 ) -> list[dict[str, Any]]:
-    return [_run_summary(r) for r in Repository(session).calc_runs(limit, model)]
+    return [_run_summary(r) for r in Repository(session).calc_runs(limit, model, instrument)]
 
 
 @app.get("/api/v1/calc-runs/{run_id}")

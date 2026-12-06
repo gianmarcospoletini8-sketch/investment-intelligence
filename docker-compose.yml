@@ -28,6 +28,15 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
 
+  # Interfaccia web: aprire http://localhost:3000 nel browser.
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:3000:3000"
+
   # Aggiornamenti notturni: parte con Docker (quindi con il computer), recupera i giorni
   # persi e poi lavora ogni sera alle 23:00 ora italiana, backup compreso.
   worker:
