@@ -1,0 +1,50 @@
+# Metodologia: fondamentali e valutazione (Fase 1)
+
+> Strumento di ricerca. I valori sono la conseguenza di ipotesi esplicite, non prezzi obiettivo
+> e non consulenza finanziaria.
+
+## 1. Bilanci normalizzati
+- Ingresso: fatti noti alla data `as_of` (vista as-of). Un bilancio depositato dopo `as_of`,
+  o una riesposizione successiva, non e' visibile.
+- Esercizio: periodo annuale che termina alla data di chiusura; stato patrimoniale alla stessa data.
+- Voci derivate (natura `derived`): utile lordo (se non riportato) = ricavi - costo del venduto;
+  EBITDA = risultato operativo + ammortamenti; free cash flow = flusso operativo - capex;
+  debito totale = debito a breve + debito a lungo; debito netto = debito totale - liquidita';
+  patrimonio totale (se non riportato) = patrimonio della capogruppo + minoranze.
+- Controlli: segni anomali (es. capex negativo), attivo diverso da passivo + patrimonio oltre l'1%,
+  versioni discordanti dello stesso dato, valute escluse. Sono avvisi, i dati non vengono corretti.
+
+## 2. Indici
+| Indice | Formula | Vuoto quando |
+| --- | --- | --- |
+| Margini lordo, operativo, EBITDA, netto, FCF | voce / ricavi | ricavi non positivi |
+| ROE | utile netto / media patrimonio capogruppo | manca l'anno precedente; patrimonio negativo |
+| ROA | utile netto / media totale attivo | manca l'anno precedente |
+| Aliquota effettiva | imposte / utile ante imposte | utile ante imposte non positivo; fuori 0-50% |
+| ROIC | risultato operativo * (1 - aliquota effettiva) / media(patrimonio + debito netto) | come sopra |
+| Current ratio | attivo corrente / passivo corrente | |
+| Debito / patrimonio | debito totale / patrimonio capogruppo | patrimonio negativo |
+| Debito netto / EBITDA | | EBITDA non positivo |
+| Copertura interessi | risultato operativo / oneri finanziari | |
+| Payout | dividendi pagati / utile netto | utile non positivo |
+| Crescita ricavi, EPS | anno / anno precedente - 1 | esercizi non consecutivi; base non positiva |
+
+## 3. Costo del capitale
+- Costo del capitale proprio (CAPM) = tasso privo di rischio + beta * premio per il rischio
+  azionario (+ premio paese facoltativo).
+- Beta da regressione dei rendimenti sull'indice (almeno 24 osservazioni) e beta rettificato di
+  Blume = 2/3 beta + 1/3. I rendimenti vanno calcolati su prezzi rettificati in modo omogeneo.
+- WACC con pesi di mercato per il capitale proprio e valore contabile per il debito
+  (approssimazione dichiarata nei risultati).
+
+## 4. DCF
+- Per ogni anno: ricavi * (1 + crescita); EBIT = ricavi * margine; NOPAT = EBIT * (1 - aliquota)
+  (nessuno scudo fiscale sulle perdite); reinvestimento = aumento dei ricavi / (ricavi su capitale);
+  FCFF = NOPAT - reinvestimento. Sconto al WACC, convenzione di meta' anno predefinita.
+- Valore terminale: FCFF(n+1) / (WACC - g), con FCFF(n+1) = NOPAT(n+1) * (1 - g / ROIC terminale).
+  Vincoli: g almeno 0,5 punti sotto il WACC. Avvisi: g oltre il 4%, valore terminale oltre il 75%.
+- Valore del capitale = valore d'impresa - debito netto - minoranze - altri debiti scelti.
+- Scenari Bear/Base/Bull, tabella di sensitivita' WACC x g, DCF inverso (crescita costante dei
+  ricavi che giustifica il prezzo di mercato, a parita' delle altre ipotesi).
+- Valori storici di riferimento (mediane degli ultimi 5 esercizi: margine, aliquota, ricavi su
+  capitale; crescita composta dei ricavi) per ancorare le ipotesi: sono dati, non previsioni.

@@ -8,3 +8,4 @@
 | 0004 | [Python calcola, Claude interpreta](0004-python-calcola-claude-interpreta.md) | accettata, Fase 2 |
 | 0005 | [Universo point-in-time ricostruito da eventi](0005-universo-point-in-time.md) | accettata |
 | 0006 | [Job notturni con recupero e backup cifrati](0006-job-notturni-e-backup.md) | accettata |
+| 0007 | [Bilanci normalizzati e motori di valutazione](0007-fondamentali-e-valutazione.md) | accettata |

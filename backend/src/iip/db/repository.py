@@ -9,7 +9,9 @@ from sqlalchemy import text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from iip.core.periods import Period, PeriodType
 from iip.core.provenance import Nature, Provenance, check_nature_against_tier
+from iip.core.units import Unit, UnitKind
 from iip.dal.contracts import ProviderInfo
 from iip.dal.models import CorporateAction, Fact, PriceBar, Quarantined
 from iip.dal.universe import ListingEvent, ListingEventType
@@ -214,3 +216,52 @@ class Repository:
         )
         rows = self.s.execute(sql, {"subject": subject, "metric": metric, "as_of": as_of})
         return [dict(r._mapping) for r in rows]
+
+    def subject_facts_as_of(
+        self, subject: str, metrics: Iterable[str], as_of: datetime
+    ) -> list[Fact]:
+        """Per un soggetto, l'ultima versione nota a ``as_of`` di ogni grandezza indicata,
+        per ogni periodo, unita' e fonte. E' l'ingresso dei motori di calcolo."""
+        if as_of.tzinfo is None:
+            raise ValueError("as_of deve avere un fuso orario")
+        sql = text(
+            """
+            SELECT DISTINCT ON (metric, period_type, period_start, period_end, unit_label,
+                                source_id)
+                   subject, metric, value, unit_kind, unit_label, unit_scale, currency,
+                   period_type, period_start, period_end, nature, source_id, source_ref,
+                   known_at, known_at_is_estimated, retrieved_at
+              FROM fact
+             WHERE subject = :subject AND metric = ANY(:metrics) AND known_at <= :as_of
+             ORDER BY metric, period_type, period_start, period_end, unit_label, source_id,
+                      known_at DESC
+            """
+        )
+        rows = self.s.execute(
+            sql, {"subject": subject, "metrics": sorted(set(metrics)), "as_of": as_of}
+        )
+        return [
+            Fact(
+                subject=r.subject,
+                metric=r.metric,
+                value=r.value,
+                unit=Unit(
+                    kind=UnitKind(r.unit_kind),
+                    currency=r.currency,
+                    scale=r.unit_scale,
+                    label=r.unit_label,
+                ),
+                period=Period(
+                    type=PeriodType(r.period_type), start=r.period_start, end=r.period_end
+                ),
+                provenance=Provenance(
+                    source_id=r.source_id,
+                    source_ref=r.source_ref,
+                    nature=Nature(r.nature),
+                    known_at=r.known_at,
+                    known_at_is_estimated=r.known_at_is_estimated,
+                    retrieved_at=r.retrieved_at,
+                ),
+            )
+            for r in rows
+        ]

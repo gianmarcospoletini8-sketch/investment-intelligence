@@ -92,5 +92,6 @@ docker compose run --rm worker iip restore /backups/<nome-file>
 | --- | --- |
 | `docker compose run --rm worker iip run-jobs` | esegue subito i job dovuti |
 | `docker compose run --rm worker iip backup` | backup immediato |
+| `docker compose run --rm worker iip fondamentali CIK0000320193` | bilanci normalizzati e indici in JSON (aggiungere `--as-of AAAA-MM-GG` per vedere solo cio' che era noto a quella data) |
 | `docker compose down` | ferma tutto (i dati restano) |
 | http://127.0.0.1:8000/docs | API locale |

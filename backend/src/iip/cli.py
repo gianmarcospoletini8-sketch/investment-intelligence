@@ -4,22 +4,31 @@
 - ``run-jobs``: esegue una volta i job dovuti, recuperando i giorni persi.
 - ``worker``: esegue i job all'avvio e poi ogni sera alle 23:00 (ora italiana).
 - ``backup`` / ``restore FILE``: backup cifrato e ripristino.
+- ``fondamentali SOGGETTO [--as-of AAAA-MM-GG]``: bilanci normalizzati, indici e valori
+  storici di riferimento in JSON, con i soli dati noti alla data indicata.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import sys
 import time
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+from datetime import time as dtime
 from pathlib import Path
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from iip.config import Settings
+from iip.db.repository import Repository
 from iip.db.runs import DbRunStore
+from iip.engines.fundamentals.concepts import ALL_CONCEPTS
+from iip.engines.fundamentals.ratios import compute_ratios
+from iip.engines.fundamentals.statements import build_history
+from iip.engines.valuation.bridge import reference_metrics
 from iip.jobs import backup
 from iip.jobs.check_sources import check_all
 from iip.jobs.scheduler import next_run_at, run_due
@@ -64,6 +73,22 @@ def _worker(settings: Settings) -> None:
         _run_once(settings)
 
 
+def fundamentals_report(settings: Settings, subject: str, as_of: datetime) -> dict[str, object]:
+    engine = create_engine(settings.database_url, pool_pre_ping=True)
+    try:
+        with sessionmaker(engine)() as session:
+            facts = Repository(session).subject_facts_as_of(subject, ALL_CONCEPTS, as_of)
+    finally:
+        engine.dispose()
+    history = build_history(facts, subject, as_of)
+    return {
+        "avvertenza": "Strumento di ricerca, non consulenza finanziaria.",
+        "bilanci": history.model_dump(mode="json"),
+        "indici": [r.model_dump(mode="json") for r in compute_ratios(history)],
+        "riferimenti_storici": reference_metrics(history).model_dump(mode="json"),
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     parser = argparse.ArgumentParser(prog="iip")
@@ -74,6 +99,9 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("backup")
     r = sub.add_parser("restore")
     r.add_argument("file", type=Path)
+    f = sub.add_parser("fondamentali")
+    f.add_argument("subject", help="es. CIK0000320193 oppure il LEI per gli emittenti ESEF")
+    f.add_argument("--as-of", type=date.fromisoformat, default=None)
     args = parser.parse_args(argv)
     settings = Settings()
     if args.cmd == "check-sources":
@@ -81,6 +109,14 @@ def main(argv: list[str] | None = None) -> int:
         for c in results:
             print(f"{'OK ' if c.ok else 'ERR'} {c.source:14} {c.detail}")  # noqa: T201
         return 0 if all(c.ok for c in results) else 1
+    if args.cmd == "fondamentali":
+        # Fine della giornata indicata: vale cio' che era noto entro quel giorno.
+        as_of = (
+            datetime.combine(args.as_of, dtime(23, 59, 59), tzinfo=UTC) if args.as_of else _now()
+        )
+        report = fundamentals_report(settings, args.subject, as_of)
+        print(json.dumps(report, indent=2, ensure_ascii=False))  # noqa: T201
+        return 0
     if args.cmd == "run-jobs":
         return _run_once(settings)
     if args.cmd == "worker":
