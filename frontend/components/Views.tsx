@@ -1,0 +1,178 @@
+"use client";
+
+import type { Data } from "plotly.js";
+import Chart, { AXIS, SERIES_1 } from "@/components/Plot";
+import { Warnings } from "@/components/bits";
+import type { Comparables, Fundamentals, Prices } from "@/lib/api";
+import { money, multiple, num, pct } from "@/lib/format";
+
+export function PriceChart({ p }: { p: Prices }) {
+  if (!p.dates.length) {
+    return (
+      <div className="notice">
+        Nessun prezzo validato per {p.instrument}. Gli aggiornamenti notturni lo scaricano se il titolo e' nella
+        watchlist.
+      </div>
+    );
+  }
+  return (
+    <>
+      <Chart
+        data={[
+          {
+            type: "scatter",
+            mode: "lines",
+            x: p.dates,
+            y: p.close,
+            line: { color: SERIES_1, width: 2 },
+            hovertemplate: `%{x|%d/%m/%Y}: %{y:,.2f} ${p.currency ?? ""}<extra></extra>`,
+            name: "Chiusura",
+          } as Data,
+        ]}
+        layout={{
+          height: 300,
+          hovermode: "x unified",
+          xaxis: { ...AXIS, type: "date", showspikes: true, spikemode: "across", spikethickness: 1, spikecolor: "#999" },
+          yaxis: { ...AXIS, title: { text: p.currency ?? "" } },
+          showlegend: false,
+        }}
+      />
+      <p className="small muted">
+        Fonte {p.source} ({p.adjustment === "raw" ? "prezzi non rettificati" : `rettifica: ${p.adjustment}`}), ultimo
+        dato {p.last_date}. Fonti disponibili: {p.available_sources.join(", ")}.
+      </p>
+    </>
+  );
+}
+
+const RATIO_LABEL: Record<string, string> = {
+  revenue_growth: "Crescita dei ricavi",
+  eps_growth: "Crescita dell'utile per azione",
+  gross_margin: "Margine lordo",
+  operating_margin: "Margine operativo",
+  ebitda_margin: "Margine EBITDA",
+  net_margin: "Margine netto",
+  fcf_margin: "Margine free cash flow",
+  roe: "ROE",
+  roa: "ROA",
+  roic: "ROIC",
+  asset_turnover: "Rotazione dell'attivo",
+  current_ratio: "Indice di liquidita'",
+  debt_to_equity: "Debito / patrimonio",
+  net_debt_to_ebitda: "Debito netto / EBITDA",
+  interest_coverage: "Copertura degli interessi",
+  payout_ratio: "Payout",
+  effective_tax_rate: "Aliquota effettiva",
+};
+const RATIO_NOT_PERCENT = new Set(["current_ratio", "debt_to_equity", "net_debt_to_ebitda", "interest_coverage", "asset_turnover"]);
+
+export function FundamentalsView({ f }: { f: Fundamentals }) {
+  const years = [...new Set(f.indici.map((r) => r.fiscal_year_end))].sort().slice(-5);
+  const names = [...new Set(f.indici.map((r) => r.name))];
+  const get = (n: string, y: string) => f.indici.find((r) => r.name === n && r.fiscal_year_end === y);
+  if (!years.length) return <div className="notice">Nessun bilancio annuale noto per questo emittente alla data.</div>;
+  return (
+    <>
+      <div style={{ overflowX: "auto" }}>
+        <table className="small">
+          <thead>
+            <tr>
+              <th>Indice (esercizio chiuso il)</th>
+              {years.map((y) => (
+                <th key={y} className="num">
+                  {y}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {names.map((n) => (
+              <tr key={n}>
+                <td title={get(n, years.at(-1)!)?.formula}>{RATIO_LABEL[n] ?? n}</td>
+                {years.map((y) => {
+                  const r = get(n, y);
+                  const v = r?.value === null || r?.value === undefined ? null : Number(r.value);
+                  return (
+                    <td key={y} className="num" title={r?.reason ?? r?.formula}>
+                      {v === null ? <span className="muted">n.d.</span> : RATIO_NOT_PERCENT.has(n) ? num(v, 2) : pct(v)}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="small muted">
+        Bilanci ufficiali (SEC EDGAR o ESEF), in {f.bilanci.currency}. Passa il mouse su un indice per la formula, su
+        &quot;n.d.&quot; per il motivo.
+      </p>
+      <Warnings items={f.bilanci.warnings} title="Avvisi sui bilanci" />
+    </>
+  );
+}
+
+const MULT_LABEL: Record<string, string> = {
+  p_e: "P/E",
+  p_b: "P/B",
+  p_fcf: "P/FCF",
+  ev_ebitda: "EV/EBITDA",
+  ev_sales: "EV/Vendite",
+};
+
+export function MultiplesView({ c }: { c: Comparables }) {
+  const ms = Object.keys(c.stats);
+  return (
+    <>
+      <p className="muted small">
+        Calcolo n. {c.calc_run_id} · {c.peers.length} concorrenti ({c.peers.map((p) => p.name).join(", ")}) · valori in{" "}
+        {c.target.currency}
+      </p>
+      <table className="small">
+        <thead>
+          <tr>
+            <th>Multiplo</th>
+            <th className="num">{c.target.name}</th>
+            <th className="num">Concorrenti: 1° quartile</th>
+            <th className="num">Mediana</th>
+            <th className="num">3° quartile</th>
+            <th className="num">Valore per azione alla mediana</th>
+            <th className="num">Differenza dal prezzo</th>
+          </tr>
+        </thead>
+        <tbody>
+          {ms.map((m) => {
+            const st = c.stats[m];
+            const iv = c.implied[m];
+            return (
+              <tr key={m}>
+                <td>{MULT_LABEL[m] ?? m}</td>
+                <td className="num" title={c.target.values[m]?.reason ?? undefined}>
+                  {multiple(c.target.values[m]?.value)}
+                </td>
+                <td className="num">{multiple(st.q1)}</td>
+                <td className="num" title={st.reason ?? undefined}>
+                  {multiple(st.median)}
+                </td>
+                <td className="num">{multiple(st.q3)}</td>
+                <td className="num" title={iv?.reason ?? undefined}>
+                  {money(iv?.mid, c.target.currency)}
+                </td>
+                <td className="num">{pct(c.upside_at_median[m])}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {Object.keys(c.excluded).length ? (
+        <p className="small muted">
+          Esclusi:{" "}
+          {Object.entries(c.excluded)
+            .map(([k, v]) => `${k} (${v})`)
+            .join("; ")}
+        </p>
+      ) : null}
+      <Warnings items={c.warnings} title="Avvisi del confronto" />
+    </>
+  );
+}

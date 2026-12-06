@@ -6,9 +6,10 @@ import hashlib
 import json
 from collections.abc import Iterable
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import text
+from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -26,6 +27,7 @@ from iip.dal.models import (
 )
 from iip.dal.universe import ListingEvent, ListingEventType
 from iip.db.schema import (
+    AiAnalysisRow,
     CalcRun,
     CorporateActionRow,
     DataSource,
@@ -375,3 +377,45 @@ class Repository:
         self.s.add(row)
         self.s.flush()
         return row.id
+
+    def calc_run(self, run_id: int) -> CalcRun | None:
+        return self.s.get(CalcRun, run_id)
+
+    def calc_runs(
+        self, limit: int = 50, model_name: str | None = None, instrument: str | None = None
+    ) -> list[CalcRun]:
+        """Ultimi calcoli registrati, dal piu' recente; il titolo e' quello della valutazione
+        (params.instrument) o il titolo analizzato nei multipli (params.target.instrument)."""
+        q = select(CalcRun).order_by(CalcRun.id.desc()).limit(limit)
+        if model_name:
+            q = q.where(CalcRun.model_name == model_name)
+        if instrument:
+            q = q.where(
+                (CalcRun.params["instrument"].astext == instrument)
+                | (CalcRun.params["target"]["instrument"].astext == instrument)
+            )
+        return list(self.s.scalars(q))
+
+    def save_ai_analysis(self, row: AiAnalysisRow) -> int:
+        """Registra un'analisi dell'AI (sola aggiunta, ADR 0010)."""
+        self.s.add(row)
+        self.s.flush()
+        return row.id
+
+    def ai_analysis(self, analysis_id: int) -> AiAnalysisRow | None:
+        return self.s.get(AiAnalysisRow, analysis_id)
+
+    def ai_analyses(self, calc_run_id: int | None = None, limit: int = 50) -> list[AiAnalysisRow]:
+        q = select(AiAnalysisRow).order_by(AiAnalysisRow.id.desc()).limit(limit)
+        if calc_run_id is not None:
+            q = q.where(AiAnalysisRow.calc_run_id == calc_run_id)
+        return list(self.s.scalars(q))
+
+    def ai_spend_since(self, start: datetime) -> Decimal:
+        """Spesa per l'API di Claude registrata da ``start`` (per il limite mensile)."""
+        total = self.s.scalar(
+            select(func.coalesce(func.sum(AiAnalysisRow.cost_usd), 0)).where(
+                AiAnalysisRow.created_at >= start
+            )
+        )
+        return Decimal(total or 0)

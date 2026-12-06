@@ -1,47 +1,5 @@
-"""Elenco di cio' che gli aggiornamenti notturni seguono (file JSON modificabile)."""
+"""Compatibilita': la watchlist e' in ``iip.core.watchlist`` (serve anche all'API)."""
 
-from __future__ import annotations
+from iip.core.watchlist import WatchedInstrument, Watchlist, load_watchlist
 
-import json
-from pathlib import Path
-
-from pydantic import BaseModel, Field, field_validator
-
-from iip.core.units import ISO_4217
-
-
-class WatchedInstrument(BaseModel):
-    id: str  # identificativo della piattaforma, uguale per tutte le fonti
-    currency: str
-    # simbolo per ciascuna fonte di prezzi, in ordine di preferenza (la prima e' primaria)
-    sources: dict[str, str]
-    stooq_currency: str | None = None
-    # Per la valutazione: emittente (CIK o LEI) e indice/ETF di riferimento per il beta.
-    subject: str | None = None
-    benchmark: str | None = None
-    # Concorrenti per la valutazione con i multipli (id di altri titoli della watchlist).
-    peers: list[str] = Field(default_factory=list)
-
-    @field_validator("currency")
-    @classmethod
-    def _ccy(cls, v: str) -> str:
-        if v not in ISO_4217:
-            raise ValueError(f"valuta non riconosciuta: {v!r}")
-        return v
-
-
-class Watchlist(BaseModel):
-    instruments: list[WatchedInstrument] = Field(default_factory=list)
-    fred_series: list[str] = Field(default_factory=list)
-    fx_quotes: list[str] = Field(default_factory=list)
-    sec_ciks: list[str] = Field(default_factory=list)
-    esef_leis: list[str] = Field(default_factory=list)
-    # Scadenze della curva BCE AAA da scaricare (tasso privo di rischio in euro).
-    ecb_yield_maturities: list[str] = Field(default_factory=lambda: ["10Y"])
-
-    def instrument(self, instrument_id: str) -> WatchedInstrument | None:
-        return next((i for i in self.instruments if i.id == instrument_id), None)
-
-
-def load_watchlist(path: Path) -> Watchlist:
-    return Watchlist.model_validate(json.loads(path.read_text()))
+__all__ = ["WatchedInstrument", "Watchlist", "load_watchlist"]

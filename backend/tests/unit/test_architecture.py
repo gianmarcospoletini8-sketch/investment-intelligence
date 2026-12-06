@@ -16,6 +16,8 @@ FORBIDDEN = {
     "db": {"api", "jobs", "engines", "analysis"},
     # La composizione legge dal database e chiama i motori; non dipende da job o API.
     "analysis": {"api", "jobs"},
+    # L'analista AI interpreta risultati salvati: niente job ne' API.
+    "ai": {"api", "jobs"},
     "api": {"jobs"},
 }
 
@@ -44,6 +46,14 @@ def test_only_dal_talks_to_network() -> None:
             continue
         src = path.read_text()
         assert "import httpx" not in src, f"{path.relative_to(SRC)} usa la rete fuori dal DAL"
+
+
+def test_only_ai_talks_to_claude() -> None:
+    for path in SRC.rglob("*.py"):
+        if "ai" in path.parts:
+            continue
+        src = path.read_text()
+        assert "import anthropic" not in src, f"{path.relative_to(SRC)} usa Claude fuori da iip.ai"
 
 
 def test_engines_use_only_pure_dal_modules() -> None:

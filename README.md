@@ -9,8 +9,9 @@ quantitativa, tecnica, macro, portafoglio e rischio. **Python calcola, Claude in
 Architettura completa: [documento di architettura v0.1](https://claude.ai/artifact/RWWZLmPZ2MArNrNs11p7RV).
 Decisioni tecniche: [`docs/adr`](docs/adr). Regole sui dati: [`docs/METHODOLOGY-dati.md`](docs/METHODOLOGY-dati.md).
 Fondamentali e valutazione: [`docs/METHODOLOGY-valutazione.md`](docs/METHODOLOGY-valutazione.md).
+Analista AI (chiave, costi, limite di spesa): [`docs/ANALISTA-AI.md`](docs/ANALISTA-AI.md).
 
-## Stato: Fase 0 completata, Fase 1 in corso
+## Stato: Fasi 0 e 1 completate, Fase 2 in corso
 
 | Componente | Stato |
 | --- | --- |
@@ -28,7 +29,9 @@ Fondamentali e valutazione: [`docs/METHODOLOGY-valutazione.md`](docs/METHODOLOGY
 | WACC, beta, DCF, scenari Bear/Base/Bull, sensitivita', DCF inverso | fatto, Fase 1 (motori) |
 | Valutazione automatica con prezzi, curva BCE/Treasury, beta e cambi; comando `iip valuta` (ADR 0008) | fatto, Fase 1 |
 | Multipli comparabili (`iip multipli`), DDM nel comando `iip valuta`, somma delle parti (`iip sotp`) (ADR 0009) | fatto, Fase 1 |
-| Frontend Next.js | Fase 2 |
+| API v1 per l'interfaccia (valutazioni, multipli, prezzi, storico calcoli) (ADR 0010) | fatto, Fase 2 |
+| AI Research Analyst con pacchetto di evidenze, validatore dei numeri e limite di spesa (ADR 0010) | fatto, Fase 2 |
+| Interfaccia web Next.js con grafici Plotly: prezzi, bilanci, valutazione, multipli, analista AI | fatto, Fase 2 |
 
 ## Avvio sul computer personale
 
@@ -46,6 +49,15 @@ IIP_TEST_DATABASE_URL=postgresql+psycopg://iip:...@127.0.0.1:5432/iip_test pytes
 ruff check src tests && mypy
 ```
 
+Interfaccia web (cartella `frontend`):
+
+```bash
+cd frontend
+npm ci
+IIP_API_URL=http://127.0.0.1:8000 npm run dev   # http://localhost:3000
+npm run lint && npm test && npm run build
+```
+
 I test non chiamano mai le fonti reali: usano risposte registrate in `backend/tests/fixtures`,
 che sono **sintetiche** (entita' e valori inventati, formato reale).
 
@@ -56,7 +68,10 @@ backend/src/iip/
   core/        tipi comuni senza dipendenze (unita', periodi, tracciabilita')
   dal/         Data Access Layer: contratti, adapter, validazione, riconciliazione, as-of
   db/          tabelle e repository (scrittura solo in aggiunta, lettura as-of)
+  analysis/    composizione: valutazioni e report dal database
+  ai/          AI Research Analyst: evidenze, chiamata a Claude, validatore
   api/         FastAPI /api/v1
+frontend/             interfaccia Next.js (React, TypeScript, Plotly)
 backend/migrations/   migrazioni Alembic (lo schema e i vincoli vivono qui)
 docs/adr/             decisioni tecniche
 ```

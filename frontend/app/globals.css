@@ -1,0 +1,87 @@
+:root {
+  color-scheme: light;
+  --surface-0: #f6f6f4;
+  --surface-1: #ffffff;
+  --border: #e3e3df;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --series-1: #257de0;
+  --accent: #1b64be;
+  --dato: #0f4a96;
+  --dato-bg: #e3effd;
+  --calcolo: #5a4500;
+  --calcolo-bg: #fff3d1;
+  --ipotesi: #8a2a00;
+  --ipotesi-bg: #ffe6da;
+  --interpretazione: #444444;
+  --interpretazione-bg: #eeeeee;
+  --good: #0a7a1c;
+  --warn: #9a5b00;
+  --bad: #b3261e;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--surface-0); color: var(--text-primary); }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+header.top {
+  display: flex; align-items: center; gap: 24px; padding: 12px 24px;
+  background: var(--surface-1); border-bottom: 1px solid var(--border);
+}
+header.top .brand { font-weight: 650; color: var(--text-primary); }
+header.top nav { display: flex; gap: 16px; }
+main { max-width: 1180px; margin: 0 auto; padding: 24px; }
+h1 { font-size: 1.6rem; margin: 0 0 4px; }
+h2 { font-size: 1.15rem; margin: 0 0 12px; }
+h3 { font-size: 1rem; margin: 16px 0 8px; }
+.muted { color: var(--text-secondary); }
+.small { font-size: 0.85rem; }
+.card {
+  background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px;
+  padding: 18px 20px; margin-bottom: 18px;
+}
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.tile { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+.tile .k { font-size: 0.8rem; color: var(--text-secondary); }
+.tile .v { font-size: 1.35rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { font-size: 0.8rem; color: var(--text-secondary); font-weight: 600; }
+td.num, th.num { text-align: right; white-space: nowrap; }
+button {
+  font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--accent);
+  background: var(--accent); color: #fff; cursor: pointer;
+}
+button.secondary { background: var(--surface-1); color: var(--accent); }
+button:disabled { opacity: 0.55; cursor: progress; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+input[type="date"] { font: inherit; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; }
+.badge {
+  display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 1px 7px; border-radius: 999px;
+  white-space: nowrap; vertical-align: 1px;
+}
+.badge.dato { color: var(--dato); background: var(--dato-bg); }
+.badge.calcolo { color: var(--calcolo); background: var(--calcolo-bg); }
+.badge.ipotesi { color: var(--ipotesi); background: var(--ipotesi-bg); }
+.badge.interpretazione { color: var(--interpretazione); background: var(--interpretazione-bg); }
+.notice { border-left: 4px solid var(--warn); background: #fff8ec; padding: 10px 14px; border-radius: 6px; margin: 10px 0; }
+.notice.error { border-color: var(--bad); background: #fdeeee; }
+.notice.ok { border-color: var(--good); background: #edf8ee; }
+.disclaimer { font-size: 0.82rem; color: var(--text-secondary); margin-top: 28px; }
+ul.plain { margin: 0; padding-left: 18px; }
+.statement { margin: 6px 0 10px; }
+.chip {
+  display: inline-block; font-size: 0.72rem; padding: 0 6px; margin-left: 4px; border-radius: 4px;
+  border: 1px solid var(--border); color: var(--text-secondary); cursor: help; background: var(--surface-0);
+}
+.chip:focus { outline: 2px solid var(--accent); }
+.tooltip-wrap { position: relative; display: inline-block; }
+.tooltip {
+  position: absolute; z-index: 10; left: 0; top: 120%; width: 320px; padding: 10px 12px;
+  background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.12); font-size: 0.82rem; color: var(--text-primary);
+}
+.conf { font-weight: 650; text-transform: uppercase; letter-spacing: 0.03em; }

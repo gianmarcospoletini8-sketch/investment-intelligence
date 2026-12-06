@@ -1,0 +1,124 @@
+"use client";
+
+import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import AnalystPanel from "@/components/AnalystPanel";
+import ValuationView from "@/components/ValuationView";
+import { FundamentalsView, MultiplesView, PriceChart } from "@/components/Views";
+import { ErrorNote, useLoad } from "@/components/bits";
+import { api, type Comparables, type Valuation } from "@/lib/api";
+
+export default function Titolo() {
+  const id = decodeURIComponent(useParams<{ id: string }>().id);
+  const [asOf, setAsOf] = useState("");
+  const wl = useLoad(() => api.watchlist(), []);
+  const item = wl.data?.find((w) => w.id === id);
+  const prices = useLoad(() => api.prices(id, 730, asOf || undefined), [id, asOf]);
+  const [fund, setFund] = useState<Awaited<ReturnType<typeof api.fundamentals>> | null>(null);
+  const [val, setVal] = useState<Valuation | null>(null);
+  const [comp, setComp] = useState<Comparables | null>(null);
+  const [busy, setBusy] = useState<"" | "val" | "comp">("");
+  const [error, setError] = useState<string | null>(null);
+
+  // Bilanci e ultimi calcoli salvati per questo titolo, senza ricalcolare.
+  useEffect(() => {
+    if (!item?.valutabile) return;
+    api.fundamentals(id, asOf || undefined).then(setFund).catch((e: Error) => setError(e.message));
+  }, [id, asOf, item?.valutabile]);
+  useEffect(() => {
+    api.calcRuns({ instrument: id, model: "dcf_fcff", limit: 1 }).then(async (r) => {
+      if (r[0]) setVal({ ...((await api.calcRun(r[0].id)).output as unknown as Valuation), calc_run_id: r[0].id });
+    });
+    api.calcRuns({ instrument: id, model: "multiples", limit: 1 }).then(async (r) => {
+      if (r[0]) setComp({ ...((await api.calcRun(r[0].id)).output as unknown as Comparables), calc_run_id: r[0].id });
+    });
+  }, [id]);
+
+  async function run(kind: "val" | "comp") {
+    setBusy(kind);
+    setError(null);
+    try {
+      if (kind === "val") setVal(await api.valuate(id, asOf || undefined));
+      else setComp(await api.multiples(id, asOf || undefined));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  return (
+    <>
+      <h1>{id}</h1>
+      <div className="actions" style={{ marginBottom: 16 }}>
+        <label className="small">
+          Dati noti al{" "}
+          <input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} max={new Date().toISOString().slice(0, 10)} />
+        </label>
+        <span className="small muted">
+          {asOf ? "Vista storica: solo i dati gia' pubblicati entro quella data." : "Vuoto = oggi."}
+        </span>
+      </div>
+      <ErrorNote error={error ?? wl.error} />
+
+      <section className="card">
+        <h2>Prezzo</h2>
+        <ErrorNote error={prices.error} />
+        {prices.data ? <PriceChart p={prices.data} /> : <p className="muted small">Caricamento...</p>}
+      </section>
+
+      {item && !item.valutabile ? (
+        <div className="notice">
+          Per bilanci e valutazione serve l&apos;emittente: aggiungi &quot;subject&quot; (CIK per gli USA, LEI per
+          l&apos;Europa) a questo titolo in config/watchlist.json.
+        </div>
+      ) : null}
+
+      {item?.valutabile ? (
+        <>
+          <section className="card">
+            <h2>Bilanci e indici</h2>
+            {fund ? <FundamentalsView f={fund} /> : <p className="muted small">Caricamento...</p>}
+          </section>
+
+          <section className="card">
+            <h2>Valutazione: DCF, WACC, DDM</h2>
+            <div className="actions" style={{ marginBottom: 12 }}>
+              <button onClick={() => run("val")} disabled={busy !== ""}>
+                {busy === "val" ? "Calcolo in corso..." : val ? "Ricalcola con i dati attuali" : "Calcola la valutazione"}
+              </button>
+              <span className="small muted">Ogni calcolo viene salvato nello storico con i suoi dati di partenza.</span>
+            </div>
+            {val ? <ValuationView v={val} /> : <p className="muted small">Nessuna valutazione salvata per {id}.</p>}
+          </section>
+
+          <section className="card">
+            <h2>Confronto con i concorrenti (multipli)</h2>
+            <div className="actions" style={{ marginBottom: 12 }}>
+              <button className="secondary" onClick={() => run("comp")} disabled={busy !== "" || !item.peers.length}>
+                {busy === "comp" ? "Calcolo in corso..." : "Calcola i multipli"}
+              </button>
+              {!item.peers.length ? (
+                <span className="small muted">Aggiungi &quot;peers&quot; (almeno tre concorrenti) nella watchlist.</span>
+              ) : null}
+            </div>
+            {comp ? <MultiplesView c={comp} /> : null}
+          </section>
+
+          <section className="card">
+            <h2>Analista AI</h2>
+            <p className="small muted">
+              Claude legge solo i risultati salvati qui sopra e li spiega. Non calcola e non cerca altri dati: ogni numero che
+              scrive viene controllato.
+            </p>
+            {val?.calc_run_id ? (
+              <AnalystPanel calcRunId={val.calc_run_id} comparablesRunId={comp?.calc_run_id} />
+            ) : (
+              <p className="muted small">Prima calcola una valutazione.</p>
+            )}
+          </section>
+        </>
+      ) : null}
+    </>
+  );
+}
