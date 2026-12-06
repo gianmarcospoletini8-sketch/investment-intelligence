@@ -88,10 +88,12 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     pf = Path(settings.backup_passphrase_file)
     if args.cmd == "backup":
-        path = backup.create_backup(settings.database_url, Path(settings.backup_dir), pf, _now())
+        path = backup.create_backup(
+            settings.database_url, Path(settings.backup_dir), pf, _now(), settings.pg_bin_dir
+        )
         print(path)  # noqa: T201
         return 0
-    backup.restore_backup(args.file, settings.database_url, pf)
+    backup.restore_backup(args.file, settings.database_url, pf, settings.pg_bin_dir)
     return 0
 
 

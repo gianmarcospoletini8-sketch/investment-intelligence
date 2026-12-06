@@ -241,7 +241,11 @@ def build_jobs(
 
         def backup_job(day: date) -> dict[str, Any]:
             path = backup.create_backup(
-                settings.database_url, Path(settings.backup_dir), passphrase, now()
+                settings.database_url,
+                Path(settings.backup_dir),
+                passphrase,
+                now(),
+                settings.pg_bin_dir,
             )
             removed = backup.rotate(Path(settings.backup_dir))
             return {"file": path.name, "size": path.stat().st_size, "removed": len(removed)}

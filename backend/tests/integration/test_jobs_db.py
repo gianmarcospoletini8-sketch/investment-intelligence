@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -130,15 +131,18 @@ def test_backup_roundtrip(engine: Engine, tmp_path: Path) -> None:
         r.upsert_source(stooq.INFO)
     secret = tmp_path / "pass"
     secret.write_text("una-passphrase-di-prova\n")
-    path = backup.create_backup(URL, tmp_path / "b", secret, datetime(2026, 12, 6, tzinfo=UTC))
+    pg_bin = os.environ.get("IIP_PG_BIN_DIR", "")
+    path = backup.create_backup(
+        URL, tmp_path / "b", secret, datetime(2026, 12, 6, tzinfo=UTC), pg_bin
+    )
     assert path.exists() and path.stat().st_size > 0
     assert b"stooq" not in path.read_bytes()  # contenuto cifrato
     with engine.begin() as c:
         c.execute(text("DELETE FROM data_source WHERE id = 'stooq'"))
-    backup.restore_backup(path, URL, secret)
+    backup.restore_backup(path, URL, secret, pg_bin)
     with engine.connect() as c:
         assert c.execute(text("SELECT count(*) FROM data_source WHERE id='stooq'")).scalar() == 1
     wrong = tmp_path / "wrong"
     wrong.write_text("sbagliata\n")
     with pytest.raises(backup.BackupError):
-        backup.restore_backup(path, URL, wrong)
+        backup.restore_backup(path, URL, wrong, pg_bin)

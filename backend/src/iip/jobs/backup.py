@@ -5,6 +5,9 @@
   senza questa piattaforma (``gpg --decrypt file | pg_restore ...``).
 - La passphrase sta in un file (``IIP_BACKUP_PASSPHRASE_FILE``), mai nel codice o nei log.
   Va conservata anche fuori dal computer: senza, i backup sono illeggibili.
+- ``pg_dump``/``pg_restore`` devono avere la stessa versione principale del server: un client
+  piu' recente scrive istruzioni che il server non conosce. ``pg_bin_dir`` permette di
+  indicare la cartella dei programmi giusti (``IIP_PG_BIN_DIR``).
 - Rotazione: gli ultimi ``keep_daily`` backup, piu' il primo di ogni mese per
   ``keep_monthly`` mesi.
 """
@@ -47,13 +50,30 @@ def backup_name(at: datetime) -> str:
     return f"{PREFIX}{at:%Y%m%d-%H%M%S}{SUFFIX}"
 
 
-def create_backup(database_url: str, target_dir: Path, passphrase_file: Path, at: datetime) -> Path:
+def _pg(tool: str, pg_bin_dir: str) -> str:
+    return str(Path(pg_bin_dir) / tool) if pg_bin_dir else tool
+
+
+def create_backup(
+    database_url: str,
+    target_dir: Path,
+    passphrase_file: Path,
+    at: datetime,
+    pg_bin_dir: str = "",
+) -> Path:
     if not passphrase_file.is_file():
         raise BackupError(f"file della passphrase non trovato: {passphrase_file}")
     target_dir.mkdir(parents=True, exist_ok=True)
     out = target_dir / backup_name(at)
     tmp = out.with_suffix(out.suffix + ".part")
-    dump = _run(["pg_dump", "--format=custom", "--no-owner", f"--dbname={libpq_url(database_url)}"])
+    dump = _run(
+        [
+            _pg("pg_dump", pg_bin_dir),
+            "--format=custom",
+            "--no-owner",
+            f"--dbname={libpq_url(database_url)}",
+        ]
+    )
     _run(
         [
             "gpg",
@@ -77,7 +97,9 @@ def create_backup(database_url: str, target_dir: Path, passphrase_file: Path, at
     return out
 
 
-def restore_backup(path: Path, database_url: str, passphrase_file: Path) -> None:
+def restore_backup(
+    path: Path, database_url: str, passphrase_file: Path, pg_bin_dir: str = ""
+) -> None:
     """Ripristina in un database (che deve essere vuoto o da sovrascrivere)."""
     dump = _run(
         [

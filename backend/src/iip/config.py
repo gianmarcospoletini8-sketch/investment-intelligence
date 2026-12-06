@@ -35,5 +35,7 @@ class Settings(BaseSettings):
     stooq_adjustment: str = "unknown"
     watchlist_path: str = "config/watchlist.json"
     backup_dir: str = "/backups"
+    # Cartella di pg_dump/pg_restore della stessa versione del server; vuoto = PATH.
+    pg_bin_dir: str = ""
     backup_passphrase_file: str = "/run/secrets/backup_passphrase"  # noqa: S105 - percorso
     routing: dict[Domain, list[str]] = Field(default_factory=lambda: dict(DEFAULT_ROUTING))
