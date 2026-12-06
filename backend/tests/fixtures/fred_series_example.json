@@ -1,0 +1,6 @@
+{"realtime_start": "2026-12-06", "realtime_end": "2026-12-06", "seriess": [
+  {"id": "EXAMPLEGDP", "realtime_start": "2026-12-06", "realtime_end": "2026-12-06",
+   "title": "Serie sintetica di esempio", "observation_start": "2024-01-01",
+   "observation_end": "2024-07-01", "frequency": "Quarterly", "frequency_short": "Q",
+   "units": "Billions of Dollars", "units_short": "Bil. of $",
+   "seasonal_adjustment_short": "SAAR", "last_updated": "2024-11-27 07:56:02-06"}]}

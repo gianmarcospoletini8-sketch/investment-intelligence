@@ -1,0 +1,30 @@
+# Esecuzione locale sul computer personale.
+# Avvio: docker compose up -d   |   Migrazioni: docker compose run --rm api alembic upgrade head
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # Nessuna porta pubblica: il database e' raggiungibile solo dagli altri container
+    # e, per comodita', dal computer locale.
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: ./backend
+    restart: unless-stopped
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8000:8000"
+
+volumes:
+  pgdata:

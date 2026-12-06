@@ -1,0 +1,9 @@
+# Dati di test
+
+Tutti i file qui sono **sintetici**: riproducono il formato documentato delle fonti
+(SEC EDGAR companyfacts, FRED observations, BCE EXR csvdata, Tiingo daily prices) ma
+i valori e le entita' sono inventati (es. "Example Corp", CIK 0000000001, ticker EXMPL)
+proprio per non confonderli con dati reali. Non vanno mai usati come dati di mercato.
+
+Quando la piattaforma girera' sul computer personale, il job notturno di controllo
+del formato confrontera' le risposte reali con questi esempi.

@@ -1,0 +1,116 @@
+"""Tabelle SQLAlchemy. Lo schema e' creato dalla migrazione Alembic 0001, che contiene anche
+i vincoli e il trigger di sola aggiunta; queste definizioni servono per le query."""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Any
+
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Numeric,
+    String,
+    Text,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class DataSource(Base):
+    __tablename__ = "data_source"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    name: Mapped[str] = mapped_column(Text)
+    tier: Mapped[str] = mapped_column(String(16))
+    license: Mapped[str] = mapped_column(String(16))
+    homepage: Mapped[str] = mapped_column(Text)
+    notes: Mapped[str] = mapped_column(Text, default="")
+
+
+class CalcRun(Base):
+    __tablename__ = "calc_run"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    model_name: Mapped[str] = mapped_column(Text)
+    model_version: Mapped[str] = mapped_column(Text)
+    params: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    input_hash: Mapped[str] = mapped_column(String(64))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String(16))
+    output: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+
+
+class FactRow(Base):
+    __tablename__ = "fact"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    subject: Mapped[str] = mapped_column(Text)
+    metric: Mapped[str] = mapped_column(Text)
+    value: Mapped[Decimal] = mapped_column(Numeric)
+    unit_kind: Mapped[str] = mapped_column(String(32))
+    unit_label: Mapped[str] = mapped_column(Text)
+    unit_scale: Mapped[float] = mapped_column(Float)
+    currency: Mapped[str | None] = mapped_column(String(3))
+    period_type: Mapped[str] = mapped_column(String(16))
+    period_start: Mapped[date | None] = mapped_column(Date)
+    period_end: Mapped[date] = mapped_column(Date)
+    nature: Mapped[str] = mapped_column(String(16))
+    source_id: Mapped[str] = mapped_column(ForeignKey("data_source.id"))
+    source_ref: Mapped[str | None] = mapped_column(Text)
+    known_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    known_at_is_estimated: Mapped[bool] = mapped_column(Boolean)
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    quality: Mapped[float | None] = mapped_column(Float)
+    calc_run_id: Mapped[int | None] = mapped_column(ForeignKey("calc_run.id"))
+
+
+class PriceBarRow(Base):
+    __tablename__ = "price_bar"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    instrument: Mapped[str] = mapped_column(Text)
+    trade_date: Mapped[date] = mapped_column(Date)
+    open: Mapped[Decimal | None] = mapped_column(Numeric)
+    high: Mapped[Decimal | None] = mapped_column(Numeric)
+    low: Mapped[Decimal | None] = mapped_column(Numeric)
+    close: Mapped[Decimal] = mapped_column(Numeric)
+    volume: Mapped[Decimal | None] = mapped_column(Numeric)
+    currency: Mapped[str] = mapped_column(String(3))
+    nature: Mapped[str] = mapped_column(String(16))
+    source_id: Mapped[str] = mapped_column(ForeignKey("data_source.id"))
+    source_ref: Mapped[str | None] = mapped_column(Text)
+    known_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    reconciliation: Mapped[str] = mapped_column(String(16))
+
+
+class CorporateActionRow(Base):
+    __tablename__ = "corporate_action"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    instrument: Mapped[str] = mapped_column(Text)
+    ex_date: Mapped[date] = mapped_column(Date)
+    kind: Mapped[str] = mapped_column(String(16))
+    value: Mapped[Decimal] = mapped_column(Numeric)
+    currency: Mapped[str | None] = mapped_column(String(3))
+    source_id: Mapped[str] = mapped_column(ForeignKey("data_source.id"))
+    known_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class QuarantineRow(Base):
+    __tablename__ = "quarantine"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    source_id: Mapped[str] = mapped_column(ForeignKey("data_source.id"))
+    entity: Mapped[str] = mapped_column(Text)
+    reason: Mapped[str] = mapped_column(Text)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    detected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    resolution: Mapped[str | None] = mapped_column(Text)

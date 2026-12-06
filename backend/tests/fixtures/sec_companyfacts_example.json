@@ -1,0 +1,46 @@
+{
+  "cik": 1,
+  "entityName": "Example Corp (sintetico)",
+  "facts": {
+    "us-gaap": {
+      "Revenues": {
+        "label": "Revenues",
+        "units": {
+          "USD": [
+            {"start": "2023-01-01", "end": "2023-12-31", "val": 1000000, "accn": "0000000001-24-000001", "fy": 2023, "fp": "FY", "form": "10-K", "filed": "2024-02-01"},
+            {"start": "2023-01-01", "end": "2023-12-31", "val": 1010000, "accn": "0000000001-25-000001", "fy": 2024, "fp": "FY", "form": "10-K", "filed": "2025-02-03"},
+            {"start": "2024-01-01", "end": "2024-12-31", "val": 1200000, "accn": "0000000001-25-000001", "fy": 2024, "fp": "FY", "form": "10-K", "filed": "2025-02-03"},
+            {"start": "2024-07-01", "end": "2024-09-30", "val": 310000, "accn": "0000000001-24-000009", "fy": 2024, "fp": "Q3", "form": "10-Q", "filed": "2024-11-04"}
+          ]
+        }
+      },
+      "Assets": {
+        "label": "Assets",
+        "units": {
+          "USD": [
+            {"end": "2024-12-31", "val": 5000000, "accn": "0000000001-25-000001", "fy": 2024, "fp": "FY", "form": "10-K", "filed": "2025-02-03"}
+          ]
+        }
+      },
+      "EarningsPerShareDiluted": {
+        "label": "EPS diluted",
+        "units": {
+          "USD/shares": [
+            {"start": "2024-01-01", "end": "2024-12-31", "val": 1.23, "accn": "0000000001-25-000001", "fy": 2024, "fp": "FY", "form": "10-K", "filed": "2025-02-03"},
+            {"start": "2024-01-01", "end": "2024-12-31", "val": 1.25, "accn": "0000000001-25-000002", "fy": 2024, "fp": "FY", "form": "10-K/A"}
+          ]
+        }
+      }
+    },
+    "dei": {
+      "EntityCommonStockSharesOutstanding": {
+        "label": "Shares outstanding",
+        "units": {
+          "shares": [
+            {"end": "2025-01-20", "val": 800000, "accn": "0000000001-25-000001", "fy": 2024, "fp": "FY", "form": "10-K", "filed": "2025-02-03"}
+          ]
+        }
+      }
+    }
+  }
+}

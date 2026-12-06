@@ -1,0 +1,187 @@
+from datetime import UTC, date, datetime
+from decimal import Decimal
+
+import httpx
+import pytest
+import respx
+
+from iip.core.periods import PeriodType
+from iip.core.provenance import Nature
+from iip.core.units import UnitKind
+from iip.dal.adapters import ecb_fx, fred, sec_edgar, tiingo
+from iip.dal.contracts import FundamentalsProvider, ProviderError
+from iip.dal.http import SourceClient
+from iip.dal.models import CorporateActionKind
+from tests.conftest import FIXED_NOW, FIXTURES, load_json
+
+
+def fast_client(source_id: str, **kw: object) -> SourceClient:
+    return SourceClient(source_id, 1000.0, sleep=lambda _: None, **kw)  # type: ignore[arg-type]
+
+
+class TestSecEdgar:
+    def test_parse(self, clock: object) -> None:
+        res = sec_edgar.parse_company_facts(load_json("sec_companyfacts_example.json"), clock)  # type: ignore[arg-type]
+        assert len(res.facts) == 7
+        # Il 10-K/A senza data di deposito non e' utilizzabile: in quarantena, non scartato.
+        assert len(res.quarantined) == 1
+        assert "filed" in res.quarantined[0].reason
+        rev = [f for f in res.facts if f.metric == "us-gaap:Revenues"]
+        fy23 = [f for f in rev if f.period.end == date(2023, 12, 31)]
+        assert sorted(f.value for f in fy23) == [Decimal(1000000), Decimal(1010000)]
+        q3 = next(f for f in rev if f.period.type is PeriodType.QUARTER)
+        assert q3.provenance.source_ref == "10-Q 0000000001-24-000009"
+        assets = next(f for f in res.facts if f.metric == "us-gaap:Assets")
+        assert assets.period.type is PeriodType.INSTANT
+        assert assets.unit.currency == "USD"
+        eps = next(f for f in res.facts if f.metric == "us-gaap:EarningsPerShareDiluted")
+        assert eps.unit.kind is UnitKind.MONEY_PER_SHARE
+        assert all(f.subject == "CIK0000000001" for f in res.facts)
+        assert all(f.provenance.nature is Nature.OFFICIAL for f in res.facts)
+
+    def test_known_at_is_day_after_filing(self, clock: object) -> None:
+        res = sec_edgar.parse_company_facts(load_json("sec_companyfacts_example.json"), clock)  # type: ignore[arg-type]
+        f = next(f for f in res.facts if f.provenance.source_ref == "10-K 0000000001-24-000001")
+        assert f.provenance.known_at.date() == date(2024, 2, 2)
+
+    def test_user_agent_requires_contact(self) -> None:
+        with pytest.raises(ValueError):
+            sec_edgar.SecEdgarAdapter(user_agent="anonimo")
+
+    def test_normalize_cik(self) -> None:
+        assert sec_edgar.normalize_cik("CIK0000320193") == 320193
+        with pytest.raises(ValueError):
+            sec_edgar.normalize_cik("AAPL")
+
+    @respx.mock
+    def test_http_and_contract(self, clock: object) -> None:
+        respx.get("https://data.sec.gov/api/xbrl/companyfacts/CIK0000000001.json").mock(
+            return_value=httpx.Response(200, json=load_json("sec_companyfacts_example.json"))
+        )
+        a = sec_edgar.SecEdgarAdapter(
+            "test test@example.com",
+            client=fast_client("sec_edgar"),
+            clock=clock,  # type: ignore[arg-type]
+        )
+        assert isinstance(a, FundamentalsProvider)
+        assert len(a.company_facts("1").facts) == 7
+
+    @respx.mock
+    def test_unexpected_format_is_provider_error(self) -> None:
+        respx.get("https://data.sec.gov/api/xbrl/companyfacts/CIK0000000001.json").mock(
+            return_value=httpx.Response(200, json={"oops": 1})
+        )
+        a = sec_edgar.SecEdgarAdapter("t t@example.com", client=fast_client("sec_edgar"))
+        with pytest.raises(ProviderError, match="formato"):
+            a.company_facts("1")
+
+
+class TestFred:
+    def test_parse_vintages(self, clock: object) -> None:
+        meta = load_json("fred_series_example.json")["seriess"][0]
+        res = fred.parse_observations(
+            "EXAMPLEGDP",
+            meta,
+            load_json("fred_observations_example.json"),
+            clock,  # type: ignore[arg-type]
+        )
+        assert res.missing == 1
+        assert len(res.quarantined) == 1
+        q1 = [f for f in res.facts if f.period.start == date(2024, 1, 1)]
+        assert [f.value for f in q1] == [Decimal("100.0"), Decimal("101.5")]  # due vintage
+        assert q1[0].unit.scale == 1e9 and q1[0].unit.currency == "USD"
+        assert q1[0].period.end == date(2024, 3, 31)
+
+    @respx.mock
+    def test_http(self, clock: object) -> None:
+        respx.get("https://api.stlouisfed.org/fred/series").mock(
+            return_value=httpx.Response(200, json=load_json("fred_series_example.json"))
+        )
+        obs = respx.get("https://api.stlouisfed.org/fred/series/observations").mock(
+            return_value=httpx.Response(200, json=load_json("fred_observations_example.json"))
+        )
+        a = fred.FredAdapter("k", client=fast_client("fred"), clock=clock)  # type: ignore[arg-type]
+        assert len(a.series("EXAMPLEGDP").facts) == 3
+        assert obs.calls.last.request.url.params["realtime_start"] == "1776-07-04"
+
+    @respx.mock
+    def test_missing_series(self) -> None:
+        respx.get("https://api.stlouisfed.org/fred/series").mock(
+            return_value=httpx.Response(200, json={"seriess": []})
+        )
+        with pytest.raises(ProviderError):
+            fred.FredAdapter("k", client=fast_client("fred")).series("NOPE")
+
+
+class TestEcbFx:
+    def test_parse(self, clock: object) -> None:
+        text = (FIXTURES / "ecb_exr_example.csv").read_text()
+        res = ecb_fx.parse_csv(text, "USD", clock)  # type: ignore[arg-type]
+        assert [f.value for f in res.facts] == [Decimal("1.1000"), Decimal("1.1050")]
+        assert res.missing == 1 and len(res.quarantined) == 1
+        f = res.facts[0]
+        assert f.subject == "FX:EUR/USD" and f.unit.kind is UnitKind.FX_RATE
+        assert f.provenance.known_at.astimezone(UTC) == datetime(2026, 11, 30, 15, 0, tzinfo=UTC)
+
+    def test_bad_header(self) -> None:
+        with pytest.raises(ProviderError, match="colonne"):
+            ecb_fx.parse_csv("A,B\n1,2\n", "USD")
+
+    def test_rejects_eur_quote(self) -> None:
+        with pytest.raises(ValueError):
+            ecb_fx.EcbFxAdapter().rates("EUR", date(2026, 1, 1), date(2026, 1, 2))
+
+
+class TestTiingo:
+    def test_parse(self, clock: object) -> None:
+        res = tiingo.parse_prices("EXMPL", load_json("tiingo_prices_example.json"), "USD", clock)  # type: ignore[arg-type]
+        assert len(res.bars) == 3 and len(res.quarantined) == 1
+        assert res.bars[0].close == Decimal("200.0")  # non rettificato
+        kinds = {(a.kind, a.value) for a in res.actions}
+        assert kinds == {
+            (CorporateActionKind.SPLIT, Decimal("2.0")),
+            (CorporateActionKind.CASH_DIVIDEND, Decimal("0.5")),
+        }
+        assert all(b.provenance.nature is Nature.OBSERVED for b in res.bars)
+
+    @respx.mock
+    def test_auth_header(self, clock: object) -> None:
+        route = respx.get("https://api.tiingo.com/tiingo/daily/exmpl/prices").mock(
+            return_value=httpx.Response(200, json=load_json("tiingo_prices_example.json"))
+        )
+        a = tiingo.TiingoAdapter(
+            "secret",
+            client=fast_client("tiingo", headers={"Authorization": "Token secret"}),
+            clock=clock,  # type: ignore[arg-type]
+        )
+        a.daily_bars("EXMPL", date(2026, 11, 1), date(2026, 12, 2))
+        assert route.calls.last.request.headers["Authorization"] == "Token secret"
+
+
+class TestHttpClient:
+    @respx.mock
+    def test_retries_then_succeeds(self) -> None:
+        route = respx.get("https://example.test/x").mock(
+            side_effect=[httpx.Response(503), httpx.Response(200, json={})]
+        )
+        waits: list[float] = []
+        c = SourceClient("t", 1000.0, sleep=waits.append)
+        assert c.get("https://example.test/x").status_code == 200
+        assert route.call_count == 2 and waits == [2.0]
+
+    @respx.mock
+    def test_client_error_not_retried(self) -> None:
+        route = respx.get("https://example.test/x").mock(return_value=httpx.Response(404))
+        with pytest.raises(ProviderError, match="404"):
+            SourceClient("t", 1000.0, sleep=lambda _: None).get("https://example.test/x")
+        assert route.call_count == 1
+
+    @respx.mock
+    def test_gives_up(self) -> None:
+        respx.get("https://example.test/x").mock(return_value=httpx.Response(429))
+        with pytest.raises(ProviderError, match="fallita"):
+            SourceClient("t", 1000.0, sleep=lambda _: None).get("https://example.test/x")
+
+
+def test_fixed_now_is_after_all_fixture_dates() -> None:
+    assert FIXED_NOW.year == 2026

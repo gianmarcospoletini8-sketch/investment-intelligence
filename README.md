@@ -1,0 +1,65 @@
+# Investment Intelligence Platform
+
+Piattaforma personale di ricerca sugli investimenti: analisi fondamentale, valutazione,
+quantitativa, tecnica, macro, portafoglio e rischio. **Python calcola, Claude interpreta.**
+
+> Strumento di ricerca e supporto alle decisioni. Non costituisce consulenza finanziaria
+> e non garantisce rendimenti.
+
+Architettura completa: [documento di architettura v0.1](https://claude.ai/artifact/RWWZLmPZ2MArNrNs11p7RV).
+Decisioni tecniche: [`docs/adr`](docs/adr). Regole sui dati: [`docs/METHODOLOGY-dati.md`](docs/METHODOLOGY-dati.md).
+
+## Stato: Fase 0 (fondamenta)
+
+| Componente | Stato |
+| --- | --- |
+| Schema dati con tracciabilita' obbligatoria (vincoli nel database, tabelle di sola aggiunta) | fatto |
+| Core: valute ISO 4217, unita', periodi, natura del dato | fatto |
+| Data Access Layer: contratti per dominio, registry con fonti di riserva, quarantena | fatto |
+| Vista "as of" contro il look-ahead bias (Python e SQL) | fatto |
+| Riconciliazione dei prezzi tra due fonti, punteggio di qualita' | fatto |
+| Adapter: SEC EDGAR, FRED/ALFRED, tassi BCE, Tiingo | fatto, testati su dati sintetici |
+| Adapter Stooq, yfinance, filings.xbrl.org, ESMA FIRDS | prossimo passo |
+| Universo point-in-time (contro il survivorship bias) | prossimo passo |
+| Job notturni con recupero delle esecuzioni saltate, backup | prossimo passo |
+| Frontend Next.js | Fase 2 |
+
+## Avvio sul computer personale
+
+Requisiti: Docker Desktop.
+
+```bash
+cp .env.example .env          # poi completa password, User-Agent SEC e chiavi gratuite
+docker compose up -d db
+docker compose run --rm api alembic upgrade head
+docker compose up -d api      # API su http://127.0.0.1:8000/docs
+```
+
+## Sviluppo e test
+
+```bash
+cd backend
+python -m venv .venv && . .venv/bin/activate
+pip install -e ".[dev]"
+pytest                        # test unitari
+# test sul database: serve un database vuoto dedicato
+IIP_TEST_DATABASE_URL=postgresql+psycopg://iip:...@127.0.0.1:5432/iip_test pytest
+ruff check src tests && mypy
+```
+
+I test non chiamano mai le fonti reali: usano risposte registrate in `backend/tests/fixtures`,
+che sono **sintetiche** (entita' e valori inventati, formato reale).
+
+## Struttura
+
+```
+backend/src/iip/
+  core/        tipi comuni senza dipendenze (unita', periodi, tracciabilita')
+  dal/         Data Access Layer: contratti, adapter, validazione, riconciliazione, as-of
+  db/          tabelle e repository (scrittura solo in aggiunta, lettura as-of)
+  api/         FastAPI /api/v1
+backend/migrations/   migrazioni Alembic (lo schema e i vincoli vivono qui)
+docs/adr/             decisioni tecniche
+```
+
+Le dipendenze vanno solo verso il basso (`api` -> `db` -> `dal` -> `core`): un test lo verifica.

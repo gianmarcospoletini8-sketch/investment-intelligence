@@ -1,0 +1,164 @@
+"""Scrittura (solo aggiunta) e lettura "as of" dei dati nel database."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from datetime import datetime
+
+from sqlalchemy import text
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
+
+from iip.core.provenance import Nature, check_nature_against_tier
+from iip.dal.contracts import ProviderInfo
+from iip.dal.models import CorporateAction, Fact, PriceBar, Quarantined
+from iip.db.schema import (
+    CorporateActionRow,
+    DataSource,
+    FactRow,
+    PriceBarRow,
+    QuarantineRow,
+)
+
+
+class Repository:
+    def __init__(self, session: Session):
+        self.s = session
+        self._tiers: dict[str, ProviderInfo] = {}
+
+    def upsert_source(self, info: ProviderInfo) -> None:
+        stmt = insert(DataSource).values(
+            id=info.source_id,
+            name=info.name,
+            tier=info.tier.value,
+            license=info.license.value,
+            homepage=info.homepage,
+            notes=info.notes,
+        )
+        stmt = stmt.on_conflict_do_update(
+            index_elements=[DataSource.id],
+            set_={
+                "name": stmt.excluded.name,
+                "tier": stmt.excluded.tier,
+                "license": stmt.excluded.license,
+                "homepage": stmt.excluded.homepage,
+                "notes": stmt.excluded.notes,
+            },
+        )
+        self.s.execute(stmt)
+        self._tiers[info.source_id] = info
+
+    def _check_tier(self, source_id: str, nature: Nature) -> None:
+        info = self._tiers.get(source_id)
+        if info is None:
+            raise ValueError(f"fonte {source_id} non registrata: chiamare upsert_source prima")
+        check_nature_against_tier(nature, info.tier)
+
+    def add_facts(self, facts: Iterable[Fact], quality: dict[int, float] | None = None) -> int:
+        """Aggiunge fatti; quelli gia' presenti (stessa versione) vengono ignorati."""
+        rows = []
+        for i, f in enumerate(facts):
+            p = f.provenance
+            self._check_tier(p.source_id, p.nature)
+            rows.append(
+                dict(
+                    subject=f.subject,
+                    metric=f.metric,
+                    value=f.value,
+                    unit_kind=f.unit.kind.value,
+                    unit_label=f.unit.label,
+                    unit_scale=f.unit.scale,
+                    currency=f.unit.currency,
+                    period_type=f.period.type.value,
+                    period_start=f.period.start,
+                    period_end=f.period.end,
+                    nature=p.nature.value,
+                    source_id=p.source_id,
+                    source_ref=p.source_ref,
+                    known_at=p.known_at,
+                    known_at_is_estimated=p.known_at_is_estimated,
+                    retrieved_at=p.retrieved_at,
+                    quality=(quality or {}).get(i),
+                )
+            )
+        if not rows:
+            return 0
+        stmt = insert(FactRow).values(rows).on_conflict_do_nothing().returning(FactRow.id)
+        return len(self.s.execute(stmt).all())
+
+    def add_bars(self, bars: Iterable[PriceBar], reconciliation: str) -> int:
+        rows = []
+        for b in bars:
+            p = b.provenance
+            self._check_tier(p.source_id, p.nature)
+            rows.append(
+                dict(
+                    instrument=b.instrument,
+                    trade_date=b.trade_date,
+                    open=b.open,
+                    high=b.high,
+                    low=b.low,
+                    close=b.close,
+                    volume=b.volume,
+                    currency=b.currency,
+                    nature=p.nature.value,
+                    source_id=p.source_id,
+                    source_ref=p.source_ref,
+                    known_at=p.known_at,
+                    retrieved_at=p.retrieved_at,
+                    reconciliation=reconciliation,
+                )
+            )
+        if not rows:
+            return 0
+        stmt = insert(PriceBarRow).values(rows).on_conflict_do_nothing().returning(PriceBarRow.id)
+        return len(self.s.execute(stmt).all())
+
+    def add_actions(self, actions: Iterable[CorporateAction]) -> int:
+        rows = [
+            dict(
+                instrument=a.instrument,
+                ex_date=a.ex_date,
+                kind=a.kind.value,
+                value=a.value,
+                currency=a.currency,
+                source_id=a.provenance.source_id,
+                known_at=a.provenance.known_at,
+                retrieved_at=a.provenance.retrieved_at,
+            )
+            for a in actions
+        ]
+        if not rows:
+            return 0
+        stmt = (
+            insert(CorporateActionRow)
+            .values(rows)
+            .on_conflict_do_nothing()
+            .returning(CorporateActionRow.id)
+        )
+        return len(self.s.execute(stmt).all())
+
+    def quarantine(self, items: Iterable[Quarantined]) -> int:
+        rows = [q.model_dump() for q in items]
+        if rows:
+            self.s.execute(insert(QuarantineRow).values(rows))
+        return len(rows)
+
+    def facts_as_of(self, subject: str, metric: str, as_of: datetime) -> list[dict[str, object]]:
+        """Ultima versione nota a ``as_of`` per ogni periodo, unita' e fonte."""
+        if as_of.tzinfo is None:
+            raise ValueError("as_of deve avere un fuso orario")
+        sql = text(
+            """
+            SELECT DISTINCT ON (period_type, period_start, period_end, unit_label, source_id)
+                   subject, metric, value, unit_kind, unit_label, unit_scale, currency,
+                   period_type, period_start, period_end, nature, source_id, source_ref,
+                   known_at, known_at_is_estimated, retrieved_at, quality
+              FROM fact
+             WHERE subject = :subject AND metric = :metric AND known_at <= :as_of
+             ORDER BY period_type, period_start, period_end, unit_label, source_id,
+                      known_at DESC
+            """
+        )
+        rows = self.s.execute(sql, {"subject": subject, "metric": metric, "as_of": as_of})
+        return [dict(r._mapping) for r in rows]
