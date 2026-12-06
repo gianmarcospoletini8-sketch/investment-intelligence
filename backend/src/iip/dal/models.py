@@ -39,8 +39,21 @@ class Fact(BaseModel):
     _v = field_validator("value")(_finite)
 
 
+class PriceAdjustment(StrEnum):
+    """Come la fonte ha gia' rettificato i prezzi che restituisce.
+
+    La piattaforma preferisce prezzi non rettificati (RAW) e calcola le rettifiche da se'
+    (ADR 0003); alcune fonti pero' forniscono solo prezzi gia' rettificati.
+    """
+
+    RAW = "raw"
+    SPLIT = "split"  # rettificati per split, non per dividendi (es. Yahoo 'Close')
+    SPLIT_DIVIDEND = "split_dividend"
+    UNKNOWN = "unknown"  # da verificare: non confrontabile con altre fonti
+
+
 class PriceBar(BaseModel):
-    """Prezzi giornalieri NON rettificati, cosi' come riportati dalla fonte.
+    """Prezzi giornalieri cosi' come riportati dalla fonte, con il tipo di rettifica.
 
     Le rettifiche per dividendi e split si calcolano a partire dalle CorporateAction,
     mai salvate come dato di fonte (ADR 0003).
@@ -56,6 +69,7 @@ class PriceBar(BaseModel):
     close: Decimal
     volume: Decimal | None
     currency: str
+    adjustment: PriceAdjustment
     provenance: Provenance
 
     @model_validator(mode="after")

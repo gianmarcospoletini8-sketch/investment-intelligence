@@ -1,0 +1,4 @@
+{"fields": ["cik", "name", "ticker", "exchange"],
+ "data": [[1, "Example Corp (sintetico)", "EXMPL", "Nasdaq"],
+          [2, "Sample Holdings (sintetico)", "SMPL", "NYSE"],
+          [3, "Otc Example (sintetico)", "OTCX", null]]}

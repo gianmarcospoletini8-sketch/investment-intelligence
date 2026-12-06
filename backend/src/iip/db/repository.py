@@ -9,13 +9,15 @@ from sqlalchemy import text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from iip.core.provenance import Nature, check_nature_against_tier
+from iip.core.provenance import Nature, Provenance, check_nature_against_tier
 from iip.dal.contracts import ProviderInfo
 from iip.dal.models import CorporateAction, Fact, PriceBar, Quarantined
+from iip.dal.universe import ListingEvent, ListingEventType
 from iip.db.schema import (
     CorporateActionRow,
     DataSource,
     FactRow,
+    ListingEventRow,
     PriceBarRow,
     QuarantineRow,
 )
@@ -107,6 +109,7 @@ class Repository:
                     known_at=p.known_at,
                     retrieved_at=p.retrieved_at,
                     reconciliation=reconciliation,
+                    adjustment=b.adjustment.value,
                 )
             )
         if not rows:
@@ -143,6 +146,55 @@ class Repository:
         if rows:
             self.s.execute(insert(QuarantineRow).values(rows))
         return len(rows)
+
+    def add_listing_events(self, events: Iterable[ListingEvent]) -> int:
+        rows = []
+        for e in events:
+            p = e.provenance
+            self._check_tier(p.source_id, p.nature)
+            rows.append(
+                dict(
+                    instrument=e.instrument,
+                    venue=e.venue,
+                    event_type=e.event_type.value,
+                    event_date=e.event_date,
+                    ticker=e.ticker,
+                    source_id=p.source_id,
+                    source_ref=p.source_ref,
+                    nature=p.nature.value,
+                    known_at=p.known_at,
+                    known_at_is_estimated=p.known_at_is_estimated,
+                    retrieved_at=p.retrieved_at,
+                )
+            )
+        if not rows:
+            return 0
+        stmt = insert(ListingEventRow).values(rows).on_conflict_do_nothing()
+        return len(self.s.execute(stmt.returning(ListingEventRow.id)).all())
+
+    def listing_events_known_at(self, as_of: datetime) -> list[ListingEvent]:
+        """Eventi di quotazione noti a ``as_of``, da passare a ``universe.universe_as_of``."""
+        if as_of.tzinfo is None:
+            raise ValueError("as_of deve avere un fuso orario")
+        rows = self.s.query(ListingEventRow).filter(ListingEventRow.known_at <= as_of)
+        return [
+            ListingEvent(
+                instrument=r.instrument,
+                venue=r.venue,
+                event_type=ListingEventType(r.event_type),
+                event_date=r.event_date,
+                ticker=r.ticker,
+                provenance=Provenance(
+                    source_id=r.source_id,
+                    source_ref=r.source_ref,
+                    nature=Nature(r.nature),
+                    known_at=r.known_at,
+                    known_at_is_estimated=r.known_at_is_estimated,
+                    retrieved_at=r.retrieved_at,
+                ),
+            )
+            for r in rows
+        ]
 
     def facts_as_of(self, subject: str, metric: str, as_of: datetime) -> list[dict[str, object]]:
         """Ultima versione nota a ``as_of`` per ogni periodo, unita' e fonte."""

@@ -12,6 +12,17 @@ def test_health() -> None:
 def test_sources_declare_license_and_tier() -> None:
     body = client.get("/api/v1/sources").json()
     ids = {s["source_id"]: s for s in body}
-    assert set(ids) == {"sec_edgar", "fred", "ecb_exr", "tiingo"}
+    assert set(ids) == {
+        "sec_edgar",
+        "sec_listings",
+        "xbrl_filings",
+        "esma_firds",
+        "fred",
+        "ecb_exr",
+        "tiingo",
+        "stooq",
+        "yfinance",
+    }
+    assert ids["yfinance"]["tier"] == "unofficial"
     assert ids["tiingo"]["license"] == "personal"
     assert ids["sec_edgar"]["tier"] == "official"
