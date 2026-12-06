@@ -16,6 +16,9 @@ dependencies = [
   "numpy>=1.26",
 ]
 
+[project.scripts]
+iip = "iip.cli:main"
+
 [project.optional-dependencies]
 unofficial = ["yfinance>=0.2.50"]
 dev = [

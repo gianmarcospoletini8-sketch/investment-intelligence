@@ -1,0 +1,12 @@
+{
+  "_nota": "Titoli e serie seguiti dagli aggiornamenti notturni. Per ogni titolo: id della piattaforma, valuta di quotazione e simbolo per ciascuna fonte di prezzi, la prima e' la primaria. Esempi da adattare.",
+  "instruments": [
+    {"id": "AAPL", "currency": "USD", "sources": {"tiingo": "AAPL", "stooq": "aapl.us", "yfinance": "AAPL"}},
+    {"id": "ENI", "currency": "EUR", "sources": {"stooq": "eni.it", "yfinance": "ENI.MI"}},
+    {"id": "SAP", "currency": "EUR", "sources": {"stooq": "sap.de", "yfinance": "SAP.DE"}}
+  ],
+  "fred_series": ["GDP", "CPIAUCSL", "UNRATE", "DGS10"],
+  "fx_quotes": ["USD", "GBP", "CHF", "JPY"],
+  "sec_ciks": ["320193"],
+  "esef_leis": []
+}

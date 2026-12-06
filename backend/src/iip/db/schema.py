@@ -131,3 +131,14 @@ class ListingEventRow(Base):
     known_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     known_at_is_estimated: Mapped[bool] = mapped_column(Boolean)
     retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class JobRunRow(Base):
+    __tablename__ = "job_run"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    job: Mapped[str] = mapped_column(Text)
+    run_date: Mapped[date] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(16))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    details: Mapped[dict[str, Any]] = mapped_column(JSONB)

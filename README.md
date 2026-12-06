@@ -22,19 +22,12 @@ Decisioni tecniche: [`docs/adr`](docs/adr). Regole sui dati: [`docs/METHODOLOGY-
 | Adapter Stooq, yfinance, bilanci ESEF (filings.xbrl.org), ESMA FIRDS, elenchi SEC | fatto, testati su dati sintetici |
 | Universo point-in-time (contro il survivorship bias) | fatto: eventi ufficiali + istantanee |
 | Verifica delle fonti reali al primo avvio (formati, chiave Stooq) | da fare sul computer personale |
-| Job notturni con recupero delle esecuzioni saltate, backup | prossimo passo |
+| Job notturni con recupero dei giorni persi, backup cifrati (ADR 0006) | fatto |
 | Frontend Next.js | Fase 2 |
 
 ## Avvio sul computer personale
 
-Requisiti: Docker Desktop.
-
-```bash
-cp .env.example .env          # poi completa password, User-Agent SEC e chiavi gratuite
-docker compose up -d db
-docker compose run --rm api alembic upgrade head
-docker compose up -d api      # API su http://127.0.0.1:8000/docs
-```
+Guida passo passo: [`docs/PRIMO-AVVIO.md`](docs/PRIMO-AVVIO.md).
 
 ## Sviluppo e test
 

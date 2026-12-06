@@ -9,9 +9,10 @@ SRC = Path(__file__).resolve().parents[2] / "src" / "iip"
 
 # pacchetto -> pacchetti di iip che NON puo' importare
 FORBIDDEN = {
-    "core": {"dal", "db", "api"},
-    "dal": {"db", "api"},
-    "db": {"api"},
+    "core": {"dal", "db", "api", "jobs"},
+    "dal": {"db", "api", "jobs"},
+    "db": {"api", "jobs"},
+    "api": {"jobs"},
 }
 
 
