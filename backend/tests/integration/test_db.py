@@ -6,18 +6,12 @@ PostgreSQL 16; in locale si puo' usare il container di docker compose.
 
 from __future__ import annotations
 
-import os
-from collections.abc import Iterator
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from pathlib import Path
 
 import pytest
-from alembic import command
-from alembic.config import Config
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, IntegrityError
-from sqlalchemy.orm import Session
 
 from iip.core.periods import Period, PeriodType
 from iip.core.provenance import License, Nature, Provenance, SourceTier
@@ -27,37 +21,12 @@ from iip.dal.contracts import Domain, ProviderInfo
 from iip.dal.models import Fact
 from iip.db.repository import Repository
 from tests.conftest import load_json
+from tests.integration.conftest import URL  # noqa: F401
 
-URL = os.environ.get("IIP_TEST_DATABASE_URL")
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.skipif(not URL, reason="IIP_TEST_DATABASE_URL non impostata"),
 ]
-BACKEND = Path(__file__).resolve().parents[2]
-
-
-@pytest.fixture(scope="module")
-def engine() -> Iterator[object]:
-    assert URL
-    cfg = Config(str(BACKEND / "alembic.ini"))
-    cfg.set_main_option("script_location", str(BACKEND / "migrations"))
-    os.environ["IIP_MIGRATION_URL"] = URL
-    command.downgrade(cfg, "base")
-    command.upgrade(cfg, "head")
-    eng = create_engine(URL)
-    yield eng
-    eng.dispose()
-    command.downgrade(cfg, "base")
-
-
-@pytest.fixture
-def repo(engine: object) -> Iterator[Repository]:
-    with Session(engine) as s:  # type: ignore[call-overload]
-        r = Repository(s)
-        r.upsert_source(sec_edgar.INFO)
-        r.upsert_source(tiingo.INFO)
-        yield r
-        s.rollback()
 
 
 def raw_insert(repo: Repository, **overrides: object) -> None:

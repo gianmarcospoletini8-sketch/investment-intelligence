@@ -1,0 +1,96 @@
+# Primo avvio sul computer personale
+
+Tempo stimato: 30-45 minuti. Alla fine la piattaforma gira in Docker, si aggiorna ogni sera
+alle 23:00 e fa un backup cifrato. Se il computer e' spento, al riavvio recupera i giorni persi.
+
+## 1. Programmi
+
+- **Docker Desktop** (Windows o Mac): https://www.docker.com/products/docker-desktop/
+  Nelle impostazioni attiva "Start Docker Desktop when you sign in", cosi' gli aggiornamenti
+  partono con il computer.
+- **Git** (facoltativo): in alternativa scarica lo ZIP del repository da GitHub.
+
+## 2. Codice
+
+```bash
+git clone https://github.com/gianmarcospoletini8-sketch/investment-intelligence.git
+cd investment-intelligence
+```
+
+## 3. Chiavi gratuite
+
+| Fonte | Dove | Variabile in `.env` |
+| --- | --- | --- |
+| SEC | nessuna chiave: basta nome ed email | `IIP_SEC_USER_AGENT="Nome Cognome tua@email"` |
+| FRED | https://fred.stlouisfed.org/docs/api/api_key.html | `IIP_FRED_API_KEY` |
+| Tiingo | registrazione su https://www.tiingo.com, poi pagina API | `IIP_TIINGO_TOKEN` |
+| Stooq | https://stooq.com/q/d/?s=spy.us&get_apikey | `IIP_STOOQ_API_KEY` |
+
+BCE, ESMA, filings.xbrl.org e Yahoo non richiedono chiavi.
+
+## 4. Configurazione
+
+```bash
+cp .env.example .env          # su Windows PowerShell: copy .env.example .env
+```
+
+Apri `.env` e completa: password del database (in due punti: `POSTGRES_PASSWORD` e dentro
+`IIP_DATABASE_URL`), User-Agent SEC e chiavi.
+
+Crea la passphrase dei backup: un file `secrets/backup_passphrase` con una frase lunga
+(almeno 5-6 parole a caso). **Salvane una copia in un gestore di password**: senza, i backup
+non si possono aprire.
+
+Facoltativo: modifica `config/watchlist.json` con i titoli e le serie che vuoi seguire.
+
+## 5. Avvio
+
+```bash
+docker compose build
+docker compose up -d db
+docker compose run --rm api alembic upgrade head
+```
+
+## 6. Verifica delle fonti
+
+```bash
+docker compose run --rm worker iip check-sources
+```
+
+Ogni riga dice `OK` o `ERR` per una fonte. **Copia l'output e incollalo nella chat del
+progetto**: serve a verificare i punti che dall'ambiente di sviluppo non si potevano provare
+(formato delle risposte, parametro della chiave Stooq, rettifica dei prezzi Stooq).
+
+Se la riga di Stooq indica `rettifica dedotta: raw` o `split_dividend`, scrivi quel valore in
+`.env` alla voce `IIP_STOOQ_ADJUSTMENT`.
+
+## 7. Avvio definitivo
+
+```bash
+docker compose up -d
+docker compose logs -f worker     # Ctrl+C per uscire dai log
+```
+
+Il worker esegue subito i job dovuti e poi aspetta le 23:00. Nei log trovi, per ogni job, i
+giorni eseguiti, quelli falliti (ritentati la volta dopo) e quelli non recuperabili.
+
+## 8. Backup
+
+I backup cifrati finiscono nella cartella `backups/` del progetto: gli ultimi 14 giorni piu'
+il primo di ogni mese per 12 mesi. Copia periodicamente quella cartella su un disco esterno
+o su un servizio cloud: un backup sullo stesso disco non protegge da un guasto del disco.
+
+Ripristino:
+
+```bash
+docker compose run --rm worker iip restore /backups/<nome-file>
+```
+
+## Comandi utili
+
+| Comando | Cosa fa |
+| --- | --- |
+| `docker compose run --rm worker iip run-jobs` | esegue subito i job dovuti |
+| `docker compose run --rm worker iip backup` | backup immediato |
+| `docker compose down` | ferma tutto (i dati restano) |
+| http://127.0.0.1:8000/docs | API locale |

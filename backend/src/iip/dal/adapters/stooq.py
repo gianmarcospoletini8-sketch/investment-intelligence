@@ -57,6 +57,7 @@ def parse_csv(
     instrument: str,
     currency: str,
     clock: Clock = utcnow,
+    adjustment: PriceAdjustment = PriceAdjustment.UNKNOWN,
 ) -> FetchResult:
     retrieved_at = clock()
     head = text.lstrip()[:200].lower()
@@ -84,7 +85,7 @@ def parse_csv(
                     close=close,
                     volume=_dec(row.get("Volume")),
                     currency=currency,
-                    adjustment=PriceAdjustment.UNKNOWN,
+                    adjustment=adjustment,
                     provenance=Provenance(
                         source_id=INFO.source_id,
                         source_ref=f"{instrument} {d.isoformat()}",
@@ -120,6 +121,7 @@ class StooqAdapter:
         self,
         api_key: str,
         key_param: str = "apikey",
+        adjustment: PriceAdjustment = PriceAdjustment.UNKNOWN,
         client: SourceClient | None = None,
         clock: Clock = utcnow,
     ):
@@ -127,6 +129,7 @@ class StooqAdapter:
             raise ValueError("chiave Stooq mancante")
         self._key = api_key
         self._key_param = key_param
+        self._adjustment = adjustment  # da impostare dopo la verifica (iip check-sources)
         self._client = client or SourceClient(INFO.source_id, INFO.max_requests_per_second)
         self._clock = clock
 
@@ -155,4 +158,6 @@ class StooqAdapter:
                 self._key_param: self._key,
             },
         )
-        return parse_csv(resp.text, instrument or symbol.upper(), ccy, self._clock)
+        return parse_csv(
+            resp.text, instrument or symbol.upper(), ccy, self._clock, self._adjustment
+        )

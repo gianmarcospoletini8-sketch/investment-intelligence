@@ -1,0 +1,252 @@
+"""I job notturni concreti, costruiti dalla configurazione e dalla watchlist.
+
+Un job viene creato solo se la sua fonte e' configurata (es. senza chiave FRED niente job
+macro): la mancanza viene segnalata, non aggirata.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable
+from datetime import UTC, date, datetime
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from iip.config import Settings
+from iip.core.provenance import Nature, Provenance
+from iip.dal.adapters import (
+    ecb_fx,
+    esef,
+    esma_firds,
+    fred,
+    sec_edgar,
+    sec_listings,
+    stooq,
+    tiingo,
+    yahoo,
+)
+from iip.dal.contracts import Provider, ProviderError
+from iip.dal.models import FetchResult, PriceAdjustment
+from iip.dal.reconcile import reconcile_closes
+from iip.dal.universe import diff_snapshots, universe_as_of
+from iip.dal.validation import validate_price_series
+from iip.db.repository import Repository
+from iip.jobs import backup
+from iip.jobs.scheduler import JobSpec, Mode
+from iip.jobs.watchlist import WatchedInstrument, Watchlist
+
+log = logging.getLogger(__name__)
+
+Now = Callable[[], datetime]
+SessionFactory = Callable[[], Session]
+
+
+def utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+def _store(repo: Repository, res: FetchResult) -> dict[str, int]:
+    return {
+        "facts": repo.add_facts(res.facts),
+        "quarantined": repo.quarantine(res.quarantined),
+        "missing": res.missing,
+    }
+
+
+def ingest_prices(
+    repo: Repository,
+    item: WatchedInstrument,
+    price_adapters: dict[str, Provider],
+    start: date,
+    end: date,
+    now: Now = utcnow,
+) -> dict[str, Any]:
+    """Scarica da tutte le fonti indicate, valida la primaria, riconcilia con la seconda e
+    salva tutto: le barre della primaria con l'esito, quelle delle altre fonti come archivio."""
+    fetched: list[tuple[str, FetchResult]] = []
+    errors: dict[str, str] = {}
+    for source_id, symbol in item.sources.items():
+        adapter = price_adapters.get(source_id)
+        if adapter is None:
+            errors[source_id] = "fonte non configurata"
+            continue
+        try:
+            kwargs: dict[str, Any] = {"instrument": item.id}
+            if source_id == "stooq":
+                kwargs["currency"] = item.stooq_currency or item.currency
+            res = adapter.daily_bars(symbol, start, end, **kwargs)  # type: ignore[attr-defined]
+        except ProviderError as exc:
+            errors[source_id] = str(exc)
+            continue
+        if res.bars:
+            fetched.append((source_id, res))
+    details: dict[str, Any] = {"instrument": item.id, "errors": errors}
+    if not fetched:
+        details["bars"] = 0
+        return details
+    all_actions = [a for _, r in fetched for a in r.actions]
+    for _, r in fetched:
+        repo.add_actions(r.actions)
+        repo.quarantine(r.quarantined)
+    primary_id, primary = fetched[0]
+    checked = validate_price_series(primary.bars, all_actions, now())
+    repo.quarantine(checked.quarantined)
+    details["primary"] = primary_id
+    if len(fetched) > 1:
+        secondary_id, secondary = fetched[1]
+        rep = reconcile_closes(checked.accepted, secondary.bars, now(), splits=all_actions)
+        prim_single = [b for b in rep.single_source if b.provenance.source_id == primary_id]
+        repo.add_bars(rep.agreed, "agreed")
+        repo.add_bars(prim_single, "single_source")
+        repo.quarantine(rep.quarantined)
+        details |= {
+            "secondary": secondary_id,
+            "agreed": len(rep.agreed),
+            "single_source": len(prim_single),
+            "not_comparable": rep.not_comparable,
+            "disagreements": len(rep.quarantined),
+        }
+    else:
+        repo.add_bars(checked.accepted, "single_source")
+        details["single_source"] = len(checked.accepted)
+    for _, r in fetched[1:]:
+        repo.add_bars(r.bars, "unchecked")  # archivio: niente di scaricato va perso
+    return details
+
+
+def build_jobs(
+    settings: Settings,
+    watchlist: Watchlist,
+    session_factory: SessionFactory,
+    now: Now = utcnow,
+) -> tuple[list[JobSpec], list[str]]:
+    """Restituisce i job attivi e l'elenco di quelli non attivabili, con il motivo."""
+    jobs: list[JobSpec] = []
+    disabled: list[str] = []
+    infos = [ecb_fx.INFO, esef.INFO, esma_firds.INFO, fred.INFO, sec_edgar.INFO]
+    infos += [sec_listings.INFO, stooq.INFO, tiingo.INFO, yahoo.INFO]
+
+    def with_repo(
+        fn: Callable[[Repository, date], dict[str, Any]],
+    ) -> Callable[[date], dict[str, Any]]:
+        def run(day: date) -> dict[str, Any]:
+            with session_factory() as s, s.begin():
+                repo = Repository(s)
+                for info in infos:
+                    repo.upsert_source(info)
+                return fn(repo, day)
+
+        return run
+
+    # Cambi BCE: nessuna chiave necessaria.
+    fx = ecb_fx.EcbFxAdapter()
+
+    def fx_job(repo: Repository, day: date) -> dict[str, Any]:
+        out = {q: _store(repo, fx.rates(q, day, day)) for q in watchlist.fx_quotes}
+        return {"quotes": out}
+
+    jobs.append(JobSpec("fx_ecb", Mode.PER_DAY, with_repo(fx_job)))
+
+    # Prezzi.
+    price_adapters: dict[str, Provider] = {"yfinance": yahoo.YahooAdapter()}
+    if settings.tiingo_token:
+        price_adapters["tiingo"] = tiingo.TiingoAdapter(settings.tiingo_token)
+    else:
+        disabled.append("tiingo: IIP_TIINGO_TOKEN mancante")
+    if settings.stooq_api_key:
+        price_adapters["stooq"] = stooq.StooqAdapter(
+            settings.stooq_api_key,
+            settings.stooq_key_param,
+            PriceAdjustment(settings.stooq_adjustment),
+        )
+    else:
+        disabled.append("stooq: IIP_STOOQ_API_KEY mancante")
+
+    def prices_job(repo: Repository, day: date) -> dict[str, Any]:
+        return {
+            "instruments": [
+                ingest_prices(repo, item, price_adapters, day, day, now)
+                for item in watchlist.instruments
+            ]
+        }
+
+    jobs.append(JobSpec("prices", Mode.PER_DAY, with_repo(prices_job)))
+
+    # Macro USA (FRED): ogni esecuzione scarica tutte le versioni, quindi LATEST.
+    if settings.fred_api_key:
+        fr = fred.FredAdapter(settings.fred_api_key)
+
+        def macro_job(repo: Repository, day: date) -> dict[str, Any]:
+            return {sid: _store(repo, fr.series(sid)) for sid in watchlist.fred_series}
+
+        jobs.append(JobSpec("macro_fred", Mode.LATEST, with_repo(macro_job)))
+    else:
+        disabled.append("macro_fred: IIP_FRED_API_KEY mancante")
+
+    # Bilanci e universo USA (SEC): serve lo User-Agent con contatto.
+    if "@" in settings.sec_user_agent:
+        sec = sec_edgar.SecEdgarAdapter(settings.sec_user_agent)
+        secl = sec_listings.SecListingsAdapter(settings.sec_user_agent)
+
+        def fundamentals_us(repo: Repository, day: date) -> dict[str, Any]:
+            return {cik: _store(repo, sec.company_facts(cik)) for cik in watchlist.sec_ciks}
+
+        def universe_us(repo: Repository, day: date) -> dict[str, Any]:
+            t = now()
+            known = [
+                e
+                for e in repo.listing_events_known_at(t)
+                if e.provenance.source_id == sec_listings.INFO.source_id
+            ]
+            previous = universe_as_of(known, t)
+            current, tickers = secl.current_snapshot()
+            prov = Provenance(
+                source_id=sec_listings.INFO.source_id,
+                source_ref=f"company_tickers_exchange {day.isoformat()}",
+                nature=Nature.OFFICIAL,
+                known_at=t,
+                retrieved_at=t,
+            )
+            events = diff_snapshots(previous, current, day, prov, tickers)
+            delisted = [e for cik in watchlist.sec_ciks for e in secl.delistings(cik)]
+            return {
+                "listed_now": len(current),
+                "new_events": repo.add_listing_events(events + delisted),
+            }
+
+        jobs.append(JobSpec("fundamentals_us", Mode.LATEST, with_repo(fundamentals_us)))
+        jobs.append(JobSpec("universe_us_sec", Mode.SNAPSHOT, with_repo(universe_us)))
+    else:
+        disabled.append("SEC: IIP_SEC_USER_AGENT senza contatto email")
+
+    # Bilanci europei ed elenco ESMA: nessuna chiave.
+    es = esef.EsefAdapter()
+
+    def fundamentals_eu(repo: Repository, day: date) -> dict[str, Any]:
+        return {lei: _store(repo, es.company_facts(lei)) for lei in watchlist.esef_leis}
+
+    jobs.append(JobSpec("fundamentals_eu", Mode.LATEST, with_repo(fundamentals_eu)))
+    firds = esma_firds.FirdsAdapter()
+
+    def universe_eu(repo: Repository, day: date) -> dict[str, Any]:
+        return {"new_events": repo.add_listing_events(firds.equity_listing_events(day))}
+
+    jobs.append(JobSpec("universe_eu_firds", Mode.PER_DAY, with_repo(universe_eu), 10))
+
+    # Backup cifrato, per ultimo, cosi' include gli aggiornamenti della notte.
+    passphrase = Path(settings.backup_passphrase_file)
+    if passphrase.is_file():
+
+        def backup_job(day: date) -> dict[str, Any]:
+            path = backup.create_backup(
+                settings.database_url, Path(settings.backup_dir), passphrase, now()
+            )
+            removed = backup.rotate(Path(settings.backup_dir))
+            return {"file": path.name, "size": path.stat().st_size, "removed": len(removed)}
+
+        jobs.append(JobSpec("backup", Mode.LATEST, backup_job, weekdays_only=False))
+    else:
+        disabled.append(f"backup: file della passphrase {passphrase} assente")
+    return jobs, disabled

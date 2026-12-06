@@ -1,5 +1,4 @@
-# Esecuzione locale sul computer personale.
-# Avvio: docker compose up -d   |   Migrazioni: docker compose run --rm api alembic upgrade head
+# Esecuzione locale sul computer personale. Guida passo passo: docs/PRIMO-AVVIO.md
 services:
   db:
     image: postgres:16
@@ -7,8 +6,7 @@ services:
     env_file: .env
     volumes:
       - pgdata:/var/lib/postgresql/data
-    # Nessuna porta pubblica: il database e' raggiungibile solo dagli altri container
-    # e, per comodita', dal computer locale.
+    # Raggiungibile solo dal computer locale, mai dalla rete.
     ports:
       - "127.0.0.1:5432:5432"
     healthcheck:
@@ -25,6 +23,30 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:8000:8000"
+
+  # Aggiornamenti notturni: parte con Docker (quindi con il computer), recupera i giorni
+  # persi e poi lavora ogni sera alle 23:00 ora italiana, backup compreso.
+  worker:
+    build: ./backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      IIP_WATCHLIST_PATH: /app/config/watchlist.json
+      IIP_BACKUP_DIR: /backups
+      IIP_BACKUP_PASSPHRASE_FILE: /run/secrets/backup_passphrase
+    command: ["iip", "worker"]
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./config:/app/config:ro
+      - ./backups:/backups
+    secrets:
+      - backup_passphrase
+
+secrets:
+  backup_passphrase:
+    file: ./secrets/backup_passphrase
 
 volumes:
   pgdata:

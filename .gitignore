@@ -10,3 +10,4 @@ data/
 backups/
 node_modules/
 .next/
+secrets/
