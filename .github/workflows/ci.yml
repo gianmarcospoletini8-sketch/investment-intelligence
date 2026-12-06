@@ -27,7 +27,13 @@ jobs:
       IIP_PG_BIN_DIR: /usr/lib/postgresql/16/bin
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y postgresql-client-16
+      # Il client 16 viene dal repository ufficiale PostgreSQL (PGDG): l'immagine del runner
+      # puo' avere solo versioni piu' recenti.
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-16
       - run: $IIP_PG_BIN_DIR/pg_dump --version
       - uses: actions/setup-python@v5
         with:
