@@ -112,6 +112,45 @@ class TestFred:
         with pytest.raises(ProviderError):
             fred.FredAdapter("k", client=fast_client("fred")).series("NOPE")
 
+    @respx.mock
+    def test_daily_series_falls_back_without_vintages(self) -> None:
+        # ALFRED rifiuta tutte le versioni di una serie giornaliera come DGS10 (HTTP 400):
+        # si ripiega sui valori attuali, con known_at = giorno dopo l'osservazione (stima).
+        meta = {
+            "seriess": [{"id": "DGS10", "frequency_short": "D", "units": "Percent", "title": "10Y"}]
+        }
+        respx.get("https://api.stlouisfed.org/fred/series").mock(
+            return_value=httpx.Response(200, json=meta)
+        )
+        current = {
+            "observations": [
+                {"date": "2026-12-03", "realtime_start": "2026-12-06", "value": "4.10"},
+                {"date": "2026-12-04", "realtime_start": "2026-12-06", "value": "4.15"},
+            ]
+        }
+        obs = respx.get("https://api.stlouisfed.org/fred/series/observations").mock(
+            side_effect=[httpx.Response(400), httpx.Response(200, json=current)]
+        )
+        clock = lambda: datetime(2026, 12, 6, 20, 0, tzinfo=UTC)  # noqa: E731
+        res = fred.FredAdapter("k", client=fast_client("fred"), clock=clock).series("DGS10")
+        assert obs.call_count == 2
+        assert "realtime_start" not in obs.calls.last.request.url.params
+        assert [f.value for f in res.facts] == [Decimal("4.10"), Decimal("4.15")]
+        first = res.facts[0].provenance
+        assert first.known_at_is_estimated
+        assert first.known_at.astimezone(UTC) == datetime(2026, 12, 4, 5, 0, tzinfo=UTC)
+
+    @respx.mock
+    def test_other_errors_are_not_hidden(self) -> None:
+        respx.get("https://api.stlouisfed.org/fred/series").mock(
+            return_value=httpx.Response(200, json=load_json("fred_series_example.json"))
+        )
+        respx.get("https://api.stlouisfed.org/fred/series/observations").mock(
+            return_value=httpx.Response(403)
+        )
+        with pytest.raises(ProviderError, match="403"):
+            fred.FredAdapter("k", client=fast_client("fred")).series("EXAMPLEGDP")
+
 
 class TestEcbFx:
     def test_parse(self, clock: object) -> None:
@@ -126,6 +165,19 @@ class TestEcbFx:
     def test_bad_header(self) -> None:
         with pytest.raises(ProviderError, match="colonne"):
             ecb_fx.parse_csv("A,B\n1,2\n", "USD")
+
+    def test_empty_body_means_no_data(self) -> None:
+        # Nel fine settimana la BCE risponde senza righe: non e' un errore.
+        res = ecb_fx.parse_csv("", "USD")
+        assert res.facts == [] and res.missing == 0
+
+    @respx.mock
+    def test_404_means_no_data(self) -> None:
+        respx.get(url__startswith="https://data-api.ecb.europa.eu/").mock(
+            return_value=httpx.Response(404, text="No results found.")
+        )
+        a = ecb_fx.EcbFxAdapter(client=fast_client("ecb_exr"))
+        assert a.rates("USD", date(2026, 12, 5), date(2026, 12, 6)).facts == []
 
     def test_rejects_eur_quote(self) -> None:
         with pytest.raises(ValueError):

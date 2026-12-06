@@ -31,7 +31,11 @@ class SourceClient:
         self._retries = retries
         self._sleep = sleep
 
-    def get(self, url: str, params: dict[str, Any] | None = None) -> httpx.Response:
+    def get(
+        self, url: str, params: dict[str, Any] | None = None, *, not_found_ok: bool = False
+    ) -> httpx.Response:
+        """Con ``not_found_ok`` una risposta 404 viene restituita invece di sollevare errore:
+        per alcune fonti significa solo "nessun dato nel periodo" (es. BCE nel fine settimana)."""
         last: Exception | None = None
         for attempt in range(self._retries + 1):
             if attempt:
@@ -45,6 +49,8 @@ class SourceClient:
             if resp.status_code in RETRY_STATUS:
                 last = ProviderError(f"{self.source_id}: HTTP {resp.status_code}")
                 continue
+            if resp.status_code == 404 and not_found_ok:
+                return resp
             if resp.status_code >= 400:
                 raise ProviderError(f"{self.source_id}: HTTP {resp.status_code} per {url}")
             return resp

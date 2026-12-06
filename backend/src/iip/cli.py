@@ -1,7 +1,7 @@
 """Comandi della piattaforma: ``iip <comando>``.
 
 - ``check-sources``: verifica le fonti reali (primo avvio).
-- ``run-jobs``: esegue una volta i job dovuti, recuperando i giorni persi.
+- ``run-jobs [--forza]``: esegue una volta i job dovuti, recuperando i giorni persi.
 - ``worker``: esegue i job all'avvio e poi ogni sera alle 23:00 (ora italiana).
 - ``backup`` / ``restore FILE``: backup cifrato e ripristino.
 - ``fondamentali SOGGETTO [--as-of AAAA-MM-GG]``: bilanci normalizzati, indici e valori
@@ -43,14 +43,14 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-def _run_once(settings: Settings) -> int:
+def _run_once(settings: Settings, force: bool = False) -> int:
     engine = create_engine(settings.database_url, pool_pre_ping=True)
     sf = sessionmaker(engine)
     jobs, disabled = build_jobs(settings, load_watchlist(Path(settings.watchlist_path)), sf)
     for reason in disabled:
         log.warning("job non attivo: %s", reason)
     failures = 0
-    for rep in run_due(jobs, DbRunStore(sf), _now):
+    for rep in run_due(jobs, DbRunStore(sf), _now, force=force):
         log.info(
             "%s: eseguiti %s, falliti %s, giorni non recuperabili %s",
             rep.job,
@@ -76,10 +76,16 @@ def _worker(settings: Settings) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    # httpx scrive ogni URL a livello INFO, chiavi API comprese: nei log solo gli avvisi.
+    for noisy in ("httpx", "httpcore"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
     parser = argparse.ArgumentParser(prog="iip")
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("check-sources")
-    sub.add_parser("run-jobs")
+    rj = sub.add_parser("run-jobs")
+    rj.add_argument(
+        "--forza", action="store_true", help="esegue tutti i job anche se oggi sono gia' andati"
+    )
     sub.add_parser("worker")
     sub.add_parser("backup")
     r = sub.add_parser("restore")
@@ -148,7 +154,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(report, indent=2, ensure_ascii=False))  # noqa: T201
         return 0
     if args.cmd == "run-jobs":
-        return _run_once(settings)
+        return _run_once(settings, force=args.forza)
     if args.cmd == "worker":
         _worker(settings)
         return 0
