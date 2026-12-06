@@ -8,8 +8,9 @@ quantitativa, tecnica, macro, portafoglio e rischio. **Python calcola, Claude in
 
 Architettura completa: [documento di architettura v0.1](https://claude.ai/artifact/RWWZLmPZ2MArNrNs11p7RV).
 Decisioni tecniche: [`docs/adr`](docs/adr). Regole sui dati: [`docs/METHODOLOGY-dati.md`](docs/METHODOLOGY-dati.md).
+Fondamentali e valutazione: [`docs/METHODOLOGY-valutazione.md`](docs/METHODOLOGY-valutazione.md).
 
-## Stato: Fase 0 (fondamenta)
+## Stato: Fase 0 completata, Fase 1 in corso
 
 | Componente | Stato |
 | --- | --- |
@@ -23,6 +24,8 @@ Decisioni tecniche: [`docs/adr`](docs/adr). Regole sui dati: [`docs/METHODOLOGY-
 | Universo point-in-time (contro il survivorship bias) | fatto: eventi ufficiali + istantanee |
 | Verifica delle fonti reali al primo avvio (formati, chiave Stooq) | da fare sul computer personale |
 | Job notturni con recupero dei giorni persi, backup cifrati (ADR 0006) | fatto |
+| Bilanci normalizzati US-GAAP/IFRS e indici, comando `iip fondamentali` (ADR 0007) | fatto, Fase 1 |
+| WACC, beta, DCF, scenari Bear/Base/Bull, sensitivita', DCF inverso | fatto, Fase 1 (motori) |
 | Frontend Next.js | Fase 2 |
 
 ## Avvio sul computer personale

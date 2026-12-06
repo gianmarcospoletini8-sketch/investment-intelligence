@@ -9,9 +9,11 @@ SRC = Path(__file__).resolve().parents[2] / "src" / "iip"
 
 # pacchetto -> pacchetti di iip che NON puo' importare
 FORBIDDEN = {
-    "core": {"dal", "db", "api", "jobs"},
-    "dal": {"db", "api", "jobs"},
-    "db": {"api", "jobs"},
+    "core": {"dal", "db", "api", "jobs", "engines"},
+    "dal": {"db", "api", "jobs", "engines"},
+    # I motori di calcolo ricevono dati gia' letti: niente database, rete o job.
+    "engines": {"db", "api", "jobs"},
+    "db": {"api", "jobs", "engines"},
     "api": {"jobs"},
 }
 
@@ -40,3 +42,13 @@ def test_only_dal_talks_to_network() -> None:
             continue
         src = path.read_text()
         assert "import httpx" not in src, f"{path.relative_to(SRC)} usa la rete fuori dal DAL"
+
+
+def test_engines_use_only_pure_dal_modules() -> None:
+    """I motori leggono i modelli e la vista as-of, mai adapter o client di rete."""
+    allowed = {"iip.dal.models", "iip.dal.asof"}
+    for path in (SRC / "engines").rglob("*.py"):
+        tree = ast.parse(path.read_text())
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("iip.dal"):
+                assert node.module in allowed, f"{path.relative_to(SRC)} importa {node.module}"

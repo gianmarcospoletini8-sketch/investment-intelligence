@@ -1,0 +1,193 @@
+from __future__ import annotations
+
+from datetime import UTC, date, datetime
+from decimal import Decimal
+
+import pytest
+
+from iip.core.provenance import Nature
+from iip.engines.fundamentals.concepts import ALL_CONCEPTS, REPORTED, Item
+from iip.engines.fundamentals.ratios import cagr, compute_ratios
+from iip.engines.fundamentals.statements import build_history
+from tests.unit.engines_helpers import EU, NOW, US, fact, us_year
+
+
+def ratios_by(history):  # type: ignore[no-untyped-def]
+    return {(r.name, r.fiscal_year_end.year): r for r in compute_ratios(history)}
+
+
+class TestConcepts:
+    def test_every_item_has_candidates_with_known_prefix(self) -> None:
+        for d in REPORTED:
+            assert d.candidates
+            for cand in d.candidates:
+                for c in cand:
+                    assert c.split(":")[0] in {"us-gaap", "ifrs-full"}, c
+
+    def test_no_concept_maps_to_two_items(self) -> None:
+        seen: dict[str, Item] = {}
+        for d in REPORTED:
+            for cand in d.candidates:
+                for c in cand:
+                    assert seen.setdefault(c, d.item) is d.item, c
+        assert len(seen) == len(ALL_CONCEPTS)
+
+
+class TestStatements:
+    def test_two_years_with_derived_items(self) -> None:
+        h = build_history(us_year(2023) + us_year(2024), US, NOW)
+        assert h.currency == "USD"
+        assert [y.fiscal_year_end for y in h.years] == [date(2023, 12, 31), date(2024, 12, 31)]
+        y = h.years[1]
+        assert y.get(Item.REVENUE) == Decimal("1100.0")
+        assert y.get(Item.GROSS_PROFIT) == Decimal("440.0")  # derivato: ricavi - costo
+        assert y.values[Item.GROSS_PROFIT].nature is Nature.DERIVED
+        assert y.values[Item.GROSS_PROFIT].concepts == ("revenue", "cost_of_revenue")
+        assert y.get(Item.EBITDA) == Decimal("270.0")
+        assert y.get(Item.FREE_CASH_FLOW) == Decimal("172.0")
+        assert y.get(Item.TOTAL_DEBT) == Decimal(450)
+        assert y.get(Item.NET_DEBT) == Decimal(300)
+        assert y.values[Item.REVENUE].nature is Nature.OFFICIAL
+        assert y.values[Item.REVENUE].source_refs == ("10-K FY2024",)
+
+    def test_sum_candidate_records_missing_components(self) -> None:
+        h = build_history(us_year(2024), US, NOW)
+        debt = h.years[0].values[Item.DEBT_CURRENT]
+        assert debt.concepts == ("us-gaap:LongTermDebtCurrent",)
+        assert debt.nature is Nature.DERIVED
+        assert debt.note is not None and "us-gaap:CommercialPaper" in debt.note
+
+    def test_candidate_priority(self) -> None:
+        facts = us_year(2024) + [
+            fact("us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax", 999, 2024)
+        ]
+        y = build_history(facts, US, NOW).years[0]
+        assert y.values[Item.REVENUE].concepts == ("us-gaap:Revenues",)
+
+    def test_as_of_hides_later_restatement(self) -> None:
+        restated = fact("us-gaap:Revenues", 1050, 2024, filed=date(2026, 2, 20), ref="10-K/A")
+        facts = us_year(2024) + [restated]
+        before = build_history(facts, US, datetime(2025, 6, 1, tzinfo=UTC)).years[0]
+        after = build_history(facts, US, NOW).years[0]
+        assert before.get(Item.REVENUE) == Decimal("1100.0")
+        assert after.get(Item.REVENUE) == Decimal(1050)
+        assert after.values[Item.REVENUE].source_refs == ("10-K/A",)
+
+    def test_nothing_known_before_filing(self) -> None:
+        h = build_history(us_year(2024), US, datetime(2025, 1, 1, tzinfo=UTC))
+        assert h.years == () and h.currency is None
+
+    def test_other_currency_excluded_with_warning(self) -> None:
+        facts = us_year(2024) + [fact("us-gaap:Assets", 1, 2024, instant=True, currency="EUR")]
+        h = build_history(facts, US, NOW)
+        assert h.years[0].get(Item.TOTAL_ASSETS) == Decimal(2000)
+        assert any("EUR" in w for w in h.warnings)
+
+    def test_scale_applied(self) -> None:
+        facts = [
+            fact("ifrs-full:Revenue", 5, 2024, subject=EU, currency="EUR", scale=1e6),
+            fact("ifrs-full:ProfitLoss", 1, 2024, subject=EU, currency="EUR", scale=1e6),
+        ]
+        y = build_history(facts, EU, NOW).years[0]
+        assert y.currency == "EUR"
+        assert y.get(Item.REVENUE) == Decimal(5_000_000)
+        assert y.values[Item.NET_INCOME].concepts == ("ifrs-full:ProfitLoss",)
+
+    def test_ifrs_statement(self) -> None:
+        f = {"subject": EU, "currency": "EUR"}
+        facts = [
+            fact("ifrs-full:Revenue", 500, 2024, **f),
+            fact("ifrs-full:ProfitLossFromOperatingActivities", 60, 2024, **f),
+            fact("ifrs-full:ProfitLossAttributableToOwnersOfParent", 40, 2024, **f),
+            fact("ifrs-full:ProfitLoss", 45, 2024, **f),
+            fact("ifrs-full:CashAndCashEquivalents", 30, 2024, instant=True, **f),
+            fact("ifrs-full:NoncurrentPortionOfNoncurrentBorrowings", 100, 2024, instant=True, **f),
+            fact("ifrs-full:CurrentPortionOfNoncurrentBorrowings", 10, 2024, instant=True, **f),
+            fact("ifrs-full:ShorttermBorrowings", 5, 2024, instant=True, **f),
+            fact("ifrs-full:LeaseLiabilities", 20, 2024, instant=True, **f),
+        ]
+        y = build_history(facts, EU, NOW).years[0]
+        assert y.get(Item.NET_INCOME) == Decimal(40)  # quota della capogruppo
+        assert y.get(Item.DEBT_CURRENT) == Decimal(15)
+        assert y.get(Item.NET_DEBT) == Decimal(85)  # 100 + 15 - 30, leasing esclusi
+        assert y.get(Item.LEASE_LIABILITIES) == Decimal(20)
+
+    def test_quarterly_facts_ignored(self) -> None:
+        facts = us_year(2024) + [fact("us-gaap:Revenues", 300, 2024, quarter=True)]
+        h = build_history(facts, US, NOW)
+        assert len(h.years) == 1 and h.years[0].get(Item.REVENUE) == Decimal("1100.0")
+
+    def test_negative_capex_flagged(self) -> None:
+        y = build_history(
+            us_year(2024, **{"us-gaap:PaymentsToAcquirePropertyPlantAndEquipment": -70}), US, NOW
+        ).years[0]
+        assert any("capex negativo" in w for w in y.warnings)
+
+    def test_balance_sheet_check(self) -> None:
+        y = build_history(us_year(2024, **{"us-gaap:Assets": 3000}), US, NOW).years[0]
+        assert any("attivo diverso" in w for w in y.warnings)
+        ok = build_history(us_year(2024), US, NOW).years[0]
+        assert not any("attivo diverso" in w for w in ok.warnings)
+
+    def test_conflicting_sources_warned(self) -> None:
+        other = fact("us-gaap:Revenues", 1101, 2024).model_copy(
+            update={
+                "provenance": fact("us-gaap:Revenues", 1, 2024).provenance.model_copy(
+                    update={"source_id": "altra_fonte"}
+                )
+            }
+        )
+        y = build_history(us_year(2024) + [other], US, NOW).years[0]
+        assert any("valori diversi" in w for w in y.warnings)
+
+    def test_other_subjects_ignored(self) -> None:
+        h = build_history(us_year(2024), "CIK0000000002", NOW)
+        assert h.years == ()
+
+
+class TestRatios:
+    def test_values(self) -> None:
+        r = ratios_by(build_history(us_year(2023) + us_year(2024), US, NOW))
+        assert r[("gross_margin", 2024)].value == Decimal("0.4")
+        assert r[("operating_margin", 2024)].value == Decimal("0.2")
+        assert r[("revenue_growth", 2024)].value == Decimal("0.1")
+        assert r[("effective_tax_rate", 2024)].value == Decimal("0.2")
+        assert r[("roe", 2024)].value == Decimal("0.198")  # 158,4 / 800
+        assert r[("net_debt_to_ebitda", 2024)].value == Decimal("1.111111")
+        assert r[("interest_coverage", 2024)].value == Decimal(11)
+        # ROIC: 220 * 0,8 / media(800 + 300)
+        assert r[("roic", 2024)].value == Decimal("0.16")
+
+    def test_first_year_has_no_average_based_ratios(self) -> None:
+        r = ratios_by(build_history(us_year(2024), US, NOW))
+        assert r[("roe", 2024)].value is None
+        assert "precedente" in (r[("roe", 2024)].reason or "")
+        assert r[("revenue_growth", 2024)].value is None
+
+    def test_missing_input_reason(self) -> None:
+        facts = [f for f in us_year(2024) if f.metric != "us-gaap:InterestExpense"]
+        r = ratios_by(build_history(facts, US, NOW))
+        assert r[("interest_coverage", 2024)].value is None
+        assert r[("interest_coverage", 2024)].reason == "mancano: interest_expense"
+
+    def test_negative_equity_not_meaningful(self) -> None:
+        over = {"us-gaap:StockholdersEquity": -100}
+        r = ratios_by(build_history(us_year(2023, **over) + us_year(2024, **over), US, NOW))
+        assert r[("roe", 2024)].value is None
+        assert "negativo" in (r[("roe", 2024)].reason or "")
+
+    def test_gap_year_breaks_growth(self) -> None:
+        r = ratios_by(build_history(us_year(2022) + us_year(2024), US, NOW))
+        assert r[("revenue_growth", 2024)].value is None
+
+    def test_tax_rate_out_of_range(self) -> None:
+        over = {"us-gaap:IncomeTaxExpenseBenefit": -50}
+        r = ratios_by(build_history(us_year(2024, **over), US, NOW))
+        assert r[("effective_tax_rate", 2024)].value is None
+        assert "fuori" in (r[("effective_tax_rate", 2024)].reason or "")
+
+    def test_cagr(self) -> None:
+        assert cagr(Decimal(100), Decimal(121), 2) == Decimal("0.1")
+        assert cagr(Decimal(-1), Decimal(121), 2) is None
+        with pytest.raises(TypeError):
+            cagr(None, Decimal(1), 1)  # type: ignore[arg-type]
