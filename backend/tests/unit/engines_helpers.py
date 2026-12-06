@@ -70,7 +70,7 @@ PRETAX = (
 )
 
 
-def us_year(fy: int, scale_rev: float = 1.0, **over: float) -> list[Fact]:
+def us_year(fy: int, scale_rev: float = 1.0, subject: str = US, **over: float) -> list[Fact]:
     """Un esercizio completo e coerente di un'azienda USA fittizia (valori in USD)."""
     k = 1 + (fy - 2023) * 0.1
     d = {
@@ -100,6 +100,6 @@ def us_year(fy: int, scale_rev: float = 1.0, **over: float) -> list[Fact]:
     }
     d.update({k_: v for k_, v in over.items() if k_ in d})
     inst.update({k_: v for k_, v in over.items() if k_ in inst})
-    out = [fact(c, round(v, 6), fy) for c, v in d.items()]
-    out += [fact(c, v, fy, instant=True) for c, v in inst.items()]
+    out = [fact(c, round(v, 6), fy, subject=subject) for c, v in d.items()]
+    out += [fact(c, v, fy, instant=True, subject=subject) for c, v in inst.items()]
     return out

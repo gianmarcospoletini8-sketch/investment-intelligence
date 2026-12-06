@@ -1,0 +1,30 @@
+{
+  "company": "Esempio Holding S.p.A. (societa' fittizia)",
+  "currency": "EUR",
+  "segments": [
+    {
+      "name": "Reti regolate",
+      "method": "multiple",
+      "metric_name": "EBITDA 2025",
+      "metric": {"value": 1200000000, "nature": "official", "source": "bilancio 2025, informativa di settore"},
+      "multiple": {"value": 9.0, "nature": "assumption", "source": "ipotesi", "note": "mediana EV/EBITDA delle reti quotate"}
+    },
+    {
+      "name": "Rinnovabili",
+      "method": "multiple",
+      "metric_name": "EBITDA 2025",
+      "metric": {"value": 400000000, "nature": "official", "source": "bilancio 2025, informativa di settore"},
+      "multiple": {"value": 11.0, "nature": "assumption", "source": "ipotesi", "note": "operatori rinnovabili europei"}
+    },
+    {
+      "name": "Partecipazione quotata (30%)",
+      "method": "value",
+      "value": {"value": 900000000, "nature": "derived", "source": "prezzo di borsa x azioni possedute", "note": "da aggiornare alla data"}
+    }
+  ],
+  "net_debt": {"value": 6500000000, "nature": "official", "source": "bilancio 2025"},
+  "minority_interest": {"value": 300000000, "nature": "official", "source": "bilancio 2025"},
+  "holding_discount": {"value": 0.10, "nature": "assumption", "source": "ipotesi", "note": "sconto tipico delle conglomerate"},
+  "shares": {"value": 1000000000, "nature": "official", "source": "bilancio 2025"},
+  "price": {"value": 8.5, "nature": "observed", "source": "chiusura di borsa", "note": "valore di esempio"}
+}

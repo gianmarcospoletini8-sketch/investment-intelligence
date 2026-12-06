@@ -19,6 +19,8 @@ class WatchedInstrument(BaseModel):
     # Per la valutazione: emittente (CIK o LEI) e indice/ETF di riferimento per il beta.
     subject: str | None = None
     benchmark: str | None = None
+    # Concorrenti per la valutazione con i multipli (id di altri titoli della watchlist).
+    peers: list[str] = Field(default_factory=list)
 
     @field_validator("currency")
     @classmethod
