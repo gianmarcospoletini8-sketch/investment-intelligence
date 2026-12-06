@@ -9,13 +9,15 @@ import numpy as np
 import pytest
 from sqlalchemy import text
 
+from iip.analysis.comparables import Company, run_comparables
 from iip.analysis.valuation import ValuationRequest, run_valuation
 from iip.core.periods import Period, PeriodType
 from iip.core.provenance import Nature, Provenance
 from iip.core.units import Unit, UnitKind
 from iip.dal.adapters import ecb_fx, fred
-from iip.dal.models import Fact, PriceAdjustment, PriceBar
+from iip.dal.models import CorporateAction, CorporateActionKind, Fact, PriceAdjustment, PriceBar
 from iip.db.repository import Repository
+from iip.engines.valuation.multiples import Multiple
 from iip.engines.valuation.scenarios import ScenarioName
 from tests.integration.conftest import URL  # noqa: F401
 from tests.unit.engines_helpers import US, us_year
@@ -147,3 +149,52 @@ def test_price_in_other_currency_converted(loaded: Repository) -> None:
 def test_missing_price(loaded: Repository) -> None:
     with pytest.raises(ValueError, match="nessun prezzo"):
         run_valuation(loaded, _req(instrument="NONE"), lambda: AS_OF)
+
+
+def test_ddm_from_statement_dividends(loaded: Repository) -> None:
+    r = run_valuation(loaded, _req(), lambda: AS_OF)
+    assert r.ddm is not None and r.ddm.model == "two_stage"
+    d0 = r.inputs["dividendo_per_azione"]
+    assert d0.value == pytest.approx(0.4) and d0.nature is Nature.DERIVED  # 40 / 100 azioni
+    assert r.ddm.cost_of_equity == pytest.approx(r.wacc.cost_of_equity)
+    g = r.inputs["crescita_dividendi_primo_stadio"]
+    assert 0 <= g.value <= 0.15
+
+
+def test_ddm_prefers_ttm_dividends(loaded: Repository) -> None:
+    acts = [
+        CorporateAction(
+            instrument="EXMPL",
+            ex_date=d,
+            kind=CorporateActionKind.CASH_DIVIDEND,
+            value=Decimal("0.25"),
+            currency="USD",
+            provenance=_prov("tiingo", d),
+        )
+        for d in (date(2025, 3, 3), date(2025, 9, 1), date(2024, 9, 2))  # l'ultima e' vecchia
+    ]
+    loaded.add_actions(acts)
+    r = run_valuation(loaded, _req(), lambda: AS_OF)
+    assert r.inputs["dividendo_per_azione"].value == pytest.approx(0.5)
+    assert r.inputs["dividendo_per_azione"].nature is Nature.OBSERVED
+
+
+def test_comparables(loaded: Repository) -> None:
+    stock, _ = _series()
+    last = stock[-1][0]
+    peers = []
+    for i, px in enumerate((10.0, 20.0, 30.0, 40.0), start=2):
+        subject = f"CIK000000000{i}"
+        loaded.add_facts(us_year(2023, subject=subject) + us_year(2024, subject=subject))
+        loaded.add_bars(_bars(f"PEER{i}", [(last, px)]), "single_source")
+        peers.append(Company(instrument=f"PEER{i}", subject=subject))
+    peers.append(Company(instrument="NOPRICE", subject="CIK0000000002"))
+    target = Company(instrument="EXMPL", subject=US)
+    r = run_comparables(loaded, target, peers, AS_OF, lambda: AS_OF)
+    assert len(r.peers) == 4 and "NOPRICE" in r.excluded
+    assert r.stats[Multiple.PB].median == pytest.approx(3.125)
+    # stesso bilancio dei concorrenti: alla mediana il valore implicito e' 25 per azione
+    assert r.implied[Multiple.EV_EBITDA].mid == pytest.approx(25.0)
+    assert r.upside_at_median[Multiple.PB] == pytest.approx(25.0 / r.target.price - 1)
+    assert any("statistiche fragili" in w for w in r.warnings)
+    assert r.calc_run_id is not None

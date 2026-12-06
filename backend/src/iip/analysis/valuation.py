@@ -8,14 +8,16 @@ dato manca si usa un'ipotesi dichiarata e un avviso, mai un valore silenzioso.
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
+from statistics import median
 
 from pydantic import BaseModel, ConfigDict
 
 from iip.core.provenance import Nature
-from iip.dal.models import Fact, PriceBar
+from iip.dal.models import CorporateActionKind, Fact, PriceBar
 from iip.db.repository import Repository
 from iip.engines.fundamentals.concepts import ALL_CONCEPTS, Item
+from iip.engines.fundamentals.ratios import compute_ratios
 from iip.engines.fundamentals.statements import FinancialHistory, build_history
 from iip.engines.market import (
     RateConvention,
@@ -25,6 +27,7 @@ from iip.engines.market import (
     split_adjusted_closes,
 )
 from iip.engines.valuation.bridge import base_from_statement, reference_metrics
+from iip.engines.valuation.ddm import DdmResult, sustainable_growth, two_stage
 from iip.engines.valuation.defaults import default_scenarios
 from iip.engines.valuation.inputs import Input, assumption
 from iip.engines.valuation.scenarios import (
@@ -54,6 +57,8 @@ DEFAULT_BETA = 1.0
 DEFAULT_TAX = 0.25
 DEFAULT_SPREAD = 0.02
 MAX_SPREAD = 0.15
+DDM_YEARS = 5
+DDM_GROWTH_CAP = 0.15
 
 
 class ValuationRequest(BaseModel):
@@ -86,6 +91,8 @@ class ValuationReport(BaseModel):
     scenarios: ScenarioResult
     implied_revenue_growth: float | None
     sensitivity: Sensitivity
+    ddm: DdmResult | None = None
+    ddm_reason: str | None = None  # perche' il DDM non e' stato calcolato
     warnings: tuple[str, ...]
     disclaimer: str = DISCLAIMER
     calc_run_id: int | None = None
@@ -102,7 +109,9 @@ def _pick_source(bars: dict[str, list[PriceBar]], prefs: tuple[str, ...]) -> lis
     return bars[sorted(bars)[0]] if bars else []
 
 
-class _Ctx:
+class MarketContext:
+    """Lettura as-of dei dati di mercato con avvisi e input etichettati raccolti."""
+
     def __init__(self, repo: Repository, req: ValuationRequest) -> None:
         self.repo, self.req = repo, req
         self.warnings: list[str] = []
@@ -124,17 +133,25 @@ class _Ctx:
             )
         return out
 
-    def price(self, currency: str) -> tuple[Input, list[PriceBar]]:
+    def price(
+        self,
+        currency: str,
+        instrument: str | None = None,
+        sources: tuple[str, ...] | None = None,
+    ) -> tuple[Input, list[PriceBar]]:
+        instrument = instrument or self.req.instrument
         d = self.req.as_of.date()
         bars = self.repo.bars_as_of(
-            self.req.instrument, d - timedelta(days=366 * BETA_YEARS + 14), d, self.req.as_of
+            instrument, d - timedelta(days=366 * BETA_YEARS + 14), d, self.req.as_of
         )
-        series = _pick_source(bars, self.req.price_sources)
+        series = _pick_source(bars, self.req.price_sources if sources is None else sources)
         if not series:
-            raise ValueError(f"nessun prezzo validato per {self.req.instrument} alla data")
+            raise ValueError(f"nessun prezzo validato per {instrument} alla data")
         last = series[-1]
         if (d - last.trade_date).days > PRICE_STALE_DAYS:
-            self.warnings.append(f"ultimo prezzo del {last.trade_date}: dato non recente")
+            self.warnings.append(
+                f"{instrument}: ultimo prezzo del {last.trade_date}, dato non recente"
+            )
         value = float(last.close)
         source = f"{last.provenance.source_id} chiusura {last.trade_date} ({last.currency})"
         nature = last.provenance.nature
@@ -194,6 +211,30 @@ class _Ctx:
         self.warnings.append(f"beta non stimato ({why}): usato {DEFAULT_BETA} come ipotesi")
         return assumption(DEFAULT_BETA, f"beta di mercato, perche' {why}")
 
+    def dividends_ttm(self, currency: str, price_currency: str) -> Input | None:
+        """Dividendi per azione con data di stacco negli ultimi 12 mesi (uno per data)."""
+        d = self.req.as_of.date()
+        by_date: dict[date, tuple[float, str]] = {}
+        for a in self.repo.actions_as_of(self.req.instrument, self.req.as_of):
+            if (
+                a.kind is CorporateActionKind.CASH_DIVIDEND
+                and d - timedelta(days=365) < a.ex_date <= d
+            ):
+                by_date.setdefault(a.ex_date, (float(a.value), a.currency or price_currency))
+        if not by_date:
+            return None
+        total = 0.0
+        for value, ccy in by_date.values():
+            total += convert(
+                value, ccy, currency, self.fx_rates({ccy, currency}) if ccy != currency else {}
+            )
+        return Input(
+            value=total,
+            nature=Nature.OBSERVED,
+            source=f"dividendi con stacco negli ultimi 12 mesi ({len(by_date)} pagamenti)",
+            note=f"in {currency}",
+        )
+
     def cost_of_debt(self, history: FinancialHistory, rf: float) -> Input:
         y = history.years
         cur, prev = y[-1], (y[-2] if len(y) > 1 else None)
@@ -216,11 +257,56 @@ class _Ctx:
         return assumption(rf + DEFAULT_SPREAD, f"tasso privo di rischio + {DEFAULT_SPREAD:.0%}")
 
 
+def _ddm(
+    ctx: MarketContext,
+    history: FinancialHistory,
+    currency: str,
+    price_currency: str,
+    ke: float,
+    g_long: float,
+) -> tuple[DdmResult | None, str | None]:
+    """DDM a due stadi: primo stadio alla crescita sostenibile, poi crescita terminale."""
+    stmt = history.years[-1]
+    d0 = ctx.dividends_ttm(currency, price_currency)
+    if d0 is None:
+        paid, shares = stmt.get(Item.DIVIDENDS_PAID), stmt.get(Item.SHARES_DILUTED)
+        if paid is not None and paid > 0 and shares:
+            d0 = Input(
+                value=float(paid / shares),
+                nature=Nature.DERIVED,
+                source=f"bilancio FY{stmt.fiscal_year_end}: dividendi pagati / azioni diluite",
+            )
+    if d0 is None:
+        return None, "nessun dividendo negli ultimi 12 mesi ne' nell'ultimo bilancio"
+    ratios = [r for r in compute_ratios(history) if r.value is not None]
+    roes = [float(r.value) for r in ratios if r.name == "roe" and r.value is not None][-3:]
+    pays = [float(r.value) for r in ratios if r.name == "payout_ratio" and r.value is not None][-3:]
+    g_input: Input
+    try:
+        if not roes or not pays:
+            raise ValueError("mancano ROE o payout storici")
+        g = sustainable_growth(median(roes), median(pays))
+        g_input = Input(
+            value=max(0.0, min(DDM_GROWTH_CAP, g)),
+            nature=Nature.DERIVED,
+            source="crescita sostenibile: ROE mediano x (1 - payout mediano), ultimi 3 esercizi",
+            note=f"valore grezzo {g:.2%}, limitato a 0-{DDM_GROWTH_CAP:.0%}",
+        )
+    except ValueError as exc:
+        g_input = assumption(g_long, f"crescita sostenibile non calcolabile ({exc})")
+    ctx.inputs["dividendo_per_azione"] = d0
+    ctx.inputs["crescita_dividendi_primo_stadio"] = g_input
+    try:
+        return two_stage(d0.value, ke, g_input.value, DDM_YEARS, g_long), None
+    except ValueError as exc:
+        return None, str(exc)
+
+
 def run_valuation(
     repo: Repository, req: ValuationRequest, now: Callable[[], datetime]
 ) -> ValuationReport:
     started = now()
-    ctx = _Ctx(repo, req)
+    ctx = MarketContext(repo, req)
     facts = repo.subject_facts_as_of(req.subject, ALL_CONCEPTS, req.as_of)
     history = build_history(facts, req.subject, req.as_of)
     if not history.years or history.currency is None:
@@ -279,6 +365,7 @@ def run_valuation(
         "aliquota": tax,
         "capitalizzazione": market_cap,
     }
+    ddm, ddm_reason = _ddm(ctx, history, ccy, series[-1].currency, wacc.cost_of_equity, g)
     implied = implied_growth(base, base_a, price.value)
     if implied is None:
         ctx.warnings.append(
@@ -293,6 +380,8 @@ def run_valuation(
         wacc=wacc,
         scenarios=result,
         implied_revenue_growth=implied,
+        ddm=ddm,
+        ddm_reason=ddm_reason,
         sensitivity=Sensitivity(
             waccs=waccs, growths=growths, grid=sensitivity(base, base_a, waccs, growths)
         ),

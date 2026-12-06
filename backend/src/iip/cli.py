@@ -6,8 +6,11 @@
 - ``backup`` / ``restore FILE``: backup cifrato e ripristino.
 - ``fondamentali SOGGETTO [--as-of AAAA-MM-GG]``: bilanci normalizzati, indici e valori
   storici di riferimento in JSON, con i soli dati noti alla data indicata.
-- ``valuta TITOLO [--as-of AAAA-MM-GG]``: WACC, DCF Bear/Base/Bull, sensitivita' e DCF
-  inverso con i dati noti alla data; il calcolo viene registrato in ``calc_run``.
+- ``valuta TITOLO [--as-of AAAA-MM-GG]``: WACC, DCF Bear/Base/Bull, sensitivita', DCF
+  inverso e DDM con i dati noti alla data; il calcolo viene registrato in ``calc_run``.
+- ``multipli TITOLO [--peers A,B,C] [--as-of AAAA-MM-GG]``: multipli del titolo e dei
+  concorrenti, valori impliciti alla mediana e ai quartili; registrato in ``calc_run``.
+- ``sotp FILE``: somma delle parti da un file JSON di segmenti (vedi config/sotp_esempio.json).
 """
 
 from __future__ import annotations
@@ -24,6 +27,7 @@ from pathlib import Path
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
+from iip.analysis.comparables import Company, run_comparables
 from iip.analysis.valuation import ValuationRequest, run_valuation
 from iip.config import Settings
 from iip.db.repository import Repository
@@ -32,6 +36,7 @@ from iip.engines.fundamentals.concepts import ALL_CONCEPTS
 from iip.engines.fundamentals.ratios import compute_ratios
 from iip.engines.fundamentals.statements import build_history
 from iip.engines.valuation.bridge import reference_metrics
+from iip.engines.valuation.sotp import SotpInput, run_sotp
 from iip.jobs import backup
 from iip.jobs.check_sources import check_all
 from iip.jobs.scheduler import next_run_at, run_due
@@ -116,6 +121,34 @@ def valuation_report(
     return report.model_dump(mode="json")
 
 
+def comparables_report(
+    settings: Settings, instrument: str, as_of: datetime, peers: list[str] | None
+) -> dict[str, object]:
+    wl = load_watchlist(Path(settings.watchlist_path))
+
+    def company(iid: str) -> Company:
+        item = wl.instrument(iid)
+        if item is None or not item.subject:
+            raise ValueError(f"{iid}: titolo non in watchlist o senza 'subject' (CIK o LEI)")
+        return Company(instrument=iid, subject=item.subject, price_sources=tuple(item.sources))
+
+    target_item = wl.instrument(instrument)
+    peer_ids = peers if peers is not None else (target_item.peers if target_item else [])
+    if not peer_ids:
+        raise ValueError("nessun concorrente: indicare --peers o 'peers' nella watchlist")
+    target = company(instrument)
+    peer_list = []
+    for p in peer_ids:
+        peer_list.append(company(p))
+    engine = create_engine(settings.database_url, pool_pre_ping=True)
+    try:
+        with sessionmaker(engine)() as session, session.begin():
+            report = run_comparables(Repository(session), target, peer_list, as_of, _now)
+    finally:
+        engine.dispose()
+    return report.model_dump(mode="json")
+
+
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     parser = argparse.ArgumentParser(prog="iip")
@@ -134,6 +167,12 @@ def main(argv: list[str] | None = None) -> int:
     v.add_argument("--as-of", type=date.fromisoformat, default=None)
     v.add_argument("--subject", default=None, help="CIK o LEI, se non e' nella watchlist")
     v.add_argument("--benchmark", default=None, help="id dell'indice per il beta")
+    mu = sub.add_parser("multipli")
+    mu.add_argument("instrument", help="id del titolo nella watchlist")
+    mu.add_argument("--peers", default=None, help="concorrenti separati da virgola")
+    mu.add_argument("--as-of", type=date.fromisoformat, default=None)
+    so = sub.add_parser("sotp")
+    so.add_argument("file", type=Path, help="file JSON con i segmenti")
     args = parser.parse_args(argv)
     settings = Settings()
     if args.cmd == "check-sources":
@@ -141,13 +180,29 @@ def main(argv: list[str] | None = None) -> int:
         for c in results:
             print(f"{c.label} {c.source:14} {c.detail}")  # noqa: T201
         return 0 if all(c.ok for c in results) else 1
-    if args.cmd in ("fondamentali", "valuta"):
+    if args.cmd == "sotp":
+        try:
+            sotp_in = SotpInput.model_validate_json(args.file.read_text())
+        except ValueError as exc:
+            print(f"file SOTP non valido: {exc}", file=sys.stderr)  # noqa: T201
+            return 1
+        out = run_sotp(sotp_in).model_dump(mode="json")
+        print(json.dumps(out, indent=2, ensure_ascii=False))  # noqa: T201
+        return 0
+    if args.cmd in ("fondamentali", "valuta", "multipli"):
         # Fine della giornata indicata: vale cio' che era noto entro quel giorno.
         as_of = (
             datetime.combine(args.as_of, dtime(23, 59, 59), tzinfo=UTC) if args.as_of else _now()
         )
         if args.cmd == "fondamentali":
             report = fundamentals_report(settings, args.subject, as_of)
+        elif args.cmd == "multipli":
+            peers = [p.strip() for p in args.peers.split(",")] if args.peers else None
+            try:
+                report = comparables_report(settings, args.instrument, as_of, peers)
+            except ValueError as exc:
+                print(f"confronto non possibile: {exc}", file=sys.stderr)  # noqa: T201
+                return 1
         else:
             try:
                 report = valuation_report(

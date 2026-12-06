@@ -1,5 +1,5 @@
 {
-  "_nota": "Titoli e serie seguiti dagli aggiornamenti notturni. Per ogni titolo: id della piattaforma, valuta di quotazione e simbolo per ciascuna fonte di prezzi, la prima e' la primaria. Esempi da adattare. 'subject' collega il titolo al bilancio (CIK o LEI) e 'benchmark' indica l'indice o l'ETF per il beta.",
+  "_nota": "Titoli e serie seguiti dagli aggiornamenti notturni. Per ogni titolo: id della piattaforma, valuta di quotazione e simbolo per ciascuna fonte di prezzi, la prima e' la primaria. Esempi da adattare. 'subject' collega il titolo al bilancio (CIK o LEI) e 'benchmark' indica l'indice o l'ETF per il beta. 'peers' elenca i concorrenti (altri titoli della watchlist con 'subject') per i multipli.",
   "instruments": [
     {
       "id": "AAPL",

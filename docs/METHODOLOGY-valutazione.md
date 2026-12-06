@@ -67,3 +67,26 @@ Scenari di partenza: crescita dei ricavi dalla crescita composta storica (limita
 fino alla crescita terminale = min(rf, 2,5%) in 5 anni; margine = mediana storica; ricavi su
 capitale = mediana storica (0,5-5) o 1,5. Bear: crescita -5 punti, margine x0,8, WACC +1 punto.
 Bull: crescita +5 punti, margine x1,15, WACC -0,5 punti. Probabilita' 25/50/25.
+
+## 6. Multipli comparabili (ADR 0009)
+| Multiplo | Formula | Vuoto quando |
+| --- | --- | --- |
+| P/E | capitalizzazione / utile netto | utile non positivo |
+| P/B | capitalizzazione / patrimonio della capogruppo | patrimonio non positivo |
+| P/FCF | capitalizzazione / free cash flow | FCF non positivo |
+| EV/EBITDA | (capitalizzazione + debito netto + minoranze) / EBITDA | EBITDA non positivo; manca il debito netto |
+| EV/ricavi | come sopra / ricavi | |
+
+Capitalizzazione = prezzo (nella valuta del bilancio) x azioni diluite dell'esercizio.
+Statistiche dei concorrenti: primo quartile, mediana, terzo quartile (almeno 3 valori).
+Valore implicito per azione = grandezza del titolo x multiplo (- debito netto - minoranze per
+i multipli sull'EV) / azioni.
+
+## 7. Modello dei dividendi
+- Gordon: D0 (1 + g) / (ke - g). Due stadi: dividendi del primo stadio scontati + valore di
+  Gordon alla fine del primo stadio. Modello H: D0 [(1 + gL) + H (gS - gL)] / (ke - gL).
+- Vincolo: ke - g almeno 0,5 punti. Crescita sostenibile = ROE x (1 - payout).
+
+## 8. Somma delle parti
+Valore lordo = somma dei segmenti (grandezza x multiplo, oppure valore dato); valore del capitale
+= lordo x (1 - sconto holding) - debito netto - minoranze - altri aggiustamenti.

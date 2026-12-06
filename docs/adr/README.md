@@ -10,3 +10,4 @@
 | 0006 | [Job notturni con recupero e backup cifrati](0006-job-notturni-e-backup.md) | accettata |
 | 0007 | [Bilanci normalizzati e motori di valutazione](0007-fondamentali-e-valutazione.md) | accettata |
 | 0008 | [Dati di mercato per la valutazione e registrazione dei calcoli](0008-dati-di-mercato-per-la-valutazione.md) | accettata |
+| 0009 | [Multipli comparabili, modello dei dividendi e somma delle parti](0009-multipli-ddm-sotp.md) | accettata |
