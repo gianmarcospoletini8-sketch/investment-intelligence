@@ -6,6 +6,7 @@ from fastapi import FastAPI
 
 from iip.dal.adapters import (
     ecb_fx,
+    ecb_yc,
     esef,
     esma_firds,
     fred,
@@ -33,6 +34,7 @@ CATALOG: list[ProviderInfo] = [
     esma_firds.INFO,
     fred.INFO,
     ecb_fx.INFO,
+    ecb_yc.INFO,
     tiingo.INFO,
     stooq.INFO,
     yahoo.INFO,

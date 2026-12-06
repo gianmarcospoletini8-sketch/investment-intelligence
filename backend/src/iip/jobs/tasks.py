@@ -18,6 +18,7 @@ from iip.config import Settings
 from iip.core.provenance import Nature, Provenance
 from iip.dal.adapters import (
     ecb_fx,
+    ecb_yc,
     esef,
     esma_firds,
     fred,
@@ -125,7 +126,7 @@ def build_jobs(
     """Restituisce i job attivi e l'elenco di quelli non attivabili, con il motivo."""
     jobs: list[JobSpec] = []
     disabled: list[str] = []
-    infos = [ecb_fx.INFO, esef.INFO, esma_firds.INFO, fred.INFO, sec_edgar.INFO]
+    infos = [ecb_fx.INFO, ecb_yc.INFO, esef.INFO, esma_firds.INFO, fred.INFO, sec_edgar.INFO]
     infos += [sec_listings.INFO, stooq.INFO, tiingo.INFO, yahoo.INFO]
 
     def with_repo(
@@ -148,6 +149,15 @@ def build_jobs(
         return {"quotes": out}
 
     jobs.append(JobSpec("fx_ecb", Mode.PER_DAY, with_repo(fx_job)))
+
+    # Curva BCE AAA (tasso privo di rischio in euro): nessuna chiave.
+    yc = ecb_yc.EcbYieldCurveAdapter()
+
+    def yc_job(repo: Repository, day: date) -> dict[str, Any]:
+        out = {m: _store(repo, yc.spot_rates(m, day, day)) for m in watchlist.ecb_yield_maturities}
+        return {"maturities": out}
+
+    jobs.append(JobSpec("rates_ecb_yc", Mode.PER_DAY, with_repo(yc_job)))
 
     # Prezzi.
     price_adapters: dict[str, Provider] = {"yfinance": yahoo.YahooAdapter()}

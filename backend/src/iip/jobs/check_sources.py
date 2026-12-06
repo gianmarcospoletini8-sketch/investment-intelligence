@@ -16,6 +16,7 @@ from typing import Any
 from iip.config import Settings
 from iip.dal.adapters import (
     ecb_fx,
+    ecb_yc,
     esef,
     esma_firds,
     fred,
@@ -78,6 +79,10 @@ def check_all(settings: Settings, today: date) -> list[CheckResult]:
         n = len(ecb_fx.EcbFxAdapter().rates("USD", week_ago, today).facts)
         return f"{n} cambi EUR/USD"
 
+    def yc() -> str:
+        n = len(ecb_yc.EcbYieldCurveAdapter().spot_rates("10Y", week_ago, today).facts)
+        return f"{n} tassi a 10 anni della curva AAA nell'ultima settimana"
+
     def sec() -> str:
         n = len(sec_edgar.SecEdgarAdapter(ua).company_facts("320193").facts)
         return f"{n} fatti (CIK 320193)"
@@ -102,7 +107,7 @@ def check_all(settings: Settings, today: date) -> list[CheckResult]:
         adapter = tiingo.TiingoAdapter(settings.tiingo_token)
         return f"{len(adapter.daily_bars('AAPL', week_ago, today).bars)} barre AAPL"
 
-    out = [_check("ecb_exr", ecb)]
+    out = [_check("ecb_exr", ecb), _check("ecb_yc", yc)]
     if "@" in ua:
         out += [_check("sec_edgar", sec), _check("sec_listings", secl)]
     else:

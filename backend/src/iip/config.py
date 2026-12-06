@@ -15,6 +15,7 @@ DEFAULT_ROUTING: dict[Domain, list[str]] = {
     Domain.PRICES_US: ["tiingo", "stooq", "yfinance"],
     Domain.PRICES_EU: ["stooq", "yfinance"],
     Domain.MACRO_US: ["fred"],
+    Domain.MACRO_EU: ["ecb_yc"],
     Domain.FX: ["ecb_exr"],
     Domain.REFERENCE_EU: ["esma_firds"],
     Domain.REFERENCE_US: ["sec_listings"],
@@ -38,4 +39,6 @@ class Settings(BaseSettings):
     # Cartella di pg_dump/pg_restore della stessa versione del server; vuoto = PATH.
     pg_bin_dir: str = ""
     backup_passphrase_file: str = "/run/secrets/backup_passphrase"  # noqa: S105 - percorso
+    # Premio per il rischio azionario usato nel WACC: e' un'ipotesi, modificabile.
+    equity_risk_premium: float = 0.05
     routing: dict[Domain, list[str]] = Field(default_factory=lambda: dict(DEFAULT_ROUTING))

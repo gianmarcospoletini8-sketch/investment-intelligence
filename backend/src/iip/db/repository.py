@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from collections.abc import Iterable
-from datetime import datetime
+from datetime import date, datetime
+from typing import Any
 
 from sqlalchemy import text
 from sqlalchemy.dialects.postgresql import insert
@@ -13,9 +16,17 @@ from iip.core.periods import Period, PeriodType
 from iip.core.provenance import Nature, Provenance, check_nature_against_tier
 from iip.core.units import Unit, UnitKind
 from iip.dal.contracts import ProviderInfo
-from iip.dal.models import CorporateAction, Fact, PriceBar, Quarantined
+from iip.dal.models import (
+    CorporateAction,
+    CorporateActionKind,
+    Fact,
+    PriceAdjustment,
+    PriceBar,
+    Quarantined,
+)
 from iip.dal.universe import ListingEvent, ListingEventType
 from iip.db.schema import (
+    CalcRun,
     CorporateActionRow,
     DataSource,
     FactRow,
@@ -265,3 +276,102 @@ class Repository:
             )
             for r in rows
         ]
+
+    def bars_as_of(
+        self, instrument: str, start: date, end: date, as_of: datetime
+    ) -> dict[str, list[PriceBar]]:
+        """Barre validate (concordi o da fonte singola, non l'archivio 'unchecked') note a
+        ``as_of``, per fonte, in ordine di data. Per ogni giorno l'ultima versione nota."""
+        if as_of.tzinfo is None:
+            raise ValueError("as_of deve avere un fuso orario")
+        sql = text(
+            """
+            SELECT DISTINCT ON (source_id, trade_date)
+                   instrument, trade_date, open, high, low, close, volume, currency, nature,
+                   source_id, source_ref, known_at, retrieved_at, adjustment
+              FROM price_bar
+             WHERE instrument = :instrument AND trade_date BETWEEN :start AND :end
+               AND known_at <= :as_of AND reconciliation IN ('agreed', 'single_source')
+             ORDER BY source_id, trade_date, known_at DESC
+            """
+        )
+        out: dict[str, list[PriceBar]] = {}
+        params = {"instrument": instrument, "start": start, "end": end, "as_of": as_of}
+        for r in self.s.execute(sql, params):
+            out.setdefault(r.source_id, []).append(
+                PriceBar(
+                    instrument=r.instrument,
+                    trade_date=r.trade_date,
+                    open=r.open,
+                    high=r.high,
+                    low=r.low,
+                    close=r.close,
+                    volume=r.volume,
+                    currency=r.currency,
+                    adjustment=PriceAdjustment(r.adjustment),
+                    provenance=Provenance(
+                        source_id=r.source_id,
+                        source_ref=r.source_ref,
+                        nature=Nature(r.nature),
+                        known_at=r.known_at,
+                        retrieved_at=r.retrieved_at,
+                    ),
+                )
+            )
+        return out
+
+    def actions_as_of(self, instrument: str, as_of: datetime) -> list[CorporateAction]:
+        """Dividendi e split noti a ``as_of`` (una riga per evento, la prima versione nota)."""
+        sql = text(
+            """
+            SELECT DISTINCT ON (ex_date, kind, value)
+                   instrument, ex_date, kind, value, currency, source_id, known_at, retrieved_at
+              FROM corporate_action
+             WHERE instrument = :instrument AND known_at <= :as_of
+             ORDER BY ex_date, kind, value, known_at
+            """
+        )
+        return [
+            CorporateAction(
+                instrument=r.instrument,
+                ex_date=r.ex_date,
+                kind=CorporateActionKind(r.kind),
+                value=r.value,
+                currency=r.currency,
+                provenance=Provenance(
+                    source_id=r.source_id,
+                    nature=Nature.OBSERVED,
+                    known_at=r.known_at,
+                    retrieved_at=r.retrieved_at,
+                ),
+            )
+            for r in self.s.execute(sql, {"instrument": instrument, "as_of": as_of})
+        ]
+
+    def save_calc_run(
+        self,
+        model_name: str,
+        model_version: str,
+        params: dict[str, Any],
+        inputs: dict[str, Any],
+        output: dict[str, Any],
+        started_at: datetime,
+        finished_at: datetime,
+    ) -> int:
+        """Registra un calcolo con parametri, impronta degli input e risultato (ADR 0002)."""
+        digest = hashlib.sha256(
+            json.dumps(inputs, sort_keys=True, default=str).encode()
+        ).hexdigest()
+        row = CalcRun(
+            model_name=model_name,
+            model_version=model_version,
+            params=params,
+            input_hash=digest,
+            started_at=started_at,
+            finished_at=finished_at,
+            status="ok",
+            output=output,
+        )
+        self.s.add(row)
+        self.s.flush()
+        return row.id

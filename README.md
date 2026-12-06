@@ -26,6 +26,7 @@ Fondamentali e valutazione: [`docs/METHODOLOGY-valutazione.md`](docs/METHODOLOGY
 | Job notturni con recupero dei giorni persi, backup cifrati (ADR 0006) | fatto |
 | Bilanci normalizzati US-GAAP/IFRS e indici, comando `iip fondamentali` (ADR 0007) | fatto, Fase 1 |
 | WACC, beta, DCF, scenari Bear/Base/Bull, sensitivita', DCF inverso | fatto, Fase 1 (motori) |
+| Valutazione automatica con prezzi, curva BCE/Treasury, beta e cambi; comando `iip valuta` (ADR 0008) | fatto, Fase 1 |
 | Frontend Next.js | Fase 2 |
 
 ## Avvio sul computer personale

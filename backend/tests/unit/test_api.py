@@ -19,6 +19,7 @@ def test_sources_declare_license_and_tier() -> None:
         "esma_firds",
         "fred",
         "ecb_exr",
+        "ecb_yc",
         "tiingo",
         "stooq",
         "yfinance",
