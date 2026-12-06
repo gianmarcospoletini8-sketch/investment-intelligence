@@ -116,7 +116,7 @@ def restore_backup(
     )
     _run(
         [
-            "pg_restore",
+            _pg("pg_restore", pg_bin_dir),
             "--clean",
             "--if-exists",
             "--no-owner",
