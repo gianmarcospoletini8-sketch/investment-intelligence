@@ -16,6 +16,9 @@ class WatchedInstrument(BaseModel):
     # simbolo per ciascuna fonte di prezzi, in ordine di preferenza (la prima e' primaria)
     sources: dict[str, str]
     stooq_currency: str | None = None
+    # Per la valutazione: emittente (CIK o LEI) e indice/ETF di riferimento per il beta.
+    subject: str | None = None
+    benchmark: str | None = None
 
     @field_validator("currency")
     @classmethod
@@ -31,6 +34,11 @@ class Watchlist(BaseModel):
     fx_quotes: list[str] = Field(default_factory=list)
     sec_ciks: list[str] = Field(default_factory=list)
     esef_leis: list[str] = Field(default_factory=list)
+    # Scadenze della curva BCE AAA da scaricare (tasso privo di rischio in euro).
+    ecb_yield_maturities: list[str] = Field(default_factory=lambda: ["10Y"])
+
+    def instrument(self, instrument_id: str) -> WatchedInstrument | None:
+        return next((i for i in self.instruments if i.id == instrument_id), None)
 
 
 def load_watchlist(path: Path) -> Watchlist:

@@ -48,3 +48,22 @@
   ricavi che giustifica il prezzo di mercato, a parita' delle altre ipotesi).
 - Valori storici di riferimento (mediane degli ultimi 5 esercizi: margine, aliquota, ricavi su
   capitale; crescita composta dei ricavi) per ancorare le ipotesi: sono dati, non previsioni.
+
+## 5. Dati di mercato (ADR 0008)
+| Input | Fonte | Natura | Se manca |
+| --- | --- | --- | --- |
+| Prezzo | ultima chiusura validata nota alla data | observed (derived se convertito) | la valutazione si ferma |
+| Cambio | BCE, tasso di riferimento noto alla data | official | la valutazione si ferma |
+| Tasso privo di rischio | USD: FRED DGS10; EUR: BCE curva AAA 10 anni; in rendimento annuo effettivo | derived da dato ufficiale | la valutazione si ferma |
+| Beta | regressione settimanale 2 anni sull'indice, Blume | derived | 1,0 come ipotesi, con avviso |
+| Costo del debito | oneri finanziari / debito medio, se tra rf e rf + 15% | derived | rf + 2% come ipotesi |
+| Aliquota | mediana storica effettiva | derived | 25% come ipotesi |
+| Premio per il rischio azionario | impostazione `IIP_EQUITY_RISK_PREMIUM` (5%) | assumption | |
+| Capitalizzazione | prezzo x azioni diluite dell'ultimo bilancio | derived | |
+
+Conversioni dei tassi: capitalizzazione continua r -> e^r - 1; Treasury (semestrale) y -> (1 + y/2)^2 - 1.
+
+Scenari di partenza: crescita dei ricavi dalla crescita composta storica (limitata a -5%/+25%)
+fino alla crescita terminale = min(rf, 2,5%) in 5 anni; margine = mediana storica; ricavi su
+capitale = mediana storica (0,5-5) o 1,5. Bear: crescita -5 punti, margine x0,8, WACC +1 punto.
+Bull: crescita +5 punti, margine x1,15, WACC -0,5 punti. Probabilita' 25/50/25.

@@ -9,11 +9,13 @@ SRC = Path(__file__).resolve().parents[2] / "src" / "iip"
 
 # pacchetto -> pacchetti di iip che NON puo' importare
 FORBIDDEN = {
-    "core": {"dal", "db", "api", "jobs", "engines"},
-    "dal": {"db", "api", "jobs", "engines"},
+    "core": {"dal", "db", "api", "jobs", "engines", "analysis"},
+    "dal": {"db", "api", "jobs", "engines", "analysis"},
     # I motori di calcolo ricevono dati gia' letti: niente database, rete o job.
-    "engines": {"db", "api", "jobs"},
-    "db": {"api", "jobs", "engines"},
+    "engines": {"db", "api", "jobs", "analysis"},
+    "db": {"api", "jobs", "engines", "analysis"},
+    # La composizione legge dal database e chiama i motori; non dipende da job o API.
+    "analysis": {"api", "jobs"},
     "api": {"jobs"},
 }
 

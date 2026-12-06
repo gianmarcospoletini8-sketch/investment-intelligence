@@ -73,8 +73,8 @@ def run_scenarios(
         if price.value <= 0:
             raise ValueError("prezzo non positivo")
         upside = {k: val / price.value - 1 for k, val in v.items()}
-    for r in results.values():
-        warnings.extend(f"{r.assumptions.rationale or 'scenario'}: {w}" for w in r.warnings)
+    for name, r in results.items():
+        warnings.extend(f"{name.value}: {w}" for w in r.warnings)
     return ScenarioResult(
         results=results,
         price=price,
