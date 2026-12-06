@@ -25,7 +25,12 @@ incomplete; le tabelle sono di sola aggiunta (un trigger blocca UPDATE e DELETE)
 | SEC EDGAR | inizio del giorno successivo alla data di deposito, ora di New York | un deposito arrivato dopo la chiusura non deve entrare nei segnali di quel giorno |
 | FRED/ALFRED | inizio del giorno successivo a `realtime_start` | stesso principio, con le versioni storiche dei dati |
 | BCE tassi di riferimento | ore 16:00 di Francoforte del giorno del fixing | orario di pubblicazione dichiarato dalla BCE |
-| Prezzi giornalieri | inizio del giorno successivo alla seduta, ora di New York | il prezzo di chiusura e' noto solo a fine seduta |
+| Prezzi giornalieri USA | inizio del giorno successivo alla seduta, ora di New York | il prezzo di chiusura e' noto solo a fine seduta |
+| Prezzi giornalieri Stooq | inizio del giorno successivo alla seduta, ora di Francoforte | idem |
+| Bilanci ESEF | data di pubblicazione se l'indice la fornisce, altrimenti data di aggiunta a filings.xbrl.org (stimata, `known_at_is_estimated = true`) | la data di aggiunta e' successiva o uguale al deposito: prudente |
+| ESMA FIRDS | inizio del giorno successivo alla pubblicazione del file | le date di ammissione e cessazione sono note solo da quel file |
+| Delisting SEC (moduli 25, 25-NSE) | inizio del giorno successivo al deposito | |
+| Sparizione da un'istantanea | data dell'istantanea, stimata | il delisting reale e' avvenuto prima o in quel giorno |
 | Bilanci senza data di deposito | ipotesi: fine periodo + 90 giorni (annuale) o + 45 (trimestrale), con `known_at_is_estimated = true` | prudenza |
 
 ## Ipotesi numeriche (modificabili)
@@ -48,3 +53,16 @@ incomplete; le tabelle sono di sola aggiunta (un trigger blocca UPDATE e DELETE)
 
 I pesi sono ipotesi di lavoro: servono a far scendere la confidenza delle analisi su dati deboli,
 non a sostituire il giudizio.
+
+## Rettifiche dei prezzi
+
+Ogni barra dichiara come la fonte ha rettificato il prezzo: `raw` (Tiingo), `split` (Yahoo,
+colonna Close), `split_dividend`, `unknown` (Stooq, finche' non verificato sul campo).
+Due fonti si confrontano solo se hanno la stessa rettifica, oppure se una e' grezza, l'altra
+rettificata per split e non ci sono split successivi a quella data. Altrimenti il giorno
+resta "fonte singola" invece di generare falsi disaccordi.
+
+## Universo point-in-time
+
+Vedi ADR 0005. Ogni backtest deve riportare la quota di universo coperta da eventi ufficiali
+rispetto a quella dedotta dalle istantanee.

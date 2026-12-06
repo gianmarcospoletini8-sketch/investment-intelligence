@@ -1,0 +1,5 @@
+{"cik": "2", "name": "Sample Holdings (sintetico)", "tickers": ["SMPL"], "exchanges": ["NYSE"],
+ "filings": {"recent": {
+   "accessionNumber": ["0000000002-26-000003", "0000000002-26-000002", "0000000002-25-000001"],
+   "filingDate": ["2026-10-15", "2026-10-01", "2025-03-01"],
+   "form": ["25-NSE", "8-K", "10-K"]}}}

@@ -19,8 +19,9 @@ Decisioni tecniche: [`docs/adr`](docs/adr). Regole sui dati: [`docs/METHODOLOGY-
 | Vista "as of" contro il look-ahead bias (Python e SQL) | fatto |
 | Riconciliazione dei prezzi tra due fonti, punteggio di qualita' | fatto |
 | Adapter: SEC EDGAR, FRED/ALFRED, tassi BCE, Tiingo | fatto, testati su dati sintetici |
-| Adapter Stooq, yfinance, filings.xbrl.org, ESMA FIRDS | prossimo passo |
-| Universo point-in-time (contro il survivorship bias) | prossimo passo |
+| Adapter Stooq, yfinance, bilanci ESEF (filings.xbrl.org), ESMA FIRDS, elenchi SEC | fatto, testati su dati sintetici |
+| Universo point-in-time (contro il survivorship bias) | fatto: eventi ufficiali + istantanee |
+| Verifica delle fonti reali al primo avvio (formati, chiave Stooq) | da fare sul computer personale |
 | Job notturni con recupero delle esecuzioni saltate, backup | prossimo passo |
 | Frontend Next.js | Fase 2 |
 
@@ -40,7 +41,7 @@ docker compose up -d api      # API su http://127.0.0.1:8000/docs
 ```bash
 cd backend
 python -m venv .venv && . .venv/bin/activate
-pip install -e ".[dev]"
+pip install -e ".[dev]"      # include yfinance, usato solo come verifica
 pytest                        # test unitari
 # test sul database: serve un database vuoto dedicato
 IIP_TEST_DATABASE_URL=postgresql+psycopg://iip:...@127.0.0.1:5432/iip_test pytest

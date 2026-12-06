@@ -24,6 +24,8 @@ class Domain(StrEnum):
     MACRO_US = "macro_us"
     MACRO_EU = "macro_eu"
     FX = "fx"
+    REFERENCE_EU = "reference_eu"  # anagrafica strumenti e quotazioni UE
+    REFERENCE_US = "reference_us"
 
 
 class ProviderInfo(BaseModel):
@@ -68,4 +70,10 @@ class FxProvider(Provider, Protocol):
 
 @runtime_checkable
 class PriceProvider(Provider, Protocol):
-    def daily_bars(self, ticker: str, start: date, end: date) -> FetchResult: ...
+    def daily_bars(
+        self, symbol: str, start: date, end: date, instrument: str | None = None
+    ) -> FetchResult:
+        """``symbol`` e' il simbolo nella convenzione della fonte (es. 'eni.it' per Stooq,
+        'ENI.MI' per Yahoo); ``instrument`` e' l'identificativo della piattaforma con cui
+        salvare le barre, cosi' fonti diverse dello stesso titolo sono confrontabili."""
+        ...

@@ -89,6 +89,7 @@ class PriceBarRow(Base):
     known_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     reconciliation: Mapped[str] = mapped_column(String(16))
+    adjustment: Mapped[str] = mapped_column(String(16))
 
 
 class CorporateActionRow(Base):
@@ -114,3 +115,19 @@ class QuarantineRow(Base):
     detected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     resolution: Mapped[str | None] = mapped_column(Text)
+
+
+class ListingEventRow(Base):
+    __tablename__ = "listing_event"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    instrument: Mapped[str] = mapped_column(Text)
+    venue: Mapped[str] = mapped_column(Text)
+    event_type: Mapped[str] = mapped_column(String(16))
+    event_date: Mapped[date] = mapped_column(Date)
+    ticker: Mapped[str | None] = mapped_column(Text)
+    source_id: Mapped[str] = mapped_column(ForeignKey("data_source.id"))
+    source_ref: Mapped[str | None] = mapped_column(Text)
+    nature: Mapped[str] = mapped_column(String(16))
+    known_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    known_at_is_estimated: Mapped[bool] = mapped_column(Boolean)
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

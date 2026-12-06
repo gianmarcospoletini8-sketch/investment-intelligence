@@ -157,3 +157,35 @@ def test_unregistered_source_refused(repo: Repository) -> None:
     with pytest.raises(ValueError, match="non registrata"):
         repo.add_bars(moved, "unchecked")
     assert repo.add_bars(bars, "single_source") == 3
+
+
+def test_listing_events_and_point_in_time_universe(repo: Repository) -> None:
+    from iip.dal.adapters import esma_firds
+    from iip.dal.universe import universe_as_of
+    from tests.conftest import FIXTURES
+
+    repo.upsert_source(esma_firds.INFO)
+    content = (FIXTURES / "FULINS_E_20261205_01of01.zip").read_bytes()
+    events = esma_firds.events_from_records(
+        list(esma_firds.records_from_zip(content)), date(2026, 12, 5), "FULINS_E_x"
+    )
+    assert repo.add_listing_events(events) == 3
+    assert repo.add_listing_events(events) == 0
+    t = datetime(2026, 12, 7, tzinfo=UTC)
+    loaded = repo.listing_events_known_at(t)
+    assert universe_as_of(loaded, t) == {("ISIN:XX0000000001", "XMIL")}
+    # Prima della pubblicazione del file nulla era noto.
+    assert repo.listing_events_known_at(datetime(2026, 12, 5, tzinfo=UTC)) == []
+    with pytest.raises(DBAPIError, match="sola aggiunta"):
+        repo.s.execute(text("DELETE FROM listing_event"))
+
+
+def test_missing_event_must_be_estimated(repo: Repository) -> None:
+    with pytest.raises(IntegrityError, match="listing_missing_is_estimated"):
+        repo.s.execute(
+            text(
+                "INSERT INTO listing_event (instrument, venue, event_type, event_date, "
+                "source_id, nature, known_at, known_at_is_estimated, retrieved_at) VALUES "
+                "('X','V','missing','2026-01-01','sec_edgar','official',now(),false,now())"
+            )
+        )

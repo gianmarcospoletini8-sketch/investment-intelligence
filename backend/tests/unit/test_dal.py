@@ -10,7 +10,7 @@ from iip.dal import quality
 from iip.dal.adapters import sec_edgar
 from iip.dal.asof import facts_as_of
 from iip.dal.contracts import Domain, ProviderError, ProviderInfo
-from iip.dal.models import CorporateAction, CorporateActionKind, PriceBar
+from iip.dal.models import CorporateAction, CorporateActionKind, PriceAdjustment, PriceBar
 from iip.dal.ratelimit import RateLimiter
 from iip.dal.reconcile import reconcile_closes
 from iip.dal.registry import NoProviderAvailable, Registry
@@ -71,6 +71,7 @@ def bar(d: int, close: str, source: str = "a", **kw: str) -> PriceBar:
         close=Decimal(close),
         volume=Decimal(kw.get("volume", "100")),
         currency=kw.get("currency", "USD"),
+        adjustment=PriceAdjustment(kw.get("adjustment", "raw")),
         provenance=Provenance(
             source_id=source,
             nature=Nature.OBSERVED,
@@ -123,6 +124,26 @@ class TestReconcile:
         assert [q.entity for q in r.quarantined] == ["EXMPL@2026-11-03"]
         assert sorted(b.trade_date.day for b in r.single_source) == [4, 5]
         assert r.coverage_agreed == pytest.approx(1 / 4)
+
+    def test_unknown_adjustment_is_not_compared(self) -> None:
+        r = reconcile_closes([bar(2, "100")], [bar(2, "50", "b", adjustment="unknown")], FIXED_NOW)
+        assert r.not_comparable == 1 and not r.quarantined and len(r.single_source) == 1
+
+    def test_raw_vs_split_adjusted(self) -> None:
+        split = CorporateAction(
+            instrument="EXMPL",
+            ex_date=date(2026, 11, 4),
+            kind=CorporateActionKind.SPLIT,
+            value=Decimal(2),
+            currency=None,
+            provenance=bar(4, "50").provenance,
+        )
+        primary = [bar(3, "100"), bar(5, "51")]  # grezzi: prima e dopo lo split
+        secondary = [bar(3, "50", "b", adjustment="split"), bar(5, "51", "b", adjustment="split")]
+        r = reconcile_closes(primary, secondary, FIXED_NOW, splits=[split])
+        # Il 3 novembre (prima dello split) non e' confrontabile, il 5 si'.
+        assert [b.trade_date.day for b in r.agreed] == [5]
+        assert r.not_comparable == 1 and not r.quarantined
 
     def test_currency_mismatch(self) -> None:
         r = reconcile_closes([bar(2, "100")], [bar(2, "100", "b", currency="EUR")], FIXED_NOW)

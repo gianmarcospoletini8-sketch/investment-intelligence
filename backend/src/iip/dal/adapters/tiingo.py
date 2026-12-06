@@ -16,7 +16,14 @@ from iip.core.provenance import License, Nature, Provenance, SourceTier
 from iip.dal.adapters.common import Clock, utcnow
 from iip.dal.contracts import Domain, ProviderError, ProviderInfo
 from iip.dal.http import SourceClient
-from iip.dal.models import CorporateAction, CorporateActionKind, FetchResult, PriceBar, Quarantined
+from iip.dal.models import (
+    CorporateAction,
+    CorporateActionKind,
+    FetchResult,
+    PriceAdjustment,
+    PriceBar,
+    Quarantined,
+)
 
 INFO = ProviderInfo(
     source_id="tiingo",
@@ -65,6 +72,7 @@ def parse_prices(
                     close=close,
                     volume=_dec(row, "volume"),
                     currency=currency,
+                    adjustment=PriceAdjustment.RAW,
                     provenance=prov,
                 )
             )
@@ -120,9 +128,11 @@ class TiingoAdapter:
     def info(self) -> ProviderInfo:
         return INFO
 
-    def daily_bars(self, ticker: str, start: date, end: date) -> FetchResult:
+    def daily_bars(
+        self, symbol: str, start: date, end: date, instrument: str | None = None
+    ) -> FetchResult:
         resp = self._client.get(
-            URL.format(ticker=ticker.lower()),
+            URL.format(ticker=symbol.lower()),
             params={"startDate": start.isoformat(), "endDate": end.isoformat()},
         )
         try:
@@ -132,4 +142,4 @@ class TiingoAdapter:
         if not isinstance(rows, list):
             raise ProviderError(f"tiingo: formato inatteso ({type(rows).__name__})")
         # Il piano gratuito Tiingo copre i titoli USA, quotati in USD.
-        return parse_prices(ticker.upper(), rows, "USD", self._clock)
+        return parse_prices(instrument or symbol.upper(), rows, "USD", self._clock)

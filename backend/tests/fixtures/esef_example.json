@@ -1,0 +1,15 @@
+{
+  "documentInfo": {"documentType": "https://xbrl.org/2021/xbrl-json", "namespaces": {"ifrs-full": "https://xbrl.ifrs.org/taxonomy/2022-03-24/ifrs-full"}},
+  "facts": {
+    "f1": {"value": "5000000", "decimals": -3, "dimensions": {"concept": "ifrs-full:Revenue", "entity": "http://standards.iso.org/iso/17442:EXAMPLE0000000000LEI", "period": "2024-01-01T00:00:00/2025-01-01T00:00:00", "unit": "iso4217:EUR"}},
+    "f1dup": {"value": "5000000", "decimals": -3, "dimensions": {"concept": "ifrs-full:Revenue", "entity": "http://standards.iso.org/iso/17442:EXAMPLE0000000000LEI", "period": "2024-01-01T00:00:00/2025-01-01T00:00:00", "unit": "iso4217:EUR"}},
+    "f2": {"value": "4800000", "decimals": -3, "dimensions": {"concept": "ifrs-full:Revenue", "entity": "http://standards.iso.org/iso/17442:EXAMPLE0000000000LEI", "period": "2023-01-01T00:00:00/2024-01-01T00:00:00", "unit": "iso4217:EUR"}},
+    "f3": {"value": "12000000", "decimals": -3, "dimensions": {"concept": "ifrs-full:Assets", "entity": "http://standards.iso.org/iso/17442:EXAMPLE0000000000LEI", "period": "2025-01-01T00:00:00", "unit": "iso4217:EUR"}},
+    "f4": {"value": "0.42", "decimals": 2, "dimensions": {"concept": "ifrs-full:BasicEarningsLossPerShare", "entity": "http://standards.iso.org/iso/17442:EXAMPLE0000000000LEI", "period": "2024-01-01T00:00:00/2025-01-01T00:00:00", "unit": "iso4217:EUR/xbrli:shares"}},
+    "f5": {"value": "3000000", "decimals": -3, "dimensions": {"concept": "ifrs-full:Revenue", "entity": "http://standards.iso.org/iso/17442:EXAMPLE0000000000LEI", "period": "2024-01-01T00:00:00/2025-01-01T00:00:00", "unit": "iso4217:EUR", "ifrs-full:SegmentsAxis": "example:ItalyMember"}},
+    "f6": {"value": "Example SpA", "dimensions": {"concept": "ifrs-full:NameOfReportingEntityOrOtherMeansOfIdentification", "entity": "http://standards.iso.org/iso/17442:EXAMPLE0000000000LEI", "period": "2024-01-01T00:00:00/2025-01-01T00:00:00"}},
+    "f7": {"value": "9", "decimals": 0, "dimensions": {"concept": "ifrs-full:ProfitLoss", "entity": "http://standards.iso.org/iso/17442:EXAMPLE0000000000LEI", "period": "2024-01-01T00:00:00/2025-01-01T00:00:00", "unit": "iso4217:EUR"}},
+    "f8": {"value": "10", "decimals": 0, "dimensions": {"concept": "ifrs-full:ProfitLoss", "entity": "http://standards.iso.org/iso/17442:EXAMPLE0000000000LEI", "period": "2024-01-01T00:00:00/2025-01-01T00:00:00", "unit": "iso4217:EUR"}},
+    "f9": {"value": "1", "decimals": 0, "dimensions": {"concept": "ifrs-full:Equity", "entity": "http://example.com/other:ABC", "period": "2025-01-01T00:00:00", "unit": "iso4217:EUR"}}
+  }
+}

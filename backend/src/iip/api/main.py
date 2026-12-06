@@ -4,7 +4,17 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 
-from iip.dal.adapters import ecb_fx, fred, sec_edgar, tiingo
+from iip.dal.adapters import (
+    ecb_fx,
+    esef,
+    esma_firds,
+    fred,
+    sec_edgar,
+    sec_listings,
+    stooq,
+    tiingo,
+    yahoo,
+)
 from iip.dal.contracts import ProviderInfo
 
 app = FastAPI(
@@ -16,7 +26,17 @@ app = FastAPI(
     ),
 )
 
-CATALOG: list[ProviderInfo] = [sec_edgar.INFO, fred.INFO, ecb_fx.INFO, tiingo.INFO]
+CATALOG: list[ProviderInfo] = [
+    sec_edgar.INFO,
+    sec_listings.INFO,
+    esef.INFO,
+    esma_firds.INFO,
+    fred.INFO,
+    ecb_fx.INFO,
+    tiingo.INFO,
+    stooq.INFO,
+    yahoo.INFO,
+]
 
 
 @app.get("/api/v1/health")

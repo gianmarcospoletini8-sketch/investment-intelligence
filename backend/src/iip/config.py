@@ -8,11 +8,16 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from iip.dal.contracts import Domain
 
 # Ordine di preferenza delle fonti per dominio: la prima e' la primaria, le altre di riserva.
+# yfinance e' sempre ultima: fonte non ufficiale, usata come verifica.
 DEFAULT_ROUTING: dict[Domain, list[str]] = {
     Domain.FUNDAMENTALS_US: ["sec_edgar"],
-    Domain.PRICES_US: ["tiingo"],
+    Domain.FUNDAMENTALS_EU: ["xbrl_filings"],
+    Domain.PRICES_US: ["tiingo", "stooq", "yfinance"],
+    Domain.PRICES_EU: ["stooq", "yfinance"],
     Domain.MACRO_US: ["fred"],
     Domain.FX: ["ecb_exr"],
+    Domain.REFERENCE_EU: ["esma_firds"],
+    Domain.REFERENCE_US: ["sec_listings"],
 }
 
 
@@ -23,4 +28,7 @@ class Settings(BaseSettings):
     sec_user_agent: str = ""
     fred_api_key: str = ""
     tiingo_token: str = ""
+    stooq_api_key: str = ""
+    # Nome del parametro della chiave Stooq: da verificare al primo avvio reale.
+    stooq_key_param: str = "apikey"
     routing: dict[Domain, list[str]] = Field(default_factory=lambda: dict(DEFAULT_ROUTING))
