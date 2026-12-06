@@ -172,7 +172,7 @@ def build_jobs(
             PriceAdjustment(settings.stooq_adjustment),
         )
     else:
-        disabled.append("stooq: IIP_STOOQ_API_KEY mancante")
+        disabled.append("stooq: IIP_STOOQ_API_KEY mancante (Stooq oggi accetta solo browser)")
 
     def prices_job(repo: Repository, day: date) -> dict[str, Any]:
         return {

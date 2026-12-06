@@ -14,6 +14,8 @@ RUN apt-get update \
  && apt-get clean
 
 RUN useradd --create-home app
+# Cartella dei backup di proprieta' di app: un volume Docker montato qui ne eredita i permessi.
+RUN install -d -o app -g app /backups
 COPY pyproject.toml ./
 COPY src ./src
 RUN pip install --no-cache-dir ".[unofficial]"

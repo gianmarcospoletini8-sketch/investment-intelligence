@@ -5,9 +5,11 @@ from typing import Any
 
 import pytest
 
+from iip.dal.adapters import stooq
+from iip.dal.contracts import ProviderError
 from iip.dal.models import PriceAdjustment
 from iip.jobs import backup
-from iip.jobs.check_sources import infer_adjustment
+from iip.jobs.check_sources import CheckResult, infer_adjustment
 from iip.jobs.scheduler import (
     ROME,
     JobSpec,
@@ -162,6 +164,22 @@ class TestInferAdjustment:
     def test_no_dividend_days_is_unknown(self) -> None:
         got = infer_adjustment(dict(self.raw), self.raw, dict(self.raw))
         assert got is PriceAdjustment.UNKNOWN
+
+
+def test_skipped_source_is_not_an_error() -> None:
+    assert CheckResult("stooq", True, "x", skipped=True).label == "-- "
+    assert CheckResult("fred", True, "x").label == "OK "
+    assert CheckResult("fred", False, "x").label == "ERR"
+
+
+def test_stooq_antibot_page_is_reported() -> None:
+    # Forma della risposta osservata il 6/12/2026 da un client che non e' un browser.
+    page = (
+        '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><noscript>'
+        "This site requires JavaScript to verify your browser.</noscript></body></html>"
+    )
+    with pytest.raises(ProviderError, match="anti-robot"):
+        stooq.parse_csv(page, "AAPL", "USD")
 
 
 def test_example_watchlist_is_valid() -> None:
