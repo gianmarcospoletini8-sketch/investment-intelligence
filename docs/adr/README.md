@@ -11,3 +11,4 @@
 | 0007 | [Bilanci normalizzati e motori di valutazione](0007-fondamentali-e-valutazione.md) | accettata |
 | 0008 | [Dati di mercato per la valutazione e registrazione dei calcoli](0008-dati-di-mercato-per-la-valutazione.md) | accettata |
 | 0009 | [Multipli comparabili, modello dei dividendi e somma delle parti](0009-multipli-ddm-sotp.md) | accettata |
+| 0010 | [API per l'interfaccia e AI Research Analyst con validatore dei numeri](0010-api-e-analista-ai.md) | accettata, Fase 2 |

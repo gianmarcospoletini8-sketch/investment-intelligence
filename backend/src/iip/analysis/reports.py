@@ -1,0 +1,114 @@
+"""Report pronti per la riga di comando e per l'API, a partire da una sessione del database.
+
+Una sola implementazione per ``iip valuta``/``multipli``/``fondamentali`` e per gli
+endpoint ``/api/v1``: stessi dati as-of, stessi calcoli, stessa registrazione in calc_run.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import UTC, date, datetime, timedelta
+from datetime import time as dtime
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from iip.analysis.comparables import Company, run_comparables
+from iip.analysis.valuation import ValuationRequest, run_valuation
+from iip.core.watchlist import Watchlist
+from iip.db.repository import Repository
+from iip.engines.fundamentals.concepts import ALL_CONCEPTS
+from iip.engines.fundamentals.ratios import compute_ratios
+from iip.engines.fundamentals.statements import build_history
+from iip.engines.valuation.bridge import reference_metrics
+
+DISCLAIMER = "Strumento di ricerca, non consulenza finanziaria."
+
+
+def fundamentals(session: Session, subject: str, as_of: datetime) -> dict[str, Any]:
+    facts = Repository(session).subject_facts_as_of(subject, ALL_CONCEPTS, as_of)
+    history = build_history(facts, subject, as_of)
+    return {
+        "avvertenza": DISCLAIMER,
+        "bilanci": history.model_dump(mode="json"),
+        "indici": [r.model_dump(mode="json") for r in compute_ratios(history)],
+        "riferimenti_storici": reference_metrics(history).model_dump(mode="json"),
+    }
+
+
+def valuation(
+    session: Session,
+    wl: Watchlist,
+    instrument: str,
+    as_of: datetime,
+    equity_risk_premium: float,
+    now: Callable[[], datetime],
+    subject: str | None = None,
+    benchmark: str | None = None,
+) -> dict[str, Any]:
+    """WACC, DCF Bear/Base/Bull, DCF inverso e DDM; il calcolo resta in calc_run."""
+    item = wl.instrument(instrument)
+    subject = subject or (item.subject if item else None)
+    if not subject:
+        raise ValueError(f"emittente di {instrument} sconosciuto: indicare 'subject' (CIK o LEI)")
+    req = ValuationRequest(
+        subject=subject,
+        instrument=instrument,
+        benchmark=benchmark or (item.benchmark if item else None),
+        as_of=as_of,
+        equity_risk_premium=equity_risk_premium,
+        price_sources=tuple(item.sources) if item else (),
+    )
+    return run_valuation(Repository(session), req, now).model_dump(mode="json")
+
+
+def comparables(
+    session: Session,
+    wl: Watchlist,
+    instrument: str,
+    as_of: datetime,
+    now: Callable[[], datetime],
+    peers: list[str] | None = None,
+) -> dict[str, Any]:
+    def company(iid: str) -> Company:
+        item = wl.instrument(iid)
+        if item is None or not item.subject:
+            raise ValueError(f"{iid}: titolo non in watchlist o senza 'subject' (CIK o LEI)")
+        return Company(instrument=iid, subject=item.subject, price_sources=tuple(item.sources))
+
+    target_item = wl.instrument(instrument)
+    peer_ids = peers if peers is not None else (target_item.peers if target_item else [])
+    if not peer_ids:
+        raise ValueError("nessun concorrente: indicare 'peers' nella watchlist")
+    target = company(instrument)
+    peer_list = [company(p) for p in peer_ids]
+    report = run_comparables(Repository(session), target, peer_list, as_of, now)
+    return report.model_dump(mode="json")
+
+
+def price_history(
+    session: Session, wl: Watchlist, instrument: str, as_of: datetime, days: int
+) -> dict[str, Any]:
+    """Chiusure validate note alla data, dalla fonte preferita della watchlist."""
+    item = wl.instrument(instrument)
+    end = as_of.date()
+    bars = Repository(session).bars_as_of(instrument, end - timedelta(days=days), end, as_of)
+    prefs = list(item.sources) if item else []
+    source = next((s for s in prefs if bars.get(s)), None) or (sorted(bars)[0] if bars else None)
+    series = bars.get(source, []) if source else []
+    return {
+        "instrument": instrument,
+        "source": source,
+        "currency": series[-1].currency if series else (item.currency if item else None),
+        "adjustment": series[-1].adjustment.value if series else None,
+        "available_sources": sorted(bars),
+        "dates": [b.trade_date.isoformat() for b in series],
+        "close": [float(b.close) for b in series],
+        "last_date": series[-1].trade_date.isoformat() if series else None,
+        "as_of": as_of.isoformat(),
+    }
+
+
+def end_of_day(d: date | None, now: Callable[[], datetime]) -> datetime:
+    """Fine della giornata indicata (vale cio' che era noto entro quel giorno), o adesso."""
+    return datetime.combine(d, dtime(23, 59, 59), tzinfo=UTC) if d else now()

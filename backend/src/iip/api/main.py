@@ -1,9 +1,28 @@
-"""API FastAPI, versione 1. In Fase 0 espone solo lo stato e il catalogo delle fonti."""
+"""API FastAPI, versione 1 (Fase 2): dati, valutazioni e analisi AI per l'interfaccia web.
+
+Raggiungibile solo dal computer locale (docker-compose pubblica 127.0.0.1). Le valutazioni
+lanciate da qui sono le stesse di ``iip valuta``/``iip multipli`` e restano in calc_run.
+"""
 
 from __future__ import annotations
 
-from fastapi import FastAPI
+from collections.abc import Iterator
+from datetime import UTC, date, datetime
+from decimal import Decimal
+from functools import lru_cache
+from pathlib import Path
+from typing import Annotated, Any
 
+from fastapi import Depends, FastAPI, HTTPException, Query
+from pydantic import BaseModel
+from sqlalchemy import Engine, create_engine
+from sqlalchemy.orm import Session, sessionmaker
+
+from iip.ai.analyst import BudgetExceededError, month_start, run_analysis
+from iip.ai.client import AnthropicClient, LlmClient
+from iip.analysis import reports
+from iip.config import Settings
+from iip.core.watchlist import Watchlist, load_watchlist
 from iip.dal.adapters import (
     ecb_fx,
     ecb_yc,
@@ -17,15 +36,14 @@ from iip.dal.adapters import (
     yahoo,
 )
 from iip.dal.contracts import ProviderInfo
+from iip.db.repository import Repository
+from iip.db.schema import AiAnalysisRow, CalcRun
 
-app = FastAPI(
-    title="Investment Intelligence Platform",
-    version="0.1.0",
-    description=(
-        "Strumento di ricerca e supporto alle decisioni. Non costituisce consulenza "
-        "finanziaria e non garantisce rendimenti."
-    ),
+DISCLAIMER = (
+    "Strumento di ricerca e supporto alle decisioni. Non costituisce consulenza "
+    "finanziaria e non garantisce rendimenti."
 )
+app = FastAPI(title="Investment Intelligence Platform", version="0.2.0", description=DISCLAIMER)
 
 CATALOG: list[ProviderInfo] = [
     sec_edgar.INFO,
@@ -41,6 +59,58 @@ CATALOG: list[ProviderInfo] = [
 ]
 
 
+# --- dipendenze (sostituibili nei test) --------------------------------------------------
+
+
+def now() -> datetime:
+    return datetime.now(UTC)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+@lru_cache
+def _engine(url: str) -> Engine:
+    return create_engine(url, pool_pre_ping=True)
+
+
+def get_session(settings: Annotated[Settings, Depends(get_settings)]) -> Iterator[Session]:
+    with sessionmaker(_engine(settings.database_url))() as session, session.begin():
+        yield session
+
+
+def get_watchlist(settings: Annotated[Settings, Depends(get_settings)]) -> Watchlist:
+    path = Path(settings.watchlist_path)
+    if not path.exists():
+        raise HTTPException(503, f"watchlist non trovata: {path}")
+    return load_watchlist(path)
+
+
+def get_llm(settings: Annotated[Settings, Depends(get_settings)]) -> LlmClient:
+    if not settings.anthropic_api_key:
+        raise HTTPException(
+            503, "AI non configurata: inserire IIP_ANTHROPIC_API_KEY nel file .env e riavviare"
+        )
+    return AnthropicClient(
+        settings.anthropic_api_key, settings.ai_model, settings.ai_effort, settings.ai_max_tokens
+    )
+
+
+SessionDep = Annotated[Session, Depends(get_session)]
+SettingsDep = Annotated[Settings, Depends(get_settings)]
+WatchlistDep = Annotated[Watchlist, Depends(get_watchlist)]
+AsOf = Annotated[date | None, Query(description="Solo dati noti entro questa data (AAAA-MM-GG)")]
+
+
+def _as_of(d: date | None) -> datetime:
+    return reports.end_of_day(d, now)
+
+
+# --- stato e catalogo --------------------------------------------------------------------
+
+
 @app.get("/api/v1/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
@@ -50,3 +120,196 @@ def health() -> dict[str, str]:
 def sources() -> list[ProviderInfo]:
     """Fonti note alla piattaforma con livello, licenza e limiti dichiarati."""
     return CATALOG
+
+
+@app.get("/api/v1/watchlist")
+def watchlist(wl: WatchlistDep) -> list[dict[str, Any]]:
+    """Titoli seguiti; 'valutabile' indica se c'e' l'emittente per bilanci e DCF."""
+    return [
+        {
+            "id": i.id,
+            "currency": i.currency,
+            "sources": list(i.sources),
+            "subject": i.subject,
+            "benchmark": i.benchmark,
+            "peers": i.peers,
+            "valutabile": i.subject is not None,
+        }
+        for i in wl.instruments
+    ]
+
+
+# --- dati e calcoli per titolo ----------------------------------------------------------
+
+
+@app.get("/api/v1/instruments/{instrument}/prices")
+def prices(
+    instrument: str,
+    session: SessionDep,
+    wl: WatchlistDep,
+    as_of: AsOf = None,
+    days: Annotated[int, Query(ge=5, le=3650)] = 730,
+) -> dict[str, Any]:
+    return reports.price_history(session, wl, instrument, _as_of(as_of), days)
+
+
+def _subject(wl: Watchlist, instrument: str) -> str:
+    item = wl.instrument(instrument)
+    if item is None:
+        raise HTTPException(404, f"{instrument} non e' nella watchlist")
+    if not item.subject:
+        raise HTTPException(422, f"{instrument}: manca 'subject' (CIK o LEI) nella watchlist")
+    return item.subject
+
+
+@app.get("/api/v1/instruments/{instrument}/fundamentals")
+def fundamentals(
+    instrument: str, session: SessionDep, wl: WatchlistDep, as_of: AsOf = None
+) -> dict[str, Any]:
+    return reports.fundamentals(session, _subject(wl, instrument), _as_of(as_of))
+
+
+@app.post("/api/v1/instruments/{instrument}/valuation")
+def valuation(
+    instrument: str,
+    session: SessionDep,
+    wl: WatchlistDep,
+    settings: SettingsDep,
+    as_of: AsOf = None,
+) -> dict[str, Any]:
+    """Esegue e registra una valutazione DCF/WACC/DDM con i dati noti alla data."""
+    _subject(wl, instrument)
+    try:
+        return reports.valuation(
+            session, wl, instrument, _as_of(as_of), settings.equity_risk_premium, now
+        )
+    except ValueError as exc:
+        raise HTTPException(422, f"valutazione non possibile: {exc}") from exc
+
+
+@app.post("/api/v1/instruments/{instrument}/multiples")
+def multiples(
+    instrument: str, session: SessionDep, wl: WatchlistDep, as_of: AsOf = None
+) -> dict[str, Any]:
+    try:
+        return reports.comparables(session, wl, instrument, _as_of(as_of), now)
+    except ValueError as exc:
+        raise HTTPException(422, f"confronto non possibile: {exc}") from exc
+
+
+# --- storico dei calcoli -------------------------------------------------------------------
+
+
+def _run_summary(r: CalcRun) -> dict[str, Any]:
+    params = r.params or {}
+    out = r.output or {}
+    instrument = params.get("instrument") or (out.get("target") or {}).get("name")
+    return {
+        "id": r.id,
+        "model_name": r.model_name,
+        "model_version": r.model_version,
+        "instrument": instrument,
+        "as_of": params.get("as_of") or out.get("as_of"),
+        "started_at": r.started_at.isoformat(),
+        "status": r.status,
+    }
+
+
+@app.get("/api/v1/calc-runs")
+def calc_runs(
+    session: SessionDep,
+    limit: Annotated[int, Query(ge=1, le=500)] = 50,
+    model: str | None = None,
+) -> list[dict[str, Any]]:
+    return [_run_summary(r) for r in Repository(session).calc_runs(limit, model)]
+
+
+@app.get("/api/v1/calc-runs/{run_id}")
+def calc_run(run_id: int, session: SessionDep) -> dict[str, Any]:
+    r = Repository(session).calc_run(run_id)
+    if r is None:
+        raise HTTPException(404, f"calcolo {run_id} inesistente")
+    return _run_summary(r) | {"params": r.params, "input_hash": r.input_hash, "output": r.output}
+
+
+# --- AI Research Analyst -----------------------------------------------------------------
+
+
+class AnalystRequest(BaseModel):
+    calc_run_id: int
+    comparables_run_id: int | None = None
+
+
+def _analysis(row: AiAnalysisRow, full: bool) -> dict[str, Any]:
+    out: dict[str, Any] = {
+        "id": row.id,
+        "calc_run_id": row.calc_run_id,
+        "created_at": row.created_at.isoformat(),
+        "model": row.model,
+        "status": row.status,
+        "cost_usd": float(row.cost_usd),
+        "input_tokens": row.input_tokens,
+        "output_tokens": row.output_tokens,
+        "disclaimer": DISCLAIMER,
+    }
+    if full:
+        out |= {"output": row.output, "validation": row.validation, "evidence": row.evidence_pack}
+    return out
+
+
+@app.get("/api/v1/ai/status")
+def ai_status(session: SessionDep, settings: SettingsDep) -> dict[str, Any]:
+    spent = Repository(session).ai_spend_since(month_start(now()))
+    return {
+        "configured": bool(settings.anthropic_api_key),
+        "model": settings.ai_model,
+        "effort": settings.ai_effort,
+        "monthly_budget_usd": settings.ai_monthly_budget_usd,
+        "spent_this_month_usd": float(spent),
+    }
+
+
+@app.post("/api/v1/analyst")
+def analyst(
+    body: AnalystRequest,
+    session: SessionDep,
+    settings: SettingsDep,
+    llm: Annotated[LlmClient, Depends(get_llm)],
+) -> dict[str, Any]:
+    """Chiede a Claude di interpretare una valutazione salvata; esito validato e registrato."""
+    repo = Repository(session)
+    try:
+        outcome = run_analysis(
+            repo,
+            llm,
+            body.calc_run_id,
+            Decimal(str(settings.ai_monthly_budget_usd)),
+            now,
+            body.comparables_run_id,
+        )
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except BudgetExceededError as exc:
+        raise HTTPException(402, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    row = repo.ai_analysis(outcome.id)
+    assert row is not None  # noqa: S101 - appena salvata
+    return _analysis(row, full=True)
+
+
+@app.get("/api/v1/analyst")
+def analyses(
+    session: SessionDep,
+    calc_run_id: int | None = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> list[dict[str, Any]]:
+    return [_analysis(r, full=False) for r in Repository(session).ai_analyses(calc_run_id, limit)]
+
+
+@app.get("/api/v1/analyst/{analysis_id}")
+def analysis(analysis_id: int, session: SessionDep) -> dict[str, Any]:
+    row = Repository(session).ai_analysis(analysis_id)
+    if row is None:
+        raise HTTPException(404, f"analisi {analysis_id} inesistente")
+    return _analysis(row, full=True)

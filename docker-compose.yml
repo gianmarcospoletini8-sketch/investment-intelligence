@@ -18,6 +18,10 @@ services:
     build: ./backend
     restart: unless-stopped
     env_file: .env
+    environment:
+      IIP_WATCHLIST_PATH: /app/config/watchlist.json
+    volumes:
+      - ./config:/app/config:ro
     depends_on:
       db:
         condition: service_healthy

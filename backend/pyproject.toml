@@ -1,7 +1,7 @@
 [project]
 name = "iip"
 version = "0.1.0"
-description = "Investment Intelligence Platform - backend (Fase 0: fondamenta e Data Access Layer)"
+description = "Investment Intelligence Platform - backend"
 requires-python = ">=3.12"
 dependencies = [
   "fastapi>=0.115",
@@ -14,6 +14,7 @@ dependencies = [
   "httpx>=0.27",
   "pandas>=2.2",
   "numpy>=1.26",
+  "anthropic>=2.17,<3",
 ]
 
 [project.scripts]

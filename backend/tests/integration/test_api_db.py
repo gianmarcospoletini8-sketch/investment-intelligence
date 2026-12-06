@@ -1,0 +1,162 @@
+"""API v1 sul database reale: valutazione, storico, prezzi e analisi AI (Claude finto)."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Iterator
+from datetime import UTC, datetime
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
+
+from iip.ai.client import LlmReply
+from iip.ai.schema import AnalisiAI
+from iip.api import main
+from iip.config import Settings
+from iip.core.watchlist import Watchlist
+from iip.db.repository import Repository
+from tests.integration.conftest import URL  # noqa: F401
+from tests.integration.test_valuation_db import AS_OF, loaded  # noqa: F401
+from tests.unit.engines_helpers import US
+
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.skipif(not URL, reason="IIP_TEST_DATABASE_URL non impostata"),
+]
+
+WL = Watchlist.model_validate(
+    {
+        "instruments": [
+            {
+                "id": "EXMPL",
+                "currency": "USD",
+                "sources": {"tiingo": "EXMPL"},
+                "subject": US,
+                "benchmark": "BENCH",
+            },
+            {"id": "BENCH", "currency": "USD", "sources": {"tiingo": "BENCH"}},
+        ]
+    }
+)
+
+
+class PackEchoLlm:
+    """Risponde citando il prezzo dal pacchetto ricevuto, come farebbe Claude."""
+
+    model = "claude-opus-5-5"
+    max_tokens = 16000
+
+    def analyze(self, system: str, messages: list[dict[str, Any]]) -> LlmReply:
+        content = messages[0]["content"]
+        pack = json.loads(content[content.index("{") : content.rindex("}") + 1])
+        price = next(e for e in pack["evidenze"] if e["id"] == "input.prezzo")
+        s = {"testo": f"Il prezzo e' {price['testo']}.", "evidenze": ["input.prezzo"]}
+        a = AnalisiAI.model_validate(
+            {
+                "sintesi": [s | {"natura": "dato"}],
+                "punti_di_forza": [],
+                "punti_deboli": [],
+                "scenari": [],
+                "rischi": [],
+                "da_monitorare": [],
+                "limiti_dei_dati": [],
+                "confidenza": "bassa",
+                "motivazione_confidenza": {
+                    "testo": "Dati limitati.",
+                    "evidenze": [],
+                    "natura": "interpretazione",
+                },
+            }
+        )
+        return LlmReply(
+            analysis=a,
+            stop_reason="end_turn",
+            model=self.model,
+            input_tokens=4000,
+            output_tokens=1000,
+        )
+
+
+@pytest.fixture
+def client(loaded: Repository) -> Iterator[TestClient]:  # noqa: F811
+    settings = Settings(anthropic_api_key="test", ai_monthly_budget_usd=5.0)
+    main.app.dependency_overrides = {
+        main.get_session: lambda: loaded.s,
+        main.get_watchlist: lambda: WL,
+        main.get_settings: lambda: settings,
+        main.get_llm: PackEchoLlm,
+    }
+    original_now = main.now
+    main.now = lambda: AS_OF
+    yield TestClient(main.app)
+    main.now = original_now
+    main.app.dependency_overrides = {}
+
+
+def test_watchlist_and_prices(client: TestClient) -> None:
+    wl = client.get("/api/v1/watchlist").json()
+    assert [w["id"] for w in wl] == ["EXMPL", "BENCH"] and wl[0]["valutabile"]
+    p = client.get("/api/v1/instruments/EXMPL/prices", params={"days": 30}).json()
+    assert p["source"] == "tiingo" and p["currency"] == "USD"
+    assert len(p["dates"]) == len(p["close"]) > 10 and p["last_date"] <= "2025-12-31"
+
+
+def test_valuation_history_and_analysis(client: TestClient) -> None:
+    r = client.post("/api/v1/instruments/EXMPL/valuation")
+    assert r.status_code == 200, r.text
+    run_id = r.json()["calc_run_id"]
+    runs = client.get("/api/v1/calc-runs").json()
+    assert runs[0]["id"] == run_id and runs[0]["instrument"] == "EXMPL"
+    assert client.get(f"/api/v1/calc-runs/{run_id}").json()["output"]["currency"] == "USD"
+
+    a = client.post("/api/v1/analyst", json={"calc_run_id": run_id})
+    assert a.status_code == 200, a.text
+    body = a.json()
+    assert body["status"] == "validated" and body["cost_usd"] == pytest.approx(0.036)
+    assert body["output"]["sintesi"][0]["evidenze"] == ["input.prezzo"]
+    assert body["evidence"]["calc_run_ids"] == [run_id]
+    status = client.get("/api/v1/ai/status").json()
+    assert status["configured"] and status["spent_this_month_usd"] == pytest.approx(0.036)
+    listed = client.get("/api/v1/analyst", params={"calc_run_id": run_id}).json()
+    assert [x["id"] for x in listed] == [body["id"]]
+    assert client.get(f"/api/v1/analyst/{body['id']}").json()["output"] == body["output"]
+
+
+def test_errors_are_explained(client: TestClient) -> None:
+    assert client.post("/api/v1/instruments/NONE/valuation").status_code == 404
+    assert client.post("/api/v1/instruments/BENCH/valuation").status_code == 422
+    assert client.post("/api/v1/analyst", json={"calc_run_id": 999999}).status_code == 404
+    early = client.post("/api/v1/instruments/EXMPL/valuation", params={"as_of": "2025-06-30"})
+    assert early.status_code == 422 and "DGS10" in early.json()["detail"]
+
+
+def test_budget_exceeded_is_402(client: TestClient) -> None:
+    run_id = client.post("/api/v1/instruments/EXMPL/valuation").json()["calc_run_id"]
+    main.app.dependency_overrides[main.get_settings] = lambda: Settings(
+        anthropic_api_key="test", ai_monthly_budget_usd=0.1
+    )
+    r = client.post("/api/v1/analyst", json={"calc_run_id": run_id})
+    assert r.status_code == 402 and "limite mensile" in r.json()["detail"]
+
+
+def test_ai_not_configured_is_503(client: TestClient) -> None:
+    main.app.dependency_overrides.pop(main.get_llm)
+    main.app.dependency_overrides[main.get_settings] = lambda: Settings(anthropic_api_key="")
+    r = client.post("/api/v1/analyst", json={"calc_run_id": 1})
+    assert r.status_code == 503 and "IIP_ANTHROPIC_API_KEY" in r.json()["detail"]
+
+
+def test_ai_analysis_is_append_only(client: TestClient, loaded: Repository) -> None:  # noqa: F811
+    run_id = client.post("/api/v1/instruments/EXMPL/valuation").json()["calc_run_id"]
+    aid = client.post("/api/v1/analyst", json={"calc_run_id": run_id}).json()["id"]
+    with pytest.raises(DBAPIError, match="sola aggiunta"):
+        loaded.s.execute(text("UPDATE ai_analysis SET status = 'error' WHERE id = :i"), {"i": aid})
+
+
+def test_month_start_resets_spend() -> None:
+    from iip.ai.analyst import month_start
+
+    assert month_start(datetime(2026, 1, 31, 23, tzinfo=UTC)) == datetime(2026, 1, 1, tzinfo=UTC)

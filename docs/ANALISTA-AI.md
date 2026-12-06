@@ -1,0 +1,42 @@
+# Analista AI: come si accende e quanto costa
+
+L'analista AI legge una valutazione gia' calcolata dalla piattaforma e la spiega a parole:
+punti di forza e deboli, scenari, rischi, cosa tenere d'occhio e un livello di confidenza.
+Non calcola nulla e non inventa numeri: ogni cifra che scrive viene controllata contro i
+dati salvati, e le frasi che non superano il controllo vengono tolte (ADR 0010).
+
+> E' uno strumento di ricerca, non consulenza finanziaria: non da' consigli di acquisto
+> o vendita e non indica prezzi obiettivo.
+
+## Costo
+
+L'API di Claude e' **a pagamento a consumo** ed e' separata dall'abbonamento a Claude.ai.
+Con le impostazioni predefinite (modello Claude Opus 5.5, sforzo medio) un'analisi costa
+in genere **pochi centesimi di dollaro** (circa 0,05-0,15 $); il caso peggiore, con il
+secondo tentativo, e' intorno a 0,70 $. La spesa di ogni analisi e' registrata e
+visibile nell'interfaccia.
+
+Ci sono due protezioni, e conviene usarle entrambe:
+1. **Limite della piattaforma**: `IIP_AI_MONTHLY_BUDGET_USD` nel file `.env`
+   (predefinito 5 dollari al mese). Oltre il limite l'analisi non parte.
+2. **Limite nella console di Anthropic**: e' quello definitivo, lo applica Anthropic.
+
+## Accenderlo (Windows, una volta sola)
+
+1. Apri [platform.claude.com](https://platform.claude.com), accedi o crea un account.
+2. In **Billing** aggiungi un credito (ad esempio 5 o 10 dollari): con il credito
+   prepagato non puoi spendere di piu'.
+3. In **Settings > Limits** imposta un limite di spesa mensile (ad esempio 10 dollari).
+4. In **API Keys** premi **Create Key**, dai un nome (es. "investment-intelligence")
+   e copia la chiave, che inizia con `sk-ant-`. Viene mostrata una sola volta.
+5. Nella cartella del progetto apri il file `.env` con il Blocco note e completa la riga:
+   ```
+   IIP_ANTHROPIC_API_KEY=sk-ant-...la-tua-chiave...
+   ```
+   Salva. **Non incollare mai la chiave in chat, email o nel repository.**
+6. Nel Prompt dei comandi, dalla cartella del progetto:
+   ```
+   docker compose up -d --build
+   ```
+
+Per spegnerlo basta svuotare la riga della chiave e ripetere il passo 6.

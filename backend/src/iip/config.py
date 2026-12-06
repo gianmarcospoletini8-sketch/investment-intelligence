@@ -41,4 +41,11 @@ class Settings(BaseSettings):
     backup_passphrase_file: str = "/run/secrets/backup_passphrase"  # noqa: S105 - percorso
     # Premio per il rischio azionario usato nel WACC: e' un'ipotesi, modificabile.
     equity_risk_premium: float = 0.05
+    # AI Research Analyst (Fase 2). La chiave sta solo nel file .env, mai nel codice.
+    anthropic_api_key: str = ""
+    ai_model: str = "claude-opus-5-5"
+    ai_effort: str = "medium"
+    ai_max_tokens: int = 16000
+    # Limite di spesa mensile per l'API di Claude, in dollari: oltre, l'analisi non parte.
+    ai_monthly_budget_usd: float = 5.0
     routing: dict[Domain, list[str]] = Field(default_factory=lambda: dict(DEFAULT_ROUTING))
