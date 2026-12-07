@@ -1,5 +1,5 @@
 {
-  "_nota": "Titoli e serie seguiti dagli aggiornamenti notturni. Per ogni titolo: id della piattaforma, valuta di quotazione e simbolo per ciascuna fonte di prezzi, la prima e' la primaria. 'subject' collega il titolo al bilancio (CIK o LEI) e 'benchmark' indica l'indice o l'ETF per il beta. 'peers' elenca i concorrenti (altri titoli della watchlist con 'subject') per i multipli. 'sector' raggruppa i titoli per i confronti dello screener (servono almeno 5 titoli per settore), 'isin' serve per gli eventi di quotazione europei e per le imposte sulle transazioni.",
+  "_nota": "Titoli e serie seguiti dagli aggiornamenti notturni. Per ogni titolo: id della piattaforma, valuta di quotazione e simbolo per ciascuna fonte di prezzi, la prima e' la primaria. 'subject' collega il titolo al bilancio (CIK o LEI) e 'benchmark' indica l'indice o l'ETF per il beta. 'peers' elenca i concorrenti (altri titoli della watchlist con 'subject') per i multipli. 'sector' raggruppa i titoli per i confronti dello screener (servono almeno 5 titoli per settore), 'isin' serve per gli eventi di quotazione europei e per le imposte sulle transazioni. 'sec_cik' (titoli europei) e' il CIK con cui la societa' deposita il 20-F alla SEC: i dati IFRS e le azioni della copertina vengono salvati sotto il suo LEI come seconda fonte ufficiale.",
   "instruments": [
     {
       "id": "AAPL",
@@ -247,7 +247,8 @@
         "NVDA",
         "GOOGL",
         "SAP"
-      ]
+      ],
+      "sec_cik": "CIK0000937966"
     },
     {
       "id": "ENI",
@@ -266,7 +267,8 @@
         "CVX",
         "COP",
         "TTE"
-      ]
+      ],
+      "sec_cik": "CIK0001002242"
     },
     {
       "id": "TTE",
@@ -284,7 +286,8 @@
         "CVX",
         "COP",
         "ENI"
-      ]
+      ],
+      "sec_cik": "CIK0000879764"
     },
     {
       "id": "SPY",

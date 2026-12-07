@@ -63,6 +63,14 @@ Due fonti si confrontano solo se hanno la stessa rettifica, oppure se una e' gre
 rettificata per split e non ci sono split successivi a quella data. Altrimenti il giorno
 resta "fonte singola" invece di generare falsi disaccordi.
 
+## Conferma a posteriori (ADR 0018)
+
+Quando una seconda fonte arriva dopo (es. EODHD per i titoli europei, con un anno di
+storico), i prezzi gia' salvati come fonte singola vengono confrontati: se concordano si
+aggiunge una versione `agreed`, se no una versione `disputed` che toglie il giorno dalle
+serie (e il caso va in quarantena). La nuova versione e' nota dal momento del confronto,
+quindi le analisi a date precedenti non cambiano.
+
 ## Universo point-in-time
 
 Vedi ADR 0005. Ogni backtest deve riportare la quota di universo coperta da eventi ufficiali

@@ -77,6 +77,16 @@ def load_series(
             f"giorni dell'ultimo anno confermati da una seconda fonte: "
             f"{recon.get('agreed', 0)} su {days}"
         )
+    if recent > start:
+        older = repo.bar_reconciliation(
+            instrument, source, start, recent - timedelta(days=1), as_of
+        )
+        n_old = sum(older.values())
+        if n_old and older.get("agreed", 0) < n_old:
+            notes.append(
+                f"storico prima dell'ultimo anno: {older.get('agreed', 0)} giorni su {n_old} "
+                "confermati da una seconda fonte (il resto da una fonte sola)"
+            )
     return series, notes
 
 

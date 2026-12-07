@@ -31,6 +31,7 @@ from iip.dal.models import Fact
 from iip.engines.fundamentals.concepts import (
     ALL_CONCEPTS,
     BY_ITEM,
+    EXTENSIONS,
     NON_NEGATIVE,
     REPORTED,
     Item,
@@ -39,7 +40,11 @@ from iip.engines.fundamentals.concepts import (
 )
 
 # Voci il cui periodo annuale individua un esercizio.
-_ANCHORS = BY_ITEM[Item.REVENUE].candidates + BY_ITEM[Item.NET_INCOME].candidates
+_ANCHORS = (
+    BY_ITEM[Item.REVENUE].candidates
+    + BY_ITEM[Item.NET_INCOME].candidates
+    + BY_ITEM[Item.PROFIT_TOTAL].candidates
+)
 _ANCHOR_CONCEPTS = frozenset(c for cand in _ANCHORS for c in cand)
 BALANCE_TOLERANCE = Decimal("0.01")
 
@@ -161,9 +166,15 @@ def _reported(
             continue
         missing = [c for c, f in parts if f is None]
         single = len(cand) == 1
-        note = None
+        notes = []
         if missing:
-            note = "componenti assenti nel deposito, non sommate: " + ", ".join(missing)
+            notes.append("componenti assenti nel deposito, non sommate: " + ", ".join(missing))
+        notes += [
+            f"voce propria della societa' ({c}): {EXTENSIONS[c]}"
+            for c, _ in used
+            if c in EXTENSIONS
+        ]
+        note = "; ".join(notes) or None
         return LineValue(
             item=d.item,
             value=sum((_scaled(f) for _, f in used), Decimal(0)),
@@ -206,8 +217,31 @@ OPERATING_INCOME_ESTIMATE_NOTE = (
 )
 
 
+PRETAX_IDENTITY_NOTE = (
+    "utile ante imposte non riportato nel deposito: calcolato come utile netto (incluse le "
+    "minoranze) + imposte sul reddito (identita' contabile IAS 1)"
+)
+
+
 def _add_derived(v: dict[Item, LineValue], currency: str) -> None:
     g = v.get
+    profit, tax = g(Item.PROFIT_TOTAL), g(Item.INCOME_TAX)
+    if Item.NET_INCOME not in v and profit:
+        v[Item.NET_INCOME] = profit.model_copy(
+            update={
+                "item": Item.NET_INCOME,
+                "note": "quota della capogruppo non riportata: utile consolidato, "
+                "incluse le minoranze",
+            }
+        )
+    if Item.PRETAX_INCOME not in v and profit and tax:
+        v[Item.PRETAX_INCOME] = _derive(
+            Item.PRETAX_INCOME,
+            [profit, tax],
+            profit.value + tax.value,
+            currency,
+            PRETAX_IDENTITY_NOTE,
+        )
     pretax, interest = g(Item.PRETAX_INCOME), g(Item.INTEREST_EXPENSE)
     if Item.OPERATING_INCOME not in v and pretax and interest:
         v[Item.OPERATING_INCOME] = _derive(
