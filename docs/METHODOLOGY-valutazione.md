@@ -11,6 +11,15 @@
   EBITDA = risultato operativo + ammortamenti; free cash flow = flusso operativo - capex;
   debito totale = debito a breve + debito a lungo; debito netto = debito totale - liquidita';
   patrimonio totale (se non riportato) = patrimonio della capogruppo + minoranze.
+- Nomi delle voci: ogni azienda usa etichette XBRL un po' diverse; la mappa in
+  `engines/fundamentals/concepts.py` prova piu' nomi in ordine (es. ammortamenti = `Depreciation`
+  + `AmortizationOfIntangibleAssets` per Microsoft e Alphabet; la rettifica del rendiconto
+  finanziario per ASML; liquidita' comprensiva della cassa vincolata se l'azienda riporta solo
+  quel totale, come Procter & Gamble e Chevron).
+- Unica stima nei bilanci (natura `estimate`, con nota): se l'utile operativo non e' riportato
+  (es. Exxon, Chevron, ConocoPhillips, che non hanno quella riga) si usa utile ante imposte +
+  interessi passivi. Include i proventi da partecipazioni e gli altri proventi non operativi,
+  quindi ROIC ed EBITDA di queste aziende vanno letti come approssimati.
 - Controlli: segni anomali (es. capex negativo), attivo diverso da passivo + patrimonio oltre l'1%,
   versioni discordanti dello stesso dato, valute escluse. Sono avvisi, i dati non vengono corretti.
 

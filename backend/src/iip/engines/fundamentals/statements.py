@@ -9,7 +9,9 @@ Regole:
 - le voci derivate (EBITDA, free cash flow, debito netto...) hanno natura 'derived' e
   indicano le voci da cui vengono;
 - nessun valore mancante viene stimato: resta assente, e gli indici che ne dipendono
-  restano vuoti con il motivo.
+  restano vuoti con il motivo. Unica eccezione dichiarata: chi non riporta l'utile
+  operativo (es. le petrolifere USA, che non hanno quella riga nel conto economico)
+  riceve una stima = utile ante imposte + interessi passivi, con natura 'estimate'.
 """
 
 from __future__ import annotations
@@ -182,13 +184,14 @@ def _derive(
     value: Decimal,
     currency: str,
     note: str | None = None,
+    nature: Nature = Nature.DERIVED,
 ) -> LineValue:
     return LineValue(
         item=item,
         value=value,
         unit=UnitKind.MONEY,
         currency=currency,
-        nature=Nature.DERIVED,
+        nature=nature,
         concepts=tuple(lv.item.value for lv in inputs),
         source_refs=tuple(sorted({r for lv in inputs for r in lv.source_refs})),
         known_at=max(lv.known_at for lv in inputs),
@@ -196,8 +199,25 @@ def _derive(
     )
 
 
+OPERATING_INCOME_ESTIMATE_NOTE = (
+    "utile operativo non riportato nel deposito: stimato come utile ante imposte + "
+    "interessi passivi (include i proventi da partecipazioni e gli altri proventi non "
+    "operativi)"
+)
+
+
 def _add_derived(v: dict[Item, LineValue], currency: str) -> None:
     g = v.get
+    pretax, interest = g(Item.PRETAX_INCOME), g(Item.INTEREST_EXPENSE)
+    if Item.OPERATING_INCOME not in v and pretax and interest:
+        v[Item.OPERATING_INCOME] = _derive(
+            Item.OPERATING_INCOME,
+            [pretax, interest],
+            pretax.value + interest.value,
+            currency,
+            OPERATING_INCOME_ESTIMATE_NOTE,
+            Nature.ESTIMATE,
+        )
     rev, cogs = g(Item.REVENUE), g(Item.COST_OF_REVENUE)
     if Item.GROSS_PROFIT not in v and rev and cogs:
         v[Item.GROSS_PROFIT] = _derive(

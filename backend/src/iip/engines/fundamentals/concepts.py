@@ -112,12 +112,19 @@ REPORTED: tuple[ItemDef, ...] = (
         Item.DEPRECIATION_AMORTIZATION,
         D,
         M,
-        _one(
-            "us-gaap:DepreciationDepletionAndAmortization",
-            "us-gaap:DepreciationAndAmortization",
-            "us-gaap:DepreciationAmortizationAndAccretionNet",
-            "ifrs-full:DepreciationAndAmortisationExpense",
-            "ifrs-full:DepreciationAmortisationAndImpairmentLossReversalOfImpairmentLossRecognisedInProfitOrLoss",
+        (
+            ("us-gaap:DepreciationDepletionAndAmortization",),
+            ("us-gaap:DepreciationAndAmortization",),
+            ("us-gaap:DepreciationAmortizationAndAccretionNet",),
+            ("us-gaap:DepreciationAmortizationAndOther",),
+            # Es. Microsoft e Alphabet: ammortamenti materiali e immateriali in due voci.
+            ("us-gaap:Depreciation", "us-gaap:AmortizationOfIntangibleAssets"),
+            ("ifrs-full:DepreciationAndAmortisationExpense",),
+            # Es. ASML: la voce del rendiconto finanziario (rettifica dell'utile).
+            ("ifrs-full:AdjustmentsForDepreciationAndAmortisationExpense",),
+            (
+                "ifrs-full:DepreciationAmortisationAndImpairmentLossReversalOfImpairmentLossRecognisedInProfitOrLoss",
+            ),
         ),
     ),
     ItemDef(
@@ -128,6 +135,7 @@ REPORTED: tuple[ItemDef, ...] = (
             "us-gaap:InterestExpense",
             "us-gaap:InterestExpenseNonoperating",
             "us-gaap:InterestExpenseDebt",
+            "us-gaap:InterestAndDebtExpense",
             "ifrs-full:FinanceCosts",
             "ifrs-full:InterestExpense",
         ),
@@ -177,7 +185,13 @@ REPORTED: tuple[ItemDef, ...] = (
         Item.CASH,
         I_,
         M,
-        _one("us-gaap:CashAndCashEquivalentsAtCarryingValue", "ifrs-full:CashAndCashEquivalents"),
+        _one(
+            "us-gaap:CashAndCashEquivalentsAtCarryingValue",
+            "ifrs-full:CashAndCashEquivalents",
+            # Es. Procter & Gamble e Chevron: solo il totale con la cassa vincolata
+            # (di solito una piccola parte; il debito netto risulta di poco piu' basso).
+            "us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
+        ),
     ),
     ItemDef(Item.CURRENT_ASSETS, I_, M, _one("us-gaap:AssetsCurrent", "ifrs-full:CurrentAssets")),
     ItemDef(Item.TOTAL_ASSETS, I_, M, _one("us-gaap:Assets", "ifrs-full:Assets")),
@@ -201,6 +215,7 @@ REPORTED: tuple[ItemDef, ...] = (
             ),
             ("ifrs-full:CurrentBorrowingsAndCurrentPortionOfNoncurrentBorrowings",),
             ("ifrs-full:CurrentPortionOfNoncurrentBorrowings", "ifrs-full:ShorttermBorrowings"),
+            ("ifrs-full:CurrentPortionOfLongtermBorrowings", "ifrs-full:ShorttermBorrowings"),
         ),
     ),
     ItemDef(
