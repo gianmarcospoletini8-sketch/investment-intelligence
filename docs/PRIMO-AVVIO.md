@@ -143,6 +143,8 @@ La prima volta prezzi, cambi e tassi BCE vengono scaricati per gli ultimi 5 anni
 | `docker compose run --rm worker iip multipli AAPL --peers MSFT,GOOGL,META` | multipli del titolo e dei concorrenti (ognuno con `subject` nella watchlist) e valori impliciti |
 | `docker compose run --rm worker iip serie AAPL` | rendimenti totali calcolati da prezzi, split e dividendi, buchi nei dati, qualita' della serie, capitalizzazione e ultimi dodici mesi (aggiungere `--eur` per il rendimento in euro, `--as-of AAAA-MM-GG` per vedere solo cio' che era noto a quella data) |
 | `docker compose run --rm worker iip tecnica AAPL` | ultimi valori di RSI, MACD, medie mobili, Bande di Bollinger, ATR, ADX e altri, con lo stato (stabile o in assestamento); il grafico completo e' nella pagina del titolo |
+| `docker compose run --rm worker iip statistiche AAPL` | rendimento, volatilita', Sharpe, Sortino e massimo calo con il loro intervallo di confidenza; esposizione ai fattori Fama-French |
+| `docker compose run --rm worker iip fattori` | punteggi di valore, qualita', momentum, bassa volatilita' e crescita dei titoli della watchlist (aggiungere `"sector"` ai titoli per confrontarli nel loro settore) |
 | `docker compose run --rm worker iip sotp /app/config/sotp_esempio.json` | somma delle parti da un file di segmenti (copiare e adattare l'esempio) |
 | `docker compose down` | ferma tutto (i dati restano) |
 | http://127.0.0.1:8000/docs | API locale |

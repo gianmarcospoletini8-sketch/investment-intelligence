@@ -14,6 +14,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from iip.analysis.comparables import Company, run_comparables
+from iip.analysis.quant import factor_scores, quant_report
 from iip.analysis.series import series_report
 from iip.analysis.technical import technical_report
 from iip.analysis.valuation import ValuationRequest, run_valuation
@@ -133,6 +134,23 @@ def technical(
 ) -> dict[str, Any]:
     """Indicatori tecnici su prezzi rettificati as-of, con assestamento e riferimenti."""
     report = technical_report(Repository(session), wl, instrument, as_of, years)
+    report["avvertenza"] = DISCLAIMER
+    return report
+
+
+def statistics(
+    session: Session, wl: Watchlist, instrument: str, as_of: datetime, years: int = 5
+) -> dict[str, Any]:
+    """Rendimento, volatilita', Sharpe, Sortino, drawdown con intervalli e regressioni a
+    fattori (CAPM, Fama-French 3, Fama-French 5 + momentum)."""
+    report = quant_report(Repository(session), wl, instrument, as_of, years)
+    report["avvertenza"] = DISCLAIMER
+    return report
+
+
+def scores(session: Session, wl: Watchlist, as_of: datetime) -> dict[str, Any]:
+    """Punteggi fattoriali dei titoli della watchlist (z-score per settore)."""
+    report = factor_scores(Repository(session), wl, as_of)
     report["avvertenza"] = DISCLAIMER
     return report
 

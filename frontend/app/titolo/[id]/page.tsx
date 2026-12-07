@@ -3,6 +3,7 @@
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import AnalystPanel from "@/components/AnalystPanel";
+import StatsView from "@/components/StatsView";
 import TechnicalView from "@/components/TechnicalView";
 import ValuationView from "@/components/ValuationView";
 import { FundamentalsView, MultiplesView, PriceChart } from "@/components/Views";
@@ -16,6 +17,7 @@ export default function Titolo() {
   const item = wl.data?.find((w) => w.id === id);
   const prices = useLoad(() => api.prices(id, 730, asOf || undefined), [id, asOf]);
   const tech = useLoad(() => api.technical(id, asOf || undefined), [id, asOf]);
+  const stats = useLoad(() => api.statistics(id, asOf || undefined), [id, asOf]);
   const [fund, setFund] = useState<Awaited<ReturnType<typeof api.fundamentals>> | null>(null);
   const [val, setVal] = useState<Valuation | null>(null);
   const [comp, setComp] = useState<Comparables | null>(null);
@@ -83,6 +85,15 @@ export default function Titolo() {
         </p>
         <ErrorNote error={tech.error} />
         {tech.data ? <TechnicalView t={tech.data} /> : !tech.error ? <p className="muted small">Caricamento...</p> : null}
+      </section>
+
+      <section className="card">
+        <h2>Rischio e rendimento</h2>
+        <p className="small muted">
+          Misure storiche con il loro margine di incertezza: descrivono il passato, non promettono rendimenti futuri.
+        </p>
+        <ErrorNote error={stats.error} />
+        {stats.data ? <StatsView s={stats.data} /> : !stats.error ? <p className="muted small">Caricamento...</p> : null}
       </section>
 
       {item && !item.valutabile ? (

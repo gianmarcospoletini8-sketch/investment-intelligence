@@ -184,6 +184,27 @@ def technical(
         raise HTTPException(422, f"analisi tecnica non disponibile: {exc}") from exc
 
 
+@app.get("/api/v1/instruments/{instrument}/statistics")
+def statistics(
+    instrument: str,
+    session: SessionDep,
+    wl: WatchlistDep,
+    as_of: AsOf = None,
+    years: Annotated[int, Query(ge=1, le=30)] = 5,
+) -> dict[str, Any]:
+    """Misure con intervalli di confidenza e regressioni a fattori, con i dati noti."""
+    try:
+        return reports.statistics(session, wl, instrument, _as_of(as_of), years)
+    except ValueError as exc:
+        raise HTTPException(422, f"statistiche non disponibili: {exc}") from exc
+
+
+@app.get("/api/v1/factor-scores")
+def factor_scores(session: SessionDep, wl: WatchlistDep, as_of: AsOf = None) -> dict[str, Any]:
+    """Punteggi fattoriali trasversali dei titoli della watchlist."""
+    return reports.scores(session, wl, _as_of(as_of))
+
+
 def _subject(wl: Watchlist, instrument: str) -> str:
     item = wl.instrument(instrument)
     if item is None:
