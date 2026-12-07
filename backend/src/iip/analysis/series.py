@@ -15,7 +15,7 @@ from iip.dal.models import PriceAdjustment, PriceBar
 from iip.db.repository import Repository
 from iip.engines.fundamentals.concepts import ALL_CONCEPTS
 from iip.engines.fundamentals.quarterly import build_quarters
-from iip.engines.series.market_cap import SHARE_CONCEPTS, market_cap
+from iip.engines.series.market_cap import ALL_SHARE_CONCEPTS, market_cap
 from iip.engines.series.returns import ReturnKind, ReturnSeries, build_return_series, to_eur
 
 # Quota di giorni confermati da una seconda fonte oltre la quale la serie conta come
@@ -123,7 +123,7 @@ def series_report(
         out["rendimento_totale_cumulato_eur"] = _cumulative(eur)
         out["avvisi"] += warns
     if subject:
-        share_facts = repo.subject_facts_as_of(subject, SHARE_CONCEPTS, as_of)
+        share_facts = repo.subject_facts_as_of(subject, ALL_SHARE_CONCEPTS, as_of)
         bars = repo.bars_as_of(instrument, series.end, series.end, as_of).get(series.source_id, [])
         mc = market_cap(share_facts, bars, repo.actions_as_of(instrument, as_of), as_of)
         out["capitalizzazione"] = mc.model_dump(mode="json")

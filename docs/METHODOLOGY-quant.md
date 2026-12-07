@@ -85,6 +85,8 @@ x chiusura grezza di T.
 
 - Azioni: `dei:EntityCommonStockSharesOutstanding` (copertina), poi
   `us-gaap:CommonStockSharesOutstanding`, poi `ifrs-full:NumberOfSharesOutstanding`.
+  Se mancano tutte (frequente nei bilanci ESEF): `ifrs-full:WeightedAverageShares`,
+  media ponderata dell'esercizio, dichiarata come stima negli avvisi.
 - Copertina e bilancio diversi di oltre il 10%: segnalato (possibili piu' classi).
 - Azioni piu' vecchie di 200 giorni: segnalato.
 - Prezzo rettificato per split accettato solo se scaricato entro 10 giorni dalla seduta;
