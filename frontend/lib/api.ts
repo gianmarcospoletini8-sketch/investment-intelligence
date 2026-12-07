@@ -426,6 +426,73 @@ export interface ScreenField {
   descrizione: string;
 }
 
+// --- Portafogli (Fase 4.1) ----------------------------------------------------------------
+
+export interface Holding {
+  instrument: string;
+  currency: string;
+  target_weight: number;
+  weight: number;
+  value_eur: number;
+  value_local: number;
+  price: number | null;
+  price_date: string | null;
+  quantity: number | null;
+  eur_per_unit: number;
+  cost_basis_eur: number;
+  unrealized_eur: number;
+  quality: number | null;
+  quality_reasons: string[];
+  below_threshold: boolean;
+  sector: string | null;
+  source: string | null;
+}
+
+export interface Portfolio {
+  calc_run_id: number;
+  name: string;
+  mode: "pesi" | "quantita";
+  start: string;
+  end: string;
+  as_of: string;
+  initial_capital_eur: number;
+  summary: RunSummary;
+  stats: ReturnStats | null;
+  stats_reason: string | null;
+  nav: [string, number][];
+  benchmark: RunSummary | null;
+  benchmark_nav: [string, number][];
+  excess_return_annual: number | null;
+  holdings: Holding[];
+  cash_eur: number;
+  cash_weight: number;
+  confidence: number | null;
+  commission_eur: number;
+  spread_eur: number;
+  ftt_eur: number;
+  taxes_eur: number;
+  dividends_eur: number;
+  rebalances: { day: string; turnover: number; selected: number; capped: number }[];
+  skipped_within_band: number;
+  exits: Record<string, unknown>[];
+  exposures: { settore: Record<string, number>; valuta: Record<string, number> };
+  avvisi: string[];
+  avvertenza: string;
+  specifica?: unknown;
+}
+
+export interface PortfolioListItem {
+  id: number;
+  nome: string | null;
+  eseguito_il: string;
+  as_of: string | null;
+  dal: string | null;
+  al: string | null;
+  valore_finale_eur: number | null;
+  rendimento_annuo: number | null;
+  confidenza: number | null;
+}
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -488,6 +555,10 @@ export const api = {
   screen: (id: number) => call<Screen>(`/screener/${id}`),
   runScreen: (specifica: unknown, asOf?: string) =>
     call<Screen>(`/screener${q({ as_of: asOf })}`, { method: "POST", body: JSON.stringify({ specifica }) }),
+  portfolios: () => call<PortfolioListItem[]>("/portfolio"),
+  portfolio: (id: number) => call<Portfolio>(`/portfolio/${id}`),
+  runPortfolio: (specifica: unknown, asOf?: string) =>
+    call<Portfolio>(`/portfolio${q({ as_of: asOf })}`, { method: "POST", body: JSON.stringify({ specifica }) }),
   backtests: () => call<BacktestListItem[]>("/backtest"),
   backtest: (id: number) => call<Backtest>(`/backtest/${id}`),
   strategies: () => call<StrategyInfo[]>("/backtest/strategies"),

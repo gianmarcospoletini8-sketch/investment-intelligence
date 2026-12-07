@@ -48,6 +48,7 @@ CASH_RATE_MAX_LAG_DAYS = 10
 
 
 class Rebalance(StrEnum):
+    NONE = "nessuno"  # solo la prima data (portafogli compra e tieni, Fase 4)
     WEEKLY = "settimanale"
     MONTHLY = "mensile"
     QUARTERLY = "trimestrale"
@@ -71,6 +72,10 @@ class SimConfig:
     costs: CostModel = field(default_factory=CostModel)
     exit_return: float = -0.30
     min_trade_share: float = 0.01  # nessun ordine sotto questa quota del patrimonio
+    # Ribilanciamento a soglia (portafogli, Fase 4): a una data di ribilanciamento si opera
+    # solo se almeno un peso si discosta dall'obiettivo di piu' di questa quota (punti di
+    # peso); None = si opera sempre. La prima data opera comunque.
+    drift_threshold: float | None = None
 
 
 @dataclass(frozen=True)
@@ -122,7 +127,10 @@ def realized_moves(inp: InstrumentInput, data: BacktestData) -> Realized:
 
 def rebalance_dates(calendar: Sequence[date], freq: Rebalance) -> list[date]:
     """Ultima seduta di ogni settimana, mese o trimestre del calendario. L'ultima seduta
-    disponibile non conta: il periodo potrebbe non essere finito e non c'e' esecuzione."""
+    disponibile non conta: il periodo potrebbe non essere finito e non c'e' esecuzione.
+    Con ``NONE`` nessuna data (il motore aggiunge sempre la prima seduta)."""
+    if freq is Rebalance.NONE:
+        return []
 
     def key(d: date) -> tuple[int, int]:
         if freq is Rebalance.WEEKLY:
@@ -176,7 +184,13 @@ class SimResult:
     exits: list[dict[str, object]] = field(default_factory=list)
     stale_fx_days: int = 0
     exec_at_close: int = 0
+    skipped_within_band: int = 0  # date di ribilanciamento saltate: pesi entro la soglia
     warnings: list[str] = field(default_factory=list)
+    # Stato a fine periodo: posizioni (valuta del titolo e costo fiscale), liquidita' in
+    # euro e euro per unita' di valuta usati per l'ultima valorizzazione.
+    final_positions: dict[str, Position] = field(default_factory=dict)
+    final_cash: float = 0.0
+    final_eur: dict[str, float] = field(default_factory=dict)
 
     def returns(self) -> list[tuple[date, float]]:
         return [
@@ -187,6 +201,9 @@ class SimResult:
     def turnover_annual(self, freq: Rebalance) -> float:
         if not self.rebalances:
             return 0.0
+        if freq is Rebalance.NONE or len(self.rebalances) < 2:
+            years = max((self.dates[-1] - self.dates[0]).days / 365.25, 1 / 365.25)
+            return sum(r.turnover for r in self.rebalances) / 2 / years
         one_way = sum(r.turnover for r in self.rebalances) / len(self.rebalances) / 2
         return one_way * PERIODS_PER_YEAR[freq]
 
@@ -369,6 +386,13 @@ def simulate(
             if weights is None:
                 continue
             _check_weights(weights, view.universe, d)
+            if (
+                cfg.drift_threshold is not None
+                and not first_decision
+                and _max_drift(weights, pos, view, inputs, nav) <= cfg.drift_threshold
+            ):
+                res.skipped_within_band += 1
+                continue
             orders, rec = _plan(weights, pos, view, inputs, nav, cfg, d)
             if orders:
                 # "prima data" = prima con ordini davvero piazzati (non solo pesi: un ordine
@@ -378,6 +402,9 @@ def simulate(
             rec.deduced = len(view.deduced_from_prices)
             if weights or rec.turnover > 0:  # le date senza nulla da fare non contano
                 res.rebalances.append(rec)
+    res.final_positions = {k: Position(p.value, p.cost_eur) for k, p in pos.items() if p.value}
+    res.final_cash = cash
+    res.final_eur = {c: eur(c, days[-1]) for c in {inputs[k].currency for k in res.final_positions}}
     held = sorted({x for r in res.rebalances for x in r.weights})
     res.warnings += [f"{k}: {w}" for k in held for w in realized[k].warnings]
     if no_fx := sorted({c for r in res.rebalances for c in r.no_fx}):
@@ -415,6 +442,29 @@ def _buy_need(
         a * scale + trade_cost(costs, a * scale, True, adv, country, d).total
         for a, adv, country in legs
     )
+
+
+def _max_drift(
+    weights: Weights,
+    pos: dict[str, Position],
+    view: MarketView,
+    inputs: dict[str, InstrumentInput],
+    nav: float,
+) -> float:
+    """Scostamento massimo (in punti di peso) tra pesi correnti e obiettivo. Un titolo con
+    cambio non noto a T conta come scostamento pieno: non si puo' sapere se e' in banda."""
+    if nav <= 0:
+        return float("inf")
+    worst = 0.0
+    for inst in set(weights) | {k for k, p in pos.items() if p.value > 0}:
+        current = 0.0
+        if inst in pos and pos[inst].value > 0:
+            k = view.eur_per_unit(inputs[inst].currency)
+            if k is None:
+                return float("inf")
+            current = pos[inst].value * k / nav
+        worst = max(worst, abs(current - weights.get(inst, 0.0)))
+    return worst
 
 
 def _check_weights(w: Weights, universe: Sequence[str], d: date) -> None:
@@ -474,6 +524,7 @@ def _plan(
 
 __all__ = [
     "Execution",
+    "Position",
     "Rebalance",
     "SimConfig",
     "SimResult",

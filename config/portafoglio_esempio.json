@@ -1,0 +1,17 @@
+{
+  "_nota": "Esempio per 'iip portafoglio config/portafoglio_esempio.json' e per la pagina Portafogli. 'pesi' = quota del patrimonio per titolo (somma al massimo 1, il resto resta in liquidita'). In alternativa 'quantita' = azioni comprate alla prima seduta e tenute. Ogni trimestre si ribilancia solo se un peso si discosta di oltre 'soglia_scostamento' (5 punti). Il benchmark e' 60% SPY + 40% EXSA, in euro, con le stesse regole. Costi e imposte: docs/METHODOLOGY-quant.md, sezione 8.",
+  "nome": "bilanciato-tre-settori",
+  "dal": "2022-01-03",
+  "capitale_iniziale_eur": 10000,
+  "pesi": {
+    "AAPL": 0.08, "MSFT": 0.08, "NVDA": 0.07, "ASML": 0.07,
+    "XOM": 0.08, "CVX": 0.07, "ENI": 0.08, "TTE": 0.07,
+    "KO": 0.08, "PG": 0.08, "PEP": 0.07, "COST": 0.07
+  },
+  "ribilanciamento": "trimestrale",
+  "soglia_scostamento": 0.05,
+  "benchmark": {"SPY": 0.6, "EXSA": 0.4},
+  "esecuzione": "apertura",
+  "tasse_plusvalenze": true,
+  "confidenza_minima": 0.35
+}

@@ -1,0 +1,52 @@
+"""Portafoglio letto dal database e registrato in calc_run (Fase 4.1, ADR 0019)."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from iip.analysis import portfolio
+from iip.core.watchlist import Watchlist
+from iip.db.repository import Repository
+from iip.engines.portfolio.spec import PortfolioSpec
+from tests.integration.conftest import URL  # noqa: F401
+from tests.integration.test_backtest_db import AS_OF, _now, loaded  # noqa: F401
+
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.skipif(not URL, reason="IIP_TEST_DATABASE_URL non impostata"),
+]
+
+
+def test_portfolio_registered_with_exposures(loaded: tuple[Repository, Watchlist]) -> None:  # noqa: F811
+    repo, wl = loaded
+    spec = PortfolioSpec.model_validate(
+        {
+            "nome": "integrazione",
+            "dal": "2024-01-02",
+            "pesi": {"A": 0.3, "B": 0.3, "D": 0.3},
+            "benchmark": {"C": 1.0},
+            "tasse_plusvalenze": True,
+        }
+    )
+    out = portfolio.run(repo, wl, spec, AS_OF, _now)
+    by = {h["instrument"]: h for h in out["holdings"]}
+    # D esce dal listino a luglio 2025: liquidato, nessuna posizione a fine periodo
+    assert by["D"]["weight"] == 0
+    assert out["exits"] and out["exits"][0]["titolo"] == "D"
+    assert by["A"]["weight"] > 0 and by["A"]["source"] == "tiingo"
+    assert out["benchmark"] is not None
+    assert sum(out["exposures"]["valuta"].values()) == pytest.approx(1.0, abs=1e-6)
+    assert out["confidence"] is not None
+    json.dumps(out)  # serializzabile per l'API
+    saved = repo.calc_run(out["calc_run_id"])
+    assert saved is not None and saved.model_name == "portafoglio"
+    assert saved.params["specifica"]["pesi"]["A"] == 0.3
+
+
+def test_portfolio_rejects_unknown_instrument(loaded: tuple[Repository, Watchlist]) -> None:  # noqa: F811
+    repo, wl = loaded
+    spec = PortfolioSpec.model_validate({"nome": "x", "dal": "2024-01-02", "pesi": {"Z": 1.0}})
+    with pytest.raises(ValueError, match="non nella watchlist"):
+        portfolio.run(repo, wl, spec, AS_OF, _now)

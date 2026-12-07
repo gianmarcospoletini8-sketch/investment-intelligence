@@ -21,6 +21,9 @@
   strategia descritta in JSON (vedi config/backtest_esempio.json) con universo storico,
   esecuzione il giorno dopo, costi e imposte, walk-forward, Sharpe deflazionato e
   probabilita' di sovradattamento; registrato in ``calc_run``.
+- ``portafoglio FILE [--as-of AAAA-MM-GG] [--completo]``: ricostruisce giorno per giorno
+  un portafoglio modello descritto in JSON (vedi config/portafoglio_esempio.json): valore in
+  euro, posizioni, costi, confronto con il benchmark (Fase 4.1, ADR 0019).
 - ``screener FILE [--as-of AAAA-MM-GG]``: applica le regole di uno screen JSON (vedi
   config/screener_esempio.json) ai titoli della watchlist: chi passa, chi no e perche', chi
   non e' valutabile, con punteggi e confidenza; registrato in ``calc_run``.
@@ -40,7 +43,7 @@ from pathlib import Path
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from iip.analysis import reports
+from iip.analysis import portfolio, reports
 from iip.analysis.backtest import compact, run_backtest
 from iip.analysis.screener import run_screener
 from iip.config import Settings
@@ -48,6 +51,7 @@ from iip.core.watchlist import load_watchlist
 from iip.db.repository import Repository
 from iip.db.runs import DbRunStore
 from iip.engines.backtest.study import StudySpec
+from iip.engines.portfolio.spec import PortfolioSpec
 from iip.engines.screener.spec import ScreenSpec
 from iip.engines.valuation.sotp import SotpInput, run_sotp
 from iip.jobs import backup
@@ -148,6 +152,10 @@ def main(argv: list[str] | None = None) -> int:
     sc = sub.add_parser("screener")
     sc.add_argument("file", type=Path, help="file JSON dello screen")
     sc.add_argument("--as-of", type=date.fromisoformat, default=None)
+    po = sub.add_parser("portafoglio")
+    po.add_argument("file", type=Path, help="file JSON del portafoglio")
+    po.add_argument("--as-of", type=date.fromisoformat, default=None)
+    po.add_argument("--completo", action="store_true", help="include le serie giornaliere")
     so = sub.add_parser("sotp")
     so.add_argument("file", type=Path, help="file JSON con i segmenti")
     args = parser.parse_args(argv)
@@ -190,6 +198,31 @@ def main(argv: list[str] | None = None) -> int:
             engine.dispose()
         sc_report.pop("dettaglio", None)
         print(json.dumps(sc_report, indent=2, ensure_ascii=False))  # noqa: T201
+        return 0
+    if args.cmd == "portafoglio":
+        try:
+            pspec = PortfolioSpec.model_validate_json(args.file.read_text())
+        except ValueError as exc:
+            print(f"file del portafoglio non valido: {exc}", file=sys.stderr)  # noqa: T201
+            return 1
+        as_of = reports.end_of_day(args.as_of, _now)
+        engine = create_engine(settings.database_url, pool_pre_ping=True)
+        try:
+            with sessionmaker(engine)() as session, session.begin():
+                pf_report = portfolio.run(
+                    Repository(session),
+                    load_watchlist(Path(settings.watchlist_path)),
+                    pspec,
+                    as_of,
+                    _now,
+                )
+        except ValueError as exc:
+            print(f"portafoglio non possibile: {exc}", file=sys.stderr)  # noqa: T201
+            return 1
+        finally:
+            engine.dispose()
+        pf_out = pf_report if args.completo else portfolio.compact(pf_report)
+        print(json.dumps(pf_out, indent=2, ensure_ascii=False))  # noqa: T201
         return 0
     if args.cmd == "backtest":
         try:

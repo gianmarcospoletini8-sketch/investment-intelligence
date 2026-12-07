@@ -105,6 +105,11 @@ class StudySpec(BaseModel):
 
     @model_validator(mode="after")
     def _dates(self) -> StudySpec:
+        if self.ribilanciamento is Rebalance.NONE:
+            raise ValueError(
+                "ribilanciamento 'nessuno' non ammesso nel backtest: usare la strategia "
+                "'compra_e_tieni'"
+            )
         if self.al is not None and self.al <= self.dal:
             raise ValueError("'al' deve essere successiva a 'dal'")
         overlap = set(self.parametri) & set(self.griglia)
@@ -213,7 +218,8 @@ class StudyResult(BaseModel):
     warnings: list[str]
 
 
-def _summary(params: dict[str, float], sim: SimResult, freq: Rebalance) -> RunSummary:
+def summarize(params: dict[str, float], sim: SimResult, freq: Rebalance) -> RunSummary:
+    """Numeri principali di una simulazione (usato anche dai portafogli, Fase 4)."""
     rets = sim.returns()
     r = np.array([x for _, x in rets])
     ok = len(r) >= 2
@@ -251,18 +257,20 @@ def _cash_rf(data: BacktestData, days: list[date]) -> list[float] | None:
     return out
 
 
-def _stats(
+def period_stats(
     data: BacktestData, rets: list[tuple[date, float]]
 ) -> tuple[ReturnStats | None, str | None]:
     if len(rets) < MIN_OBS:
         return None, f"{len(rets)} rendimenti giornalieri: ne servono almeno {MIN_OBS}"
+    if float(np.std([x for _, x in rets])) == 0.0:
+        return None, "rendimenti giornalieri tutti uguali: statistiche non definite"
     days = [d for d, _ in rets]
     rf = _cash_rf(data, days)
     label = "tasso a breve in euro (liquidita' del backtest)" if rf else ""
     return return_stats(days, [x for _, x in rets], rf, label), None
 
 
-def _nav(sim: SimResult) -> list[tuple[date, float]]:
+def nav_index(sim: SimResult) -> list[tuple[date, float]]:
     base = sim.nav[0]
     return [(d, v / base) for d, v in zip(sim.dates, sim.nav, strict=True)]
 
@@ -332,7 +340,7 @@ def run_study(
     )
     warnings: list[str] = []
     sims = [simulate(data, factory, realized, strat, p, base, calendar) for p in grid]
-    summaries = [_summary(p, s, spec.ribilanciamento) for p, s in zip(grid, sims, strict=True)]
+    summaries = [summarize(p, s, spec.ribilanciamento) for p, s in zip(grid, sims, strict=True)]
     matrix = np.array([[x for _, x in s.returns()] for s in sims]).T  # giorni x configurazioni
     dev_ret_days = [d for d, _ in sims[0].returns()]
     trial_sr = np.array([per_period_sharpe(matrix[:, j]) for j in range(matrix.shape[1])])
@@ -354,7 +362,7 @@ def run_study(
         if not any(r.turnover > 0 for r in bs.rebalances):
             bench_never.append(_why_not_bought(bench_factory, spec.benchmark, cfg, calendar))
             return None, []
-        return _summary({}, bs, cfg.rebalance), _nav(bs)
+        return summarize({}, bs, cfg.rebalance), nav_index(bs)
 
     b_sum, b_nav = bench(base)
     if bench_never:
@@ -368,12 +376,12 @@ def run_study(
                 f"benchmark {spec.benchmark} con prezzi solo dal {first_bar}: fino ad allora "
                 "e' liquidita', il confronto e' falsato"
             )
-    dev_stats, dev_reason = _stats(data, final_sim.returns())
+    dev_stats, dev_reason = period_stats(data, final_sim.returns())
     development = Period(
         summary=summaries[best],
         stats=dev_stats,
         stats_reason=dev_reason,
-        nav=_nav(final_sim),
+        nav=nav_index(final_sim),
         benchmark=b_sum,
         benchmark_nav=b_nav,
     )
@@ -414,7 +422,7 @@ def run_study(
     if windows:
         levels = np.cumprod([1 + x for _, x in oos])
         nav = [(d, float(v)) for (d, _), v in zip(oos, levels, strict=True)]
-        st, reason = _stats(data, oos)
+        st, reason = period_stats(data, oos)
         r = np.array([x for _, x in oos])
         years = len(r) / TRADING_DAYS
         wf_period = Period(
@@ -478,13 +486,13 @@ def run_study(
             raise ValueError("cassaforte vuota: impostare 'cassaforte' > 0")
         vcfg = SimConfig(**{**base.__dict__, "start": vault_days[0], "end": vault_days[-1]})
         vs = simulate(data, factory, realized, strat, final, vcfg, calendar)
-        st, reason = _stats(data, vs.returns())
+        st, reason = period_stats(data, vs.returns())
         vb, vb_nav = bench(vcfg)
         vault = Period(
-            summary=_summary(final, vs, spec.ribilanciamento),
+            summary=summarize(final, vs, spec.ribilanciamento),
             stats=st,
             stats_reason=reason,
-            nav=_nav(vs),
+            nav=nav_index(vs),
             benchmark=vb,
             benchmark_nav=vb_nav,
         )
@@ -495,7 +503,7 @@ def run_study(
         for er in EXIT_SENSITIVITY:
             alt = SimConfig(**{**base.__dict__, "exit_return": er})
             s = simulate(data, factory, realized, strat, final, alt, calendar)
-            sens[f"{er:+.0%}"] = _summary(final, s, spec.ribilanciamento).annual_return
+            sens[f"{er:+.0%}"] = summarize(final, s, spec.ribilanciamento).annual_return
 
     events = [e for k in universe for e in data.instruments[k].listing]
     reb = final_sim.rebalances
