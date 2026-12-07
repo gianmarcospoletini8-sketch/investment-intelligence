@@ -355,6 +355,14 @@ def _valuation(b: _Builder, out: dict[str, Any]) -> None:
             Nature.DERIVED,
             f"DCF inverso, calcolo {run}, altre ipotesi dello scenario Base",
         )
+    mkt = out.get("market_implied") or {}
+    implied_src = f"DCF inverso, calcolo {run}, una ipotesi alla volta nello scenario Base"
+    for key, ev_id, label in (
+        ("ebit_margin", "mercato.margine_implicito", "Margine EBIT costante implicito nel prezzo"),
+        ("wacc", "mercato.wacc_implicito", "WACC (rendimento atteso) implicito nel prezzo"),
+    ):
+        if mkt.get(key) is not None:
+            b.add(ev_id, label, mkt[key], Kind.PERCENT, Nature.DERIVED, implied_src)
     grid = [v for row in out.get("sensitivity", {}).get("grid", []) for v in row if v is not None]
     if grid:
         sens = f"sensitivita' WACC x crescita perpetua, calcolo {run}"

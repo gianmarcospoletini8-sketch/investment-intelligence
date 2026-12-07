@@ -176,13 +176,16 @@ def valuation(
     wl: WatchlistDep,
     settings: SettingsDep,
     as_of: AsOf = None,
+    erp: Annotated[
+        float | None,
+        Query(ge=0.02, le=0.10, description="Premio per il rischio azionario (es. 0.045)"),
+    ] = None,
 ) -> dict[str, Any]:
     """Esegue e registra una valutazione DCF/WACC/DDM con i dati noti alla data."""
     _subject(wl, instrument)
+    premium = erp if erp is not None else settings.equity_risk_premium
     try:
-        return reports.valuation(
-            session, wl, instrument, _as_of(as_of), settings.equity_risk_premium, now
-        )
+        return reports.valuation(session, wl, instrument, _as_of(as_of), premium, now)
     except ValueError as exc:
         raise HTTPException(422, f"valutazione non possibile: {exc}") from exc
 

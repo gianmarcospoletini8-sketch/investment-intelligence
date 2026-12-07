@@ -114,6 +114,13 @@ def test_valuation_history_and_analysis(client: TestClient) -> None:
     assert [x["id"] for x in mine.json()] == [run_id]
     assert client.get("/api/v1/calc-runs", params={"instrument": "ALTRO"}).json() == []
     assert client.get(f"/api/v1/calc-runs/{run_id}").json()["output"]["currency"] == "USD"
+    # Premio per il rischio scelto dalla pagina: entra nel WACC ed e' registrato.
+    low = client.post("/api/v1/instruments/EXMPL/valuation", params={"erp": 0.04}).json()
+    erp_in = low["wacc"]["inputs"]["equity_risk_premium"]
+    assert erp_in["value"] == 0.04 and erp_in["nature"] == "assumption"
+    assert low["wacc"]["wacc"] < r.json()["wacc"]["wacc"]
+    bad = client.post("/api/v1/instruments/EXMPL/valuation", params={"erp": 0.5})
+    assert bad.status_code == 422
 
     a = client.post("/api/v1/analyst", json={"calc_run_id": run_id})
     assert a.status_code == 200, a.text

@@ -142,8 +142,13 @@ class TestDefaultScenarios:
         base = sc[ScenarioName.BASE].assumptions
         assert base.terminal_growth == pytest.approx(0.025)  # min(rf, 2,5%)
         assert base.revenue_growth[-1] == pytest.approx(0.025)
-        assert base.revenue_growth[0] == pytest.approx(self.ref().revenue_cagr)
-        assert base.ebit_margin == pytest.approx((0.2,) * 5)
+        ref = self.ref()
+        assert ref.latest_revenue_growth is not None and ref.latest_ebit_margin == 0.2
+        g0 = (ref.revenue_cagr + ref.latest_revenue_growth) / 2  # storica e ultimo anno
+        assert len(base.revenue_growth) == 10
+        assert base.revenue_growth[:3] == pytest.approx((g0,) * 3)  # poi rallenta
+        assert base.revenue_growth[3] < g0
+        assert base.ebit_margin == pytest.approx((0.2,) * 10)
         assert sc[ScenarioName.BEAR].assumptions.wacc == pytest.approx(0.10)
         assert sc[ScenarioName.BULL].assumptions.ebit_margin[0] == pytest.approx(0.23)
         assert "mediana storica" in base.rationale
@@ -180,6 +185,29 @@ class TestDefaultScenarios:
         no_edge = default_scenarios(ref.model_copy(update={"roic": None}), 0.09, 0.04, 0.2)
         v_edge = run_dcf(BASE, sc[ScenarioName.BASE]).value_per_share
         assert v_edge > run_dcf(BASE, no_edge[1].assumptions).value_per_share
+
+    def test_recent_years_weigh_more(self) -> None:
+        from iip.engines.valuation.defaults import growth_path
+
+        ref = self.ref().model_copy(
+            update={
+                "revenue_cagr": 0.05,
+                "latest_revenue_growth": 0.15,
+                "ebit_margin": 0.30,
+                "latest_ebit_margin": 0.34,
+            }
+        )
+        base = default_scenarios(ref, 0.09, 0.04, 0.2)[1].assumptions
+        assert base.revenue_growth[0] == pytest.approx(0.10)
+        assert base.ebit_margin[0] == pytest.approx(0.32)
+        assert "ultimo anno 15,0%" in base.rationale.replace(".", ",")
+        assert growth_path(0.10, 0.02) == pytest.approx(
+            [0.10, 0.10, 0.10, 0.0886, 0.0771, 0.0657, 0.0543, 0.0429, 0.0314, 0.02], abs=1e-4
+        )
+        # Senza l'ultimo anno si usa solo lo storico.
+        only = ref.model_copy(update={"latest_revenue_growth": None, "latest_ebit_margin": None})
+        b2 = default_scenarios(only, 0.09, 0.04, 0.2)[1].assumptions
+        assert b2.revenue_growth[0] == pytest.approx(0.05) and b2.ebit_margin[0] == 0.30
 
     def test_requires_history(self) -> None:
         with pytest.raises(ValueError, match="margine"):

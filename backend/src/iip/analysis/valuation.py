@@ -31,16 +31,17 @@ from iip.engines.valuation.ddm import DdmResult, sustainable_growth, two_stage
 from iip.engines.valuation.defaults import default_scenarios
 from iip.engines.valuation.inputs import Input, assumption
 from iip.engines.valuation.scenarios import (
+    MarketImplied,
     ScenarioName,
     ScenarioResult,
-    implied_growth,
+    market_implied,
     run_scenarios,
     sensitivity,
 )
 from iip.engines.valuation.wacc import WaccInputs, WaccResult, beta_from_returns, compute_wacc
 
 MODEL_NAME = "dcf_fcff"
-MODEL_VERSION = "1"
+MODEL_VERSION = "2"  # 2: 10 anni, pesi sugli anni recenti, ROIC terminale (ADR 0012)
 DISCLAIMER = (
     "Strumento di ricerca. I valori derivano da ipotesi esplicite: non sono prezzi obiettivo "
     "ne' consulenza finanziaria."
@@ -90,6 +91,7 @@ class ValuationReport(BaseModel):
     wacc: WaccResult
     scenarios: ScenarioResult
     implied_revenue_growth: float | None
+    market_implied: MarketImplied | None = None
     sensitivity: Sensitivity
     ddm: DdmResult | None = None
     ddm_reason: str | None = None  # perche' il DDM non e' stato calcolato
@@ -341,7 +343,11 @@ def run_valuation(
     )
     inp = WaccInputs(
         risk_free=rf,
-        equity_risk_premium=assumption(req.equity_risk_premium, "premio per il rischio azionario"),
+        equity_risk_premium=assumption(
+            req.equity_risk_premium,
+            "premio per il rischio azionario (ipotesi modificabile; riferimento: premio "
+            "implicito mensile di A. Damodaran, NYU Stern)",
+        ),
         beta=beta,
         pre_tax_cost_of_debt=ctx.cost_of_debt(history, rf.value),
         tax_rate=tax,
@@ -366,7 +372,8 @@ def run_valuation(
         "capitalizzazione": market_cap,
     }
     ddm, ddm_reason = _ddm(ctx, history, ccy, series[-1].currency, wacc.cost_of_equity, g)
-    implied = implied_growth(base, base_a, price.value)
+    mkt = market_implied(base, base_a, price.value)
+    implied = mkt.revenue_growth
     if implied is None:
         ctx.warnings.append(
             "DCF inverso: nessuna crescita costante tra -50% e +100% spiega il prezzo "
@@ -380,6 +387,7 @@ def run_valuation(
         wacc=wacc,
         scenarios=result,
         implied_revenue_growth=implied,
+        market_implied=mkt,
         ddm=ddm,
         ddm_reason=ddm_reason,
         sensitivity=Sensitivity(
