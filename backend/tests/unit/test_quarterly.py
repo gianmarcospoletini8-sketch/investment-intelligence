@@ -241,6 +241,23 @@ class TestMarketCap:
         assert mc.value == 6_000 and mc.shares_concept == self.SHARES
         assert any("classi" in w for w in mc.warnings)
 
+    def test_weighted_average_shares_as_declared_fallback(self) -> None:
+        # bilanci ESEF senza azioni in circolazione: media ponderata dell'esercizio
+        avg = f(
+            "ifrs-full:WeightedAverageShares",
+            1000,
+            date(2025, 1, 1),
+            date(2025, 12, 31),
+            date(2026, 2, 1),
+            unit="shares",
+        )
+        mc = market_cap([avg], [_bar(date(2026, 3, 3), 10)], [], NOW)
+        assert mc.value == 10_000 and mc.shares_concept == "ifrs-full:WeightedAverageShares"
+        assert any("media ponderata" in w for w in mc.warnings)
+        cover = f(self.SHARES, 900, None, date(2026, 1, 20), date(2026, 2, 1), unit="shares")
+        both = market_cap([avg, cover], [_bar(date(2026, 3, 3), 10)], [], NOW)
+        assert both.value == 9_000 and not any("media ponderata" in w for w in both.warnings)
+
     def test_old_split_adjusted_price_refused(self) -> None:
         facts = [f(self.SHARES, 1000, None, date(2026, 1, 20), date(2026, 2, 1), unit="shares")]
         old = _bar(date(2026, 3, 3), 10, PriceAdjustment.SPLIT)

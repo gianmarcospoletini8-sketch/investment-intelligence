@@ -21,7 +21,7 @@ from iip.engines.fundamentals.statements import build_history
 from iip.engines.market import RateConvention, annual_effective
 from iip.engines.quant.factors import MODELS, ScoreRow, cross_sectional_scores, factor_regression
 from iip.engines.quant.stats import TRADING_DAYS, return_stats
-from iip.engines.series.market_cap import SHARE_CONCEPTS, market_cap
+from iip.engines.series.market_cap import ALL_SHARE_CONCEPTS, market_cap
 from iip.engines.series.returns import ReturnKind, ReturnSeries
 
 # Tasso privo di rischio a breve per Sharpe e Sortino.
@@ -215,7 +215,7 @@ def raw_factors(
     raw["qualita"] = float(roic.value) if roic and roic.value is not None else None
     raw["crescita"] = float(growth.value) if growth and growth.value is not None else None
     q = build_quarters(facts, item.subject, as_of)
-    shares = repo.subject_facts_as_of(item.subject, SHARE_CONCEPTS, as_of)
+    shares = repo.subject_facts_as_of(item.subject, ALL_SHARE_CONCEPTS, as_of)
     end = as_of.date()
     bars = repo.bars_as_of(item.id, end - timedelta(days=10), end, as_of).get(series.source_id, [])
     mc = market_cap(shares, bars, repo.actions_as_of(item.id, as_of), as_of)

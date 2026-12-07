@@ -185,6 +185,15 @@ class TestRatios:
         r = ratios_by(build_history(us_year(2024, **over), US, NOW))
         assert r[("effective_tax_rate", 2024)].value is None
         assert "fuori" in (r[("effective_tax_rate", 2024)].reason or "")
+        # petrolio e gas: oltre il 50% e' plausibile (imposte sull'estrazione), non oltre il 75%
+        oil = ratios_by(
+            build_history(us_year(2024, **{"us-gaap:IncomeTaxExpenseBenefit": 108}), US, NOW)
+        )
+        assert (oil[("effective_tax_rate", 2024)].value or 0) > Decimal("0.5")
+        odd = ratios_by(
+            build_history(us_year(2024, **{"us-gaap:IncomeTaxExpenseBenefit": 1000}), US, NOW)
+        )
+        assert "0%-75%" in (odd[("effective_tax_rate", 2024)].reason or "")
 
     def test_cagr(self) -> None:
         assert cagr(Decimal(100), Decimal(121), 2) == Decimal("0.1")

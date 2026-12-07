@@ -24,7 +24,7 @@ from iip.engines.fundamentals.ratios import compute_ratios
 from iip.engines.fundamentals.statements import FinancialHistory, build_history
 from iip.engines.screener.evaluate import FieldValue, Snapshot, evaluate
 from iip.engines.screener.spec import FIELDS, ScreenSpec
-from iip.engines.series.market_cap import SHARE_CONCEPTS, market_cap
+from iip.engines.series.market_cap import ALL_SHARE_CONCEPTS, market_cap
 from iip.engines.series.returns import ReturnKind, ReturnSeries
 
 MODEL = "screener"
@@ -228,7 +228,7 @@ def snapshot(repo: Repository, wl: Watchlist, item: WatchedInstrument, as_of: da
         comps["leva_inversa"] = -nd if nd is not None else None
         comps["stabilita_margini"] = _margin_stability(hist)
 
-    shares = repo.subject_facts_as_of(item.subject, SHARE_CONCEPTS, as_of)
+    shares = repo.subject_facts_as_of(item.subject, ALL_SHARE_CONCEPTS, as_of)
     actions = repo.actions_as_of(item.id, as_of)
     mc = market_cap(shares, src_bars, actions, as_of)
     if mc.value is None or mc.currency is None:

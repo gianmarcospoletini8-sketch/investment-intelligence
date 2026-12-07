@@ -19,7 +19,9 @@ from iip.engines.fundamentals.statements import AnnualStatement, FinancialHistor
 PLACES = Decimal("0.000001")
 # Aliquota effettiva fuori da questo intervallo (es. per crediti d'imposta una tantum)
 # non e' usata per il NOPAT: il ROIC resta vuoto con il motivo.
-TAX_RATE_RANGE = (Decimal(0), Decimal("0.5"))
+# Fino al 75%: nel petrolio e gas (es. ENI) le imposte sull'estrazione portano l'aliquota
+# effettiva oltre il 50% senza che sia un errore; oltre, il dato e' quasi sempre anomalo.
+TAX_RATE_RANGE = (Decimal(0), Decimal("0.75"))
 
 
 class Ratio(BaseModel):
@@ -104,7 +106,7 @@ def _tax_rate(c: _Calc) -> Decimal | str:
     rate = tax / pretax
     lo, hi = TAX_RATE_RANGE
     if not lo <= rate <= hi:
-        return f"aliquota effettiva {rate:.1%} fuori dall'intervallo 0-50%"
+        return f"aliquota effettiva {rate:.1%} fuori dall'intervallo {lo:.0%}-{hi:.0%}"
     return rate
 
 

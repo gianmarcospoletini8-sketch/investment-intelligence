@@ -27,6 +27,10 @@ SHARE_CONCEPTS = (
     "us-gaap:CommonStockSharesOutstanding",
     "ifrs-full:NumberOfSharesOutstanding",
 )
+# Ripiego se mancano le azioni in circolazione (frequente nei bilanci ESEF): media
+# ponderata delle azioni dell'esercizio, dichiarata come stima.
+FALLBACK_SHARE_CONCEPTS = ("ifrs-full:WeightedAverageShares",)
+ALL_SHARE_CONCEPTS = (*SHARE_CONCEPTS, *FALLBACK_SHARE_CONCEPTS)  # da chiedere al database
 # Azioni piu' vecchie di cosi' rispetto alla data: valore segnalato come poco aggiornato.
 SHARES_STALE_DAYS = 200
 # Un prezzo gia' rettificato per split e' accettato solo se scaricato a ridosso della
@@ -103,8 +107,24 @@ def market_cap(
         if cands:
             latest[c] = max(cands, key=lambda f: (f.period.end, f.provenance.known_at))
     if not latest:
-        return MarketCap(**empty, reason="azioni in circolazione non presenti nei depositi noti")
-    concept = next(c for c in SHARE_CONCEPTS if c in latest)
+        fallback = [
+            f
+            for f in facts_as_of(share_facts, as_of)
+            if f.metric in FALLBACK_SHARE_CONCEPTS
+            and f.unit.kind is UnitKind.SHARES
+            and f.value > 0
+        ]
+        if not fallback:
+            return MarketCap(
+                **empty, reason="azioni in circolazione non presenti nei depositi noti"
+            )
+        best = max(fallback, key=lambda f: (f.period.end, f.provenance.known_at))
+        latest[best.metric] = best
+        warnings.append(
+            "azioni in circolazione non dichiarate: usata la media ponderata dell'esercizio "
+            "(stima, scarto tipico di pochi punti per riacquisti o emissioni)"
+        )
+    concept = next(c for c in ALL_SHARE_CONCEPTS if c in latest)
     chosen = latest[concept]
     shares = float(chosen.value * Decimal(str(chosen.unit.scale)))
     others = [

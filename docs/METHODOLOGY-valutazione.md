@@ -20,7 +20,7 @@
 | Margini lordo, operativo, EBITDA, netto, FCF | voce / ricavi | ricavi non positivi |
 | ROE | utile netto / media patrimonio capogruppo | manca l'anno precedente; patrimonio negativo |
 | ROA | utile netto / media totale attivo | manca l'anno precedente |
-| Aliquota effettiva | imposte / utile ante imposte | utile ante imposte non positivo; fuori 0-50% |
+| Aliquota effettiva | imposte / utile ante imposte | utile ante imposte non positivo; fuori 0-75% (oltre il 50% e' normale nel petrolio e gas) |
 | ROIC | risultato operativo * (1 - aliquota effettiva) / media(patrimonio + debito netto) | come sopra |
 | Current ratio | attivo corrente / passivo corrente | |
 | Debito / patrimonio | debito totale / patrimonio capogruppo | patrimonio negativo |
