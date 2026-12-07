@@ -88,12 +88,16 @@ def parse_oim_period(raw: str) -> Period:
     return Period(type=classify_duration(None, end), end=end)
 
 
-def lei_from_entity(raw: str) -> str:
-    """'http://standards.iso.org/iso/17442:5299000J2N45DDNE4Y28' -> 'LEI:5299...'."""
+def lei_from_entity(raw: str, namespaces: dict[str, str] | None = None) -> str:
+    """Identificativo dell'entita' -> 'LEI:...'. Nel formato xBRL-JSON (OIM) e' un QName con
+    prefisso dichiarato in ``documentInfo.namespaces`` ('lei:5299...' con
+    lei = 'http://standards.iso.org/iso/17442'); si accetta anche lo schema esteso
+    ('http://standards.iso.org/iso/17442:5299...')."""
     scheme, _, ident = raw.rpartition(":")
+    scheme = (namespaces or {}).get(scheme, scheme)
     if "17442" not in scheme or len(ident) != 20:
         raise ValueError(f"identificativo entita' non LEI: {raw!r}")
-    return f"LEI:{ident}"
+    return f"LEI:{ident.upper()}"
 
 
 def parse_xbrl_json(
@@ -106,6 +110,7 @@ def parse_xbrl_json(
     retrieved_at = clock()
     result = FetchResult()
     seen: set[tuple[object, ...]] = set()
+    namespaces = (doc.get("documentInfo") or {}).get("namespaces") or {}
     for fid, fact in (doc.get("facts") or {}).items():
         dims = fact.get("dimensions") or {}
         if set(dims) - CORE_DIMENSIONS:
@@ -114,7 +119,7 @@ def parse_xbrl_json(
         if unit is None:
             continue  # fatto non numerico (testo, date)
         try:
-            subject = lei_from_entity(dims["entity"])
+            subject = lei_from_entity(dims["entity"], namespaces)
             period = parse_oim_period(dims["period"])
             value = Decimal(str(fact["value"]))
             if not value.is_finite():
