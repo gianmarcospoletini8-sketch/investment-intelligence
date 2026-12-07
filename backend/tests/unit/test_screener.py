@@ -148,3 +148,13 @@ def test_filter_on_scores_and_limit() -> None:
 def test_every_field_has_units() -> None:
     for f in FIELDS.values():
         assert f.description
+
+
+def test_composite_needs_more_than_half_the_weight() -> None:
+    # pesi momentum 0,5 + qualita' 0,5: senza qualita' resta solo meta' del peso
+    rows = [Snapshot(id=f"T{i}", components={"momentum_12_1": 0.1 * i}) for i in range(4)]
+    res = evaluate(spec(pesi={"momentum": 1, "qualita": 1}), rows)
+    assert all(r.composite is None for r in res.passed)
+    assert all(r.scores["momentum"] is not None for r in res.passed)
+    res = evaluate(spec(pesi={"momentum": 3, "qualita": 1}), rows)
+    assert res.passed[0].id == "T3" and res.passed[0].composite is not None
