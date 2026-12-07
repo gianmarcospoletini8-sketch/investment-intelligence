@@ -550,3 +550,36 @@ def test_study_walk_forward_vault_and_trials() -> None:
     assert opened.vault is not None
     assert opened.vault.summary.start == opened.vault_start
     assert opened.final_params == res.final_params
+
+
+def test_delisting_contradicted_by_later_prices_is_ignored() -> None:
+    # modulo SEC 25 per obbligazioni scadute: le azioni continuano a essere scambiate
+    days = bdays(date(2024, 1, 1), 60)
+    bond = ListingEvent(
+        instrument="CIK0000320193",
+        venue="Nasdaq",
+        event_type=ListingEventType.DELISTED,
+        event_date=days[5],
+        provenance=_prov(next_day_start(days[5], NEW_YORK)),
+    )
+    data = BacktestData({"A": inst("A", days, [100.0] * 60, listing=(bond,))}, data_as_of=NOW)
+    v = ViewFactory(data, 60, ["A"]).view(days[30])
+    assert v.universe == ("A",) and v.deduced_from_prices == frozenset({"A"})
+    assert realized_moves(data.instruments["A"], data).exit_date is None
+
+
+def test_pbo_identical_configurations_are_not_losses() -> None:
+    rng = np.random.default_rng(3)
+    col = rng.normal(0, 0.01, (800, 1))
+    assert pbo_cscv(np.hstack([col] * 4)).probability == pytest.approx(0.5)
+
+
+def test_benchmark_never_bought_is_reported() -> None:
+    days, data = _panel(n=900)
+    usd = make_bars("U", days, [100.0] * len(days), currency="USD")
+    instruments = dict(data.instruments)
+    instruments["U"] = InstrumentInput("U", "USD", usd)  # nessun cambio EUR/USD
+    data2 = BacktestData(instruments, fx={}, data_as_of=data.data_as_of)
+    res = run_study(data2, _spec(benchmark="U"), [f"S{i}" for i in range(1, 6)])
+    assert res.development.benchmark is None
+    assert any("benchmark U mai comprato" in w and "cambio EUR/USD" in w for w in res.warnings)

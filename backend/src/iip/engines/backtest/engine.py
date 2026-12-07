@@ -35,6 +35,7 @@ from iip.engines.backtest.data import (
     InstrumentInput,
     MarketView,
     ViewFactory,
+    drop_contradicted_exits,
 )
 from iip.engines.backtest.strategies import Strategy, Weights
 from iip.engines.series.returns import build_return_series
@@ -107,10 +108,13 @@ def realized_moves(inp: InstrumentInput, data: BacktestData) -> Realized:
         o = opens.get(p.trade_date)
         moves[p.trade_date] = DayMove(price, div, p.close / o if o else None)
     exit_date = None
-    events = sorted(
-        (e for e in inp.listing if e.provenance.known_at <= data.data_as_of),
-        key=lambda e: e.event_date,
+    last_trade = max(
+        (b.trade_date for b in inp.bars if b.provenance.known_at <= data.data_as_of), default=None
     )
+    kept, _ = drop_contradicted_exits(
+        [e for e in inp.listing if e.provenance.known_at <= data.data_as_of], last_trade
+    )
+    events = sorted(kept, key=lambda e: e.event_date)
     if events and events[-1].event_type in EXIT_EVENTS:
         exit_date = events[-1].event_date
     return Realized(moves, exit_date, series.warnings)
@@ -155,6 +159,7 @@ class RebalanceRecord:
     deduced: int
     turnover: float  # controvalore ordinato / patrimonio
     capped: int
+    no_fx: list[str] = field(default_factory=list)  # valute senza cambio noto a T
 
 
 @dataclass
@@ -363,16 +368,24 @@ def simulate(
             weights = strategy.fn(view, call)
             if weights is None:
                 continue
-            if weights:
-                first_decision = False  # "prima data" = prima con qualcosa da comprare
             _check_weights(weights, view.universe, d)
             orders, rec = _plan(weights, pos, view, inputs, nav, cfg, d)
+            if orders:
+                # "prima data" = prima con ordini davvero piazzati (non solo pesi: un ordine
+                # puo' mancare per cambio non noto o volume nullo)
+                first_decision = False
             rec.universe = len(view.universe)
             rec.deduced = len(view.deduced_from_prices)
             if weights or rec.turnover > 0:  # le date senza nulla da fare non contano
                 res.rebalances.append(rec)
     held = sorted({x for r in res.rebalances for x in r.weights})
     res.warnings += [f"{k}: {w}" for k in held for w in realized[k].warnings]
+    if no_fx := sorted({c for r in res.rebalances for c in r.no_fx}):
+        n = sum(1 for r in res.rebalances if r.no_fx)
+        res.warnings.append(
+            f"{n} ribilanciamenti senza ordini su titoli in {', '.join(no_fx)}: cambio con "
+            "l'euro non noto alla data (scaricare lo storico dei cambi BCE)"
+        )
     if scale_short := sum(1 for r in res.rebalances if r.capped):
         res.warnings.append(
             f"{scale_short} ribilanciamenti con ordini ridotti dal limite di volume"
@@ -426,11 +439,13 @@ def _plan(
     orders: dict[str, Order] = {}
     traded = 0.0
     capped = 0
+    rec_no_fx: set[str] = set()
     for inst in sorted(set(weights) | {k for k, p in pos.items() if p.value > 0}):
         ccy = inputs[inst].currency
         k = view.eur_per_unit(ccy)
         if k is None:
-            continue  # cambio non noto a T: nessun ordine (contato tra gli avvisi del motore)
+            rec_no_fx.add(ccy)  # cambio non noto a T: nessun ordine (avviso del motore)
+            continue
         current = pos[inst].value * k if inst in pos else 0.0
         target = weights.get(inst, 0.0) * nav
         delta = target - current
@@ -452,6 +467,7 @@ def _plan(
         deduced=0,
         turnover=traded / nav if nav > 0 else 0.0,
         capped=capped,
+        no_fx=sorted(rec_no_fx),
     )
     return orders, rec
 

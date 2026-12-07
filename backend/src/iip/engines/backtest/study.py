@@ -22,6 +22,7 @@ from __future__ import annotations
 import itertools
 import math
 import re
+from collections.abc import Sequence
 from datetime import date, timedelta
 from typing import Any
 
@@ -37,6 +38,7 @@ from iip.engines.backtest.engine import (
     SimConfig,
     SimResult,
     realized_moves,
+    rebalance_dates,
     simulate,
 )
 from iip.engines.backtest.overfit import (
@@ -276,6 +278,25 @@ def _add_months(d: date, months: int) -> date:
     raise ValueError("data non valida")
 
 
+def _why_not_bought(
+    factory: ViewFactory, inst: str, cfg: SimConfig, calendar: Sequence[date]
+) -> str:
+    """Motivo per cui il benchmark non e' mai stato comprato, alla prima data utile."""
+    days = [d for d in calendar if cfg.start <= d <= cfg.end]
+    dates = rebalance_dates(days, cfg.rebalance)
+    if not dates:
+        return "nessuna data di ribilanciamento"
+    view = factory.view(dates[0])
+    if inst not in view.universe:
+        return f"non nell'universo al {dates[0]} (nessun prezzo noto o uscita dal listino)"
+    if view.series(inst) is None:
+        return f"serie dei prezzi non valida al {dates[0]}: {view.errors.get(inst, '?')}"
+    ccy = view.currency(inst)
+    if view.eur_per_unit(ccy) is None:
+        return f"cambio EUR/{ccy} non noto al {dates[0]}"
+    return f"nessun ordine eseguibile dal {dates[0]}"
+
+
 def run_study(
     data: BacktestData,
     spec: StudySpec,
@@ -322,15 +343,24 @@ def run_study(
     # benchmark comprato e tenuto, stessi costi
     bench_factory = ViewFactory(data, 30, [spec.benchmark]) if spec.benchmark else None
 
+    bench_never: list[str] = []
+
     def bench(cfg: SimConfig) -> tuple[RunSummary | None, list[tuple[date, float]]]:
-        if bench_factory is None:
+        if bench_factory is None or spec.benchmark is None:
             return None, []
         bs = simulate(
             data, bench_factory, realized, STRATEGIES["compra_e_tieni"], {}, cfg, calendar
         )
+        if not any(r.turnover > 0 for r in bs.rebalances):
+            bench_never.append(_why_not_bought(bench_factory, spec.benchmark, cfg, calendar))
+            return None, []
         return _summary({}, bs, cfg.rebalance), _nav(bs)
 
     b_sum, b_nav = bench(base)
+    if bench_never:
+        warnings.append(
+            f"benchmark {spec.benchmark} mai comprato ({bench_never[0]}): confronto non disponibile"
+        )
     if spec.benchmark:
         first_bar = min(b.trade_date for b in data.instruments[spec.benchmark].bars)
         if first_bar > dev_days[0]:
@@ -425,7 +455,19 @@ def run_study(
     elif matrix.shape[0] < 2 * CSCV_BLOCKS * 4:
         pbo_reason = "troppi pochi giorni per dividere il periodo in 16 blocchi"
     else:
-        pbo = pbo_cscv(matrix)
+        # configurazioni con rendimenti identici (es. 2 o 3 titoli con un universo di 2) sono
+        # una sola prova per la PBO
+        _, keep = np.unique(matrix, axis=1, return_index=True)
+        distinct = matrix[:, sorted(keep)]
+        if distinct.shape[1] < len(grid):
+            warnings.append(
+                f"{len(grid) - distinct.shape[1]} configurazioni con risultati identici ad "
+                "altre: nella probabilita' di sovradattamento contano una volta sola"
+            )
+        if distinct.shape[1] < 2:
+            pbo_reason = "tutte le configurazioni danno lo stesso risultato"
+        else:
+            pbo = pbo_cscv(distinct)
 
     # cassaforte
     vault = None

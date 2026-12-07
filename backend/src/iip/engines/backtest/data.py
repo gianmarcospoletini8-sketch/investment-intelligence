@@ -156,6 +156,28 @@ class MarketView:
         return sum(vals) / len(vals) * k if k else None
 
 
+def drop_contradicted_exits(
+    events: Sequence[ListingEvent], last_trade: date | None
+) -> tuple[list[ListingEvent], list[ListingEvent]]:
+    """Separa le uscite dal listino smentite dai prezzi: se il titolo ha ancora scambi oltre
+    ``PRICE_UNIVERSE_WEEKDAYS`` giorni feriali dopo la data di uscita, l'evento riguardava
+    un'altra classe di titoli (es. un modulo SEC 25 per obbligazioni scadute) e non vale
+    per le azioni. Restituisce (eventi validi, eventi smentiti)."""
+    kept: list[ListingEvent] = []
+    dropped: list[ListingEvent] = []
+    for e in events:
+        if (
+            e.event_type in EXIT_EVENTS
+            and last_trade is not None
+            and weekdays_between(e.event_date, last_trade + timedelta(days=1))
+            > PRICE_UNIVERSE_WEEKDAYS
+        ):
+            dropped.append(e)
+        else:
+            kept.append(e)
+    return kept, dropped
+
+
 def _latest_versions(bars: Sequence[PriceBar]) -> list[PriceBar]:
     by_day: dict[date, PriceBar] = {}
     for b in sorted(bars, key=lambda b: (b.trade_date, b.provenance.known_at)):
@@ -196,7 +218,17 @@ class ViewFactory:
             lo = bisect_right(dates, start - timedelta(days=1))
             hi = bisect_right(dates, t)
             known = [b for b in bars_sorted[lo:hi] if b.provenance.known_at <= as_of]
-            events = [e for e in inp.listing if e.provenance.known_at <= as_of]
+            last_known = next(
+                (
+                    b.trade_date
+                    for b in reversed(bars_sorted[:hi])
+                    if b.provenance.known_at <= as_of
+                ),
+                None,
+            )
+            events, _ = drop_contradicted_exits(
+                [e for e in inp.listing if e.provenance.known_at <= as_of], last_known
+            )
             if events:
                 # eventi gia' riferiti a questo titolo: basta una coppia attiva
                 is_active = bool(universe_as_of(events, as_of))
