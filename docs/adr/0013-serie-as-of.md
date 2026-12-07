@@ -1,4 +1,4 @@
-# ADR 0012: serie as-of, rendimenti calcolati dagli eventi, trimestri e TTM
+# ADR 0013: serie as-of, rendimenti calcolati dagli eventi, trimestri e TTM
 
 - Stato: accettata (7 dicembre 2026), Fase 3.1
 - Design della Fase 3: documento "Fase 3 — Design: analisi quantitativa, tecnica e screener"

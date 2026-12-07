@@ -32,7 +32,7 @@ Analista AI (chiave, costi, limite di spesa): [`docs/ANALISTA-AI.md`](docs/ANALI
 | API v1 per l'interfaccia (valutazioni, multipli, prezzi, storico calcoli) (ADR 0010) | fatto, Fase 2 |
 | AI Research Analyst con pacchetto di evidenze, validatore dei numeri e limite di spesa (ADR 0010) | fatto, Fase 2 |
 | Interfaccia web Next.js con grafici Plotly: prezzi, bilanci, valutazione, multipli, analista AI | fatto, Fase 2 |
-| Serie as-of: rendimenti totali da prezzi grezzi + split + dividendi, buchi, qualita', capitalizzazione, trimestri e TTM; comando `iip serie` (ADR 0012) | fatto, Fase 3.1 |
+| Serie as-of: rendimenti totali da prezzi grezzi + split + dividendi, buchi, qualita', capitalizzazione, trimestri e TTM; comando `iip serie` (ADR 0013) | fatto, Fase 3.1 |
 
 ## Avvio sul computer personale
 

@@ -2,7 +2,7 @@
 
 Formule e regole dei moduli quantitativi. Ogni sezione indica il codice e i test.
 
-## 1. Serie as-of (Fase 3.1, ADR 0012)
+## 1. Serie as-of (Fase 3.1, ADR 0013)
 
 Codice: `backend/src/iip/engines/series/returns.py`. Test: `tests/unit/test_series.py`.
 

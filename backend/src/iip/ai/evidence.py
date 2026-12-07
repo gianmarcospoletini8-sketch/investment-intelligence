@@ -285,6 +285,16 @@ def _valuation(b: _Builder, out: dict[str, Any]) -> None:
             Nature.ASSUMPTION,
             src_a,
         )
+        # Calcoli salvati prima di ADR 0012 non hanno il ROIC terminale: era uguale al WACC.
+        roic_t = a.get("terminal_roic")
+        b.add(
+            f"dcf.{name}.roic_terminale",
+            f"{lab}: ROIC terminale (rendimento del capitale reinvestito dopo l'orizzonte)",
+            roic_t if roic_t is not None else a["wacc"],
+            Kind.PERCENT,
+            Nature.ASSUMPTION,
+            src_a,
+        )
         b.add(
             f"dcf.{name}.wacc",
             f"{lab}: WACC usato",

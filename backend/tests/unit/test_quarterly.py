@@ -1,4 +1,4 @@
-"""Trimestri, semestri, TTM e capitalizzazione as-of (ADR 0012)."""
+"""Trimestri, semestri, TTM e capitalizzazione as-of (ADR 0013)."""
 
 from __future__ import annotations
 

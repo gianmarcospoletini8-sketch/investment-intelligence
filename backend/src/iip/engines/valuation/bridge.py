@@ -71,6 +71,8 @@ class ReferenceMetrics(BaseModel):
     tax_rate: float | None
     sales_to_capital: float | None
     revenue_cagr: float | None
+    # Rendimento sul capitale investito: NOPAT / media(patrimonio + debito netto).
+    roic: float | None = None
 
 
 def _med(xs: list[float]) -> float | None:
@@ -79,7 +81,8 @@ def _med(xs: list[float]) -> float | None:
 
 def reference_metrics(history: FinancialHistory, last_n: int = 5) -> ReferenceMetrics:
     years = history.years[-last_n:]
-    margins, taxes, s2c = [], [], []
+    margins, taxes, s2c, roics = [], [], [], []
+    prev_ic: float | None = None
     for s in years:
         rev, oi = s.get(Item.REVENUE), s.get(Item.OPERATING_INCOME)
         if rev and rev > 0 and oi is not None:
@@ -89,8 +92,20 @@ def reference_metrics(history: FinancialHistory, last_n: int = 5) -> ReferenceMe
             taxes.append(float(tax / pre))
         eq = s.get(Item.EQUITY_TOTAL) or s.get(Item.EQUITY_PARENT)
         nd = s.get(Item.NET_DEBT)
-        if rev and eq is not None and nd is not None and eq + nd > 0:
-            s2c.append(float(rev / (eq + nd)))
+        ic = float(eq + nd) if eq is not None and nd is not None else None
+        if rev and ic is not None and ic > 0:
+            s2c.append(float(rev) / ic)
+        rate = float(tax / pre) if tax is not None and pre and pre > 0 else None
+        if (
+            oi is not None
+            and rate is not None
+            and 0 <= rate <= 0.5
+            and ic is not None
+            and prev_ic is not None
+            and ic + prev_ic > 0
+        ):
+            roics.append(float(oi) * (1 - rate) / ((ic + prev_ic) / 2))
+        prev_ic = ic
     cagr = None
     revs = [(s.fiscal_year_end, s.get(Item.REVENUE)) for s in years]
     revs = [(d, r) for d, r in revs if r is not None and r > 0]
@@ -105,4 +120,5 @@ def reference_metrics(history: FinancialHistory, last_n: int = 5) -> ReferenceMe
         tax_rate=_med(taxes),
         sales_to_capital=_med(s2c),
         revenue_cagr=cagr,
+        roic=_med(roics),
     )

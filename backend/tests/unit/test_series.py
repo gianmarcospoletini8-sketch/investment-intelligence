@@ -1,4 +1,4 @@
-"""Serie as-of: rendimenti totali dagli eventi, buchi, cambi, qualita' (ADR 0012)."""
+"""Serie as-of: rendimenti totali dagli eventi, buchi, cambi, qualita' (ADR 0013)."""
 
 from __future__ import annotations
 

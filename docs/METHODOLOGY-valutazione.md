@@ -43,11 +43,14 @@
   FCFF = NOPAT - reinvestimento. Sconto al WACC, convenzione di meta' anno predefinita.
 - Valore terminale: FCFF(n+1) / (WACC - g), con FCFF(n+1) = NOPAT(n+1) * (1 - g / ROIC terminale).
   Vincoli: g almeno 0,5 punti sotto il WACC. Avvisi: g oltre il 4%, valore terminale oltre il 75%.
+- ROIC terminale negli scenari predefiniti (ADR 0012): WACC + quota del vantaggio storico
+  (ROIC mediano - WACC), 0% Bear, 50% Base, 75% Bull, tetto 50%; = WACC se manca lo storico
+  o se e' sotto il WACC.
 - Valore del capitale = valore d'impresa - debito netto - minoranze - altri debiti scelti.
 - Scenari Bear/Base/Bull, tabella di sensitivita' WACC x g, DCF inverso (crescita costante dei
   ricavi che giustifica il prezzo di mercato, a parita' delle altre ipotesi).
 - Valori storici di riferimento (mediane degli ultimi 5 esercizi: margine, aliquota, ricavi su
-  capitale; crescita composta dei ricavi) per ancorare le ipotesi: sono dati, non previsioni.
+  capitale, ROIC; crescita composta dei ricavi) per ancorare le ipotesi: sono dati, non previsioni.
 
 ## 5. Dati di mercato (ADR 0008)
 | Input | Fonte | Natura | Se manca |

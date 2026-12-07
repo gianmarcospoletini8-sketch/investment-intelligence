@@ -1,4 +1,4 @@
-"""Serie as-of di un titolo: lettura dal database e riepilogo (``iip serie``, ADR 0012).
+"""Serie as-of di un titolo: lettura dal database e riepilogo (``iip serie``, ADR 0013).
 
 Sceglie la fonte dei prezzi (preferenze della watchlist, escluse quelle a rettifica
 sconosciuta), legge barre ed eventi noti alla data, costruisce i rendimenti, la
