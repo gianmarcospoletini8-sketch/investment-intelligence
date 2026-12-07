@@ -1,5 +1,5 @@
 {
-  "_nota": "Titoli e serie seguiti dagli aggiornamenti notturni. Per ogni titolo: id della piattaforma, valuta di quotazione e simbolo per ciascuna fonte di prezzi, la prima e' la primaria. Esempi da adattare. 'subject' collega il titolo al bilancio (CIK o LEI) e 'benchmark' indica l'indice o l'ETF per il beta. 'peers' elenca i concorrenti (altri titoli della watchlist con 'subject') per i multipli.",
+  "_nota": "Titoli e serie seguiti dagli aggiornamenti notturni. Per ogni titolo: id della piattaforma, valuta di quotazione e simbolo per ciascuna fonte di prezzi, la prima e' la primaria. 'subject' collega il titolo al bilancio (CIK o LEI) e 'benchmark' indica l'indice o l'ETF per il beta. 'peers' elenca i concorrenti (altri titoli della watchlist con 'subject') per i multipli. 'sector' raggruppa i titoli per i confronti dello screener (servono almeno 5 titoli per settore), 'isin' serve per gli eventi di quotazione europei e per le imposte sulle transazioni.",
   "instruments": [
     {
       "id": "AAPL",
@@ -10,17 +10,201 @@
         "yfinance": "AAPL"
       },
       "subject": "CIK0000320193",
-      "benchmark": "SPY"
+      "benchmark": "SPY",
+      "sector": "Tecnologia",
+      "peers": [
+        "MSFT",
+        "NVDA",
+        "GOOGL",
+        "ASML"
+      ]
     },
     {
-      "id": "ENI",
-      "currency": "EUR",
+      "id": "MSFT",
+      "currency": "USD",
       "sources": {
-        "stooq": "eni.it",
-        "yfinance": "ENI.MI"
+        "tiingo": "MSFT",
+        "yfinance": "MSFT"
       },
-      "subject": "LEI:BUCRF72VH5RBN7X3VL35",
-      "benchmark": "EXSA"
+      "subject": "CIK0000789019",
+      "benchmark": "SPY",
+      "sector": "Tecnologia",
+      "peers": [
+        "AAPL",
+        "NVDA",
+        "GOOGL",
+        "ASML"
+      ]
+    },
+    {
+      "id": "NVDA",
+      "currency": "USD",
+      "sources": {
+        "tiingo": "NVDA",
+        "yfinance": "NVDA"
+      },
+      "subject": "CIK0001045810",
+      "benchmark": "SPY",
+      "sector": "Tecnologia",
+      "peers": [
+        "AAPL",
+        "MSFT",
+        "GOOGL",
+        "ASML"
+      ]
+    },
+    {
+      "id": "GOOGL",
+      "currency": "USD",
+      "sources": {
+        "tiingo": "GOOGL",
+        "yfinance": "GOOGL"
+      },
+      "subject": "CIK0001652044",
+      "benchmark": "SPY",
+      "sector": "Tecnologia",
+      "peers": [
+        "AAPL",
+        "MSFT",
+        "NVDA",
+        "ASML"
+      ]
+    },
+    {
+      "id": "XOM",
+      "currency": "USD",
+      "sources": {
+        "tiingo": "XOM",
+        "yfinance": "XOM"
+      },
+      "subject": "CIK0000034088",
+      "benchmark": "SPY",
+      "sector": "Energia",
+      "peers": [
+        "CVX",
+        "COP",
+        "ENI",
+        "TTE"
+      ]
+    },
+    {
+      "id": "CVX",
+      "currency": "USD",
+      "sources": {
+        "tiingo": "CVX",
+        "yfinance": "CVX"
+      },
+      "subject": "CIK0000093410",
+      "benchmark": "SPY",
+      "sector": "Energia",
+      "peers": [
+        "XOM",
+        "COP",
+        "ENI",
+        "TTE"
+      ]
+    },
+    {
+      "id": "COP",
+      "currency": "USD",
+      "sources": {
+        "tiingo": "COP",
+        "yfinance": "COP"
+      },
+      "subject": "CIK0001163165",
+      "benchmark": "SPY",
+      "sector": "Energia",
+      "peers": [
+        "XOM",
+        "CVX",
+        "ENI",
+        "TTE"
+      ]
+    },
+    {
+      "id": "KO",
+      "currency": "USD",
+      "sources": {
+        "tiingo": "KO",
+        "yfinance": "KO"
+      },
+      "subject": "CIK0000021344",
+      "benchmark": "SPY",
+      "sector": "Beni di consumo",
+      "peers": [
+        "PEP",
+        "PG",
+        "WMT",
+        "COST"
+      ]
+    },
+    {
+      "id": "PEP",
+      "currency": "USD",
+      "sources": {
+        "tiingo": "PEP",
+        "yfinance": "PEP"
+      },
+      "subject": "CIK0000077476",
+      "benchmark": "SPY",
+      "sector": "Beni di consumo",
+      "peers": [
+        "KO",
+        "PG",
+        "WMT",
+        "COST"
+      ]
+    },
+    {
+      "id": "PG",
+      "currency": "USD",
+      "sources": {
+        "tiingo": "PG",
+        "yfinance": "PG"
+      },
+      "subject": "CIK0000080424",
+      "benchmark": "SPY",
+      "sector": "Beni di consumo",
+      "peers": [
+        "KO",
+        "PEP",
+        "WMT",
+        "COST"
+      ]
+    },
+    {
+      "id": "WMT",
+      "currency": "USD",
+      "sources": {
+        "tiingo": "WMT",
+        "yfinance": "WMT"
+      },
+      "subject": "CIK0000104169",
+      "benchmark": "SPY",
+      "sector": "Beni di consumo",
+      "peers": [
+        "KO",
+        "PEP",
+        "PG",
+        "COST"
+      ]
+    },
+    {
+      "id": "COST",
+      "currency": "USD",
+      "sources": {
+        "tiingo": "COST",
+        "yfinance": "COST"
+      },
+      "subject": "CIK0000909832",
+      "benchmark": "SPY",
+      "sector": "Beni di consumo",
+      "peers": [
+        "KO",
+        "PEP",
+        "PG",
+        "WMT"
+      ]
     },
     {
       "id": "SAP",
@@ -30,7 +214,68 @@
         "yfinance": "SAP.DE"
       },
       "subject": "LEI:529900D6BF99LW9R2E68",
-      "benchmark": "EXSA"
+      "benchmark": "EXSA",
+      "sector": "Tecnologia",
+      "isin": "DE0007164600",
+      "peers": [
+        "AAPL",
+        "MSFT",
+        "NVDA",
+        "GOOGL",
+        "ASML"
+      ]
+    },
+    {
+      "id": "ASML",
+      "currency": "EUR",
+      "sources": {
+        "yfinance": "ASML.AS"
+      },
+      "subject": "LEI:724500Y6DUVHQD6OXN27",
+      "benchmark": "EXSA",
+      "sector": "Tecnologia",
+      "isin": "NL0010273215",
+      "peers": [
+        "AAPL",
+        "MSFT",
+        "NVDA",
+        "GOOGL"
+      ]
+    },
+    {
+      "id": "ENI",
+      "currency": "EUR",
+      "sources": {
+        "stooq": "eni.it",
+        "yfinance": "ENI.MI"
+      },
+      "subject": "LEI:BUCRF72VH5RBN7X3VL35",
+      "benchmark": "EXSA",
+      "sector": "Energia",
+      "isin": "IT0003132476",
+      "peers": [
+        "XOM",
+        "CVX",
+        "COP",
+        "TTE"
+      ]
+    },
+    {
+      "id": "TTE",
+      "currency": "EUR",
+      "sources": {
+        "yfinance": "TTE.PA"
+      },
+      "subject": "LEI:529900S21EQ1BO4ESM68",
+      "benchmark": "EXSA",
+      "sector": "Energia",
+      "isin": "FR0000120271",
+      "peers": [
+        "XOM",
+        "CVX",
+        "COP",
+        "ENI"
+      ]
     },
     {
       "id": "SPY",
@@ -63,11 +308,24 @@
     "JPY"
   ],
   "sec_ciks": [
-    "320193"
+    "320193",
+    "789019",
+    "1045810",
+    "1652044",
+    "34088",
+    "93410",
+    "1163165",
+    "21344",
+    "77476",
+    "80424",
+    "104169",
+    "909832"
   ],
   "esef_leis": [
+    "529900D6BF99LW9R2E68",
+    "724500Y6DUVHQD6OXN27",
     "BUCRF72VH5RBN7X3VL35",
-    "529900D6BF99LW9R2E68"
+    "529900S21EQ1BO4ESM68"
   ],
   "ecb_yield_maturities": [
     "10Y"
