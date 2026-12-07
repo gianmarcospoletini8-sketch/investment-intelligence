@@ -20,6 +20,8 @@ class RateConvention(StrEnum):
     CONTINUOUS = "continuous"  # BCE YC: tassi spot a capitalizzazione continua
     SEMIANNUAL_BOND_EQUIVALENT = "semiannual"  # Treasury constant maturity (FRED DGS10)
     ANNUAL = "annual"
+    # Buoni del Tesoro USA a 3 mesi (FRED DTB3): tasso di sconto su base 360 giorni.
+    DISCOUNT_3M = "discount_3m"
 
 
 def annual_effective(rate_percent: float, convention: RateConvention) -> float:
@@ -29,6 +31,9 @@ def annual_effective(rate_percent: float, convention: RateConvention) -> float:
         return math.expm1(r)
     if convention is RateConvention.SEMIANNUAL_BOND_EQUIVALENT:
         return (1 + r / 2) ** 2 - 1
+    if convention is RateConvention.DISCOUNT_3M:
+        price = 1 - r * 91 / 360  # 13 settimane
+        return float((1 / price) ** (365 / 91) - 1)
     return r
 
 

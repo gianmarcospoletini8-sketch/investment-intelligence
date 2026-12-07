@@ -56,6 +56,67 @@ export interface Technical {
   indicators: Indicator[];
 }
 
+export interface Estimate {
+  value: number;
+  low: number | null;
+  high: number | null;
+  method: string;
+}
+
+export interface Coefficient {
+  name: string;
+  value: number;
+  std_error: number;
+  t_stat: number;
+  p_value: number;
+}
+
+export interface FactorRegression {
+  model: string;
+  months: number;
+  alpha_monthly: Coefficient;
+  alpha_annual: number;
+  betas: Coefficient[];
+  r_squared: number;
+  adj_r_squared: number;
+  newey_west_lags: number;
+  warnings: string[];
+}
+
+export interface Statistics {
+  titolo: string;
+  valuta: string;
+  fonte: string;
+  avvisi: string[];
+  statistiche: {
+    observations: number;
+    start: string;
+    end: string;
+    annual_return: Estimate;
+    annual_volatility: Estimate;
+    sharpe: Estimate;
+    sharpe_lo: Estimate;
+    sortino: Estimate;
+    max_drawdown: { depth: number; peak: string; trough: string; recovery: string | null; days_to_recover: number | null };
+    skewness: number;
+    excess_kurtosis: number;
+    jarque_bera_p: number;
+    risk_free_used: string;
+    block_length: number;
+    samples: number;
+    warnings: string[];
+  };
+  fattori:
+    | { motivo: string }
+    | {
+        regione: string;
+        fonte: string;
+        mesi_disponibili: number;
+        ultimo_mese: string | null;
+        regressioni: Record<string, FactorRegression | { motivo: string }>;
+      };
+}
+
 export interface DcfResult {
   value_per_share: number;
   enterprise_value: number;
@@ -272,6 +333,8 @@ export const api = {
     call<Prices>(`/instruments/${encodeURIComponent(id)}/prices${q({ days, as_of: asOf })}`),
   technical: (id: string, asOf?: string) =>
     call<Technical>(`/instruments/${encodeURIComponent(id)}/technical${q({ as_of: asOf })}`),
+  statistics: (id: string, asOf?: string) =>
+    call<Statistics>(`/instruments/${encodeURIComponent(id)}/statistics${q({ as_of: asOf })}`),
   fundamentals: (id: string, asOf?: string) =>
     call<Fundamentals>(`/instruments/${encodeURIComponent(id)}/fundamentals${q({ as_of: asOf })}`),
   valuate: (id: string, asOf?: string, erp?: number) =>

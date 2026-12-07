@@ -16,3 +16,4 @@
 | 0012 | [ROIC terminale che conserva parte del vantaggio storico](0012-roic-terminale.md) | accettata |
 | 0013 | [Serie as-of: rendimenti dagli eventi, trimestri e TTM](0013-serie-as-of.md) | accettata, Fase 3 |
 | 0014 | [Analisi tecnica con convenzioni degli autori e assestamento](0014-analisi-tecnica.md) | accettata, Fase 3 |
+| 0015 | [Statistiche con intervalli di confidenza e fattori Fama-French](0015-statistiche-e-fattori.md) | accettata, Fase 3 |

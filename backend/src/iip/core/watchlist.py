@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -21,6 +22,10 @@ class WatchedInstrument(BaseModel):
     benchmark: str | None = None
     # Concorrenti per la valutazione con i multipli (id di altri titoli della watchlist).
     peers: list[str] = Field(default_factory=list)
+    # Fase 3: settore per i confronti dello screener (scelto dall'utente, es. "Tecnologia")
+    # e regione dei fattori Fama-French ("US" o "Europe"; vuoto = dedotta dalla valuta).
+    sector: str | None = None
+    factor_region: Literal["US", "Europe"] | None = None
 
     @field_validator("currency")
     @classmethod

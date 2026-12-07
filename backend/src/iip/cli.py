@@ -14,6 +14,9 @@
   prezzi grezzi, split e dividendi noti alla data; buchi, qualita', capitalizzazione e TTM.
 - ``tecnica TITOLO [--as-of AAAA-MM-GG] [--anni N]``: indicatori tecnici (ultimi valori,
   assestamento, riferimenti) su prezzi rettificati con i dati noti alla data.
+- ``statistiche TITOLO [--as-of AAAA-MM-GG] [--anni N]``: rendimento, volatilita', Sharpe,
+  Sortino e drawdown con intervalli di confidenza; regressioni a fattori Fama-French.
+- ``fattori [--as-of AAAA-MM-GG]``: punteggi fattoriali dei titoli della watchlist.
 - ``sotp FILE``: somma delle parti da un file JSON di segmenti (vedi config/sotp_esempio.json).
 """
 
@@ -115,6 +118,12 @@ def main(argv: list[str] | None = None) -> int:
     te.add_argument("instrument", help="id del titolo nella watchlist, es. AAPL")
     te.add_argument("--as-of", type=date.fromisoformat, default=None)
     te.add_argument("--anni", type=int, default=3, help="anni di storico (predefinito 3)")
+    sta = sub.add_parser("statistiche")
+    sta.add_argument("instrument", help="id del titolo nella watchlist, es. AAPL")
+    sta.add_argument("--as-of", type=date.fromisoformat, default=None)
+    sta.add_argument("--anni", type=int, default=5, help="anni di storico (predefinito 5)")
+    fa = sub.add_parser("fattori")
+    fa.add_argument("--as-of", type=date.fromisoformat, default=None)
     so = sub.add_parser("sotp")
     so.add_argument("file", type=Path, help="file JSON con i segmenti")
     args = parser.parse_args(argv)
@@ -133,13 +142,33 @@ def main(argv: list[str] | None = None) -> int:
         out = run_sotp(sotp_in).model_dump(mode="json")
         print(json.dumps(out, indent=2, ensure_ascii=False))  # noqa: T201
         return 0
-    if args.cmd in ("fondamentali", "valuta", "multipli", "serie", "tecnica"):
+    if args.cmd in (
+        "fondamentali",
+        "valuta",
+        "multipli",
+        "serie",
+        "tecnica",
+        "statistiche",
+        "fattori",
+    ):
         as_of = reports.end_of_day(args.as_of, _now)
         engine = create_engine(settings.database_url, pool_pre_ping=True)
         try:
             with sessionmaker(engine)() as session, session.begin():
                 if args.cmd == "fondamentali":
                     report = reports.fundamentals(session, args.subject, as_of)
+                elif args.cmd == "statistiche":
+                    report = reports.statistics(
+                        session,
+                        load_watchlist(Path(settings.watchlist_path)),
+                        args.instrument,
+                        as_of,
+                        args.anni,
+                    )
+                elif args.cmd == "fattori":
+                    report = reports.scores(
+                        session, load_watchlist(Path(settings.watchlist_path)), as_of
+                    )
                 elif args.cmd == "tecnica":
                     full = reports.technical(
                         session,
@@ -186,6 +215,8 @@ def main(argv: list[str] | None = None) -> int:
                 "valuta": "valutazione",
                 "serie": "serie",
                 "tecnica": "analisi tecnica",
+                "statistiche": "statistiche",
+                "fattori": "punteggi",
             }.get(args.cmd, "lettura")
             print(f"{what} non possibile: {exc}", file=sys.stderr)  # noqa: T201
             return 1

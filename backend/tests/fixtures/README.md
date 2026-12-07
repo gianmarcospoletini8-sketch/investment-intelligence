@@ -7,3 +7,5 @@ proprio per non confonderli con dati reali. Non vanno mai usati come dati di mer
 
 Quando la piattaforma girera' sul computer personale, il job notturno di controllo
 del formato confrontera' le risposte reali con questi esempi.
+- `french_5f_example.csv`, `french_mom_example.csv`: estratti sintetici nel formato dei CSV della
+  Kenneth R. French Data Library (intestazione testuale, sezione mensile, sezione annuale).

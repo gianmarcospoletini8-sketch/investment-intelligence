@@ -119,3 +119,58 @@ esponenziali, che ripartono con un nuovo seme.
 Verifica dell'RSI sull'esempio StockCharts (QQQQ, 14 giorni): primo valore 70,46 contro 70,53
 pubblicato; la differenza viene dagli arrotondamenti a due decimali delle medie nel foglio.
 Un'implementazione indipendente in q/kdb+ ottiene 70,46414 come questa piattaforma.
+
+## 5. Statistiche di rendimento e rischio (Fase 3.3, ADR 0015)
+
+Codice: `backend/src/iip/engines/quant/stats.py`. Test: `tests/unit/test_quant.py`.
+
+Rendimenti giornalieri totali (sezione 1), nella valuta del titolo.
+
+| Misura | Formula |
+| --- | --- |
+| Rendimento annuo | prodotto(1 + r)^(252 / n) - 1 |
+| Volatilita' annua | deviazione campionaria di ln(1 + r) x radice di 252 |
+| Sharpe | media(r - rf) / deviazione(r - rf) x radice di 252 |
+| Sortino | media(r - rf) / radice(media(min(r - rf, 0)^2)) x radice di 252 |
+| Massimo calo | minimo di L_t / max(L_0..L_t) - 1, con picco, minimo e data di recupero |
+| Jarque-Bera | JB = n/6 x (S^2 + K^2/4), p = exp(-JB/2) |
+
+Tasso privo di rischio giornaliero: (1 + tasso annuo effettivo)^(1/252) - 1, ultimo valore
+pubblicato prima della seduta (al massimo 10 giorni prima). Treasury bill (DTB3, tasso di
+sconto d): prezzo = 1 - d x 91/360, rendimento = (1/prezzo)^(365/91) - 1.
+
+**Intervalli al 95%**: bootstrap stazionario (Politis e Romano 1994). Ogni ricampionamento
+continua il blocco con probabilita' 1 - 1/b o salta a un giorno a caso; b = n^(1/3);
+2.000 campioni; seme 20261207; percentili 2,5% e 97,5%.
+
+**Sharpe di Lo (2002)**: SR_annuo = eta x SR_giornaliero, eta = 252 / radice(252 + 2 x
+somma_k (252 - k) x rho_k) con rho_k autocorrelazioni fino a 10 ritardi; errore standard
+= eta x radice((1 + SR^2/2) / n).
+
+## 6. Regressioni a fattori
+
+Codice: `backend/src/iip/engines/quant/factors.py`; fonte: `dal/adapters/french.py`.
+
+r_titolo - RF = alfa + somma(beta_i x fattore_i) + errore, mensile, in USD.
+
+- Mesi: rendimento dai livelli totali a fine mese; solo mesi conclusi e con un prezzo
+  negli ultimi 6 giorni del mese. Titoli non in USD convertiti con i cambi BCE di fine mese.
+- Modelli: CAPM (Mkt-RF), FF3 (+ SMB, HML), FF5 + momentum (+ RMW, CMA, Mom).
+- Errori standard di Newey-West, pesi di Bartlett, ritardi floor(4 (T/100)^(2/9));
+  p-value dalla t di Student con T - k - 1 gradi di liberta'.
+- Alfa annuo = (1 + alfa mensile)^12 - 1.
+
+## 7. Punteggi fattoriali trasversali
+
+| Fattore | Valore grezzo ("piu' alto = meglio") |
+| --- | --- |
+| valore | utile netto TTM / capitalizzazione as-of |
+| qualita' | ROIC dell'ultimo esercizio |
+| momentum | rendimento totale da 252 a 21 sedute fa |
+| bassa volatilita' | - volatilita' annua dell'ultimo anno |
+| crescita | crescita dei ricavi dell'ultimo esercizio |
+
+Taglio dei valori estremi ai percentili 1% e 99% (valori osservati, metodo "inverted CDF"),
+z-score (media e deviazione campionaria) nel settore con almeno 5 titoli, altrimenti
+sull'intero universo. Composito = media pesata dei fattori disponibili (pesi 0,25 / 0,25 /
+0,20 / 0,15 / 0,15), assente se manca oltre meta' del peso.
