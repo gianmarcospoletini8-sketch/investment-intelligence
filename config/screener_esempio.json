@@ -1,5 +1,5 @@
 {
-  "_nota": "Esempio per 'iip screener config/screener_esempio.json'. Ogni filtro: campo, op (<, <=, >, >=, tra), valore e unita' (obbligatoria per euro e percentuali: 'EUR', 'mln EUR', 'mld EUR', '%', 'frazione'; 'x' per i multipli). Campi disponibili: GET /api/v1/screener/fields o docs/METHODOLOGY-quant.md sezione 10. 'pesi' ordina chi passa: qualita', convenienza, momentum, bassa_volatilita, crescita.",
+  "_nota": "Esempio per 'iip screener config/screener_esempio.json'. Ogni filtro: campo, op (<, <=, >, >=, tra), valore e unita' (obbligatoria per euro e percentuali: 'EUR', 'mln EUR', 'mld EUR', '%', 'frazione'; 'x' per i multipli). Campi disponibili: GET /api/v1/screener/fields o docs/METHODOLOGY-quant.md sezione 10. 'pesi' ordina chi passa: qualita', convenienza, momentum, bassa_volatilita, crescita. 'confidenza_minima' 0.35: i titoli europei hanno prezzi da una sola fonte gratuita (Yahoo) gia' rettificati per gli split, quindi confidenza intorno a 0.39; con una soglia piu' alta sarebbero tutti esclusi.",
   "nome": "qualita-a-prezzo-ragionevole",
   "filtri": [
     {"campo": "capitalizzazione", "op": ">", "valore": 2, "unita": "mld EUR"},
@@ -9,5 +9,5 @@
   ],
   "pesi": {"qualita": 0.4, "convenienza": 0.3, "momentum": 0.3},
   "massimo_risultati": 20,
-  "confidenza_minima": 0.5
+  "confidenza_minima": 0.35
 }
