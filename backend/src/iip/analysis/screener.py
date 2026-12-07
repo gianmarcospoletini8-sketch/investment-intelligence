@@ -203,6 +203,8 @@ def snapshot(repo: Repository, wl: Watchlist, item: WatchedInstrument, as_of: da
     if not hist.years:
         reason = "nessun bilancio annuale noto alla data"
         dq["bilancio"] = FieldValue(value=None, quality=0.0, notes=(reason,))
+        for field in RATIO_FIELDS:
+            fields[field] = _missing(reason)
     else:
         fy = hist.years[-1].fiscal_year_end
         age = (end - fy).days
