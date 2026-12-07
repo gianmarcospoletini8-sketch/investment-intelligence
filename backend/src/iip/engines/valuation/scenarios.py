@@ -6,7 +6,7 @@ esplicite. Le probabilita' degli scenari, se date, sono a loro volta ipotesi.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
@@ -111,6 +111,26 @@ def sensitivity(
     return grid
 
 
+def _solve(gap: Callable[[float], float], lo: float, hi: float, tol: float) -> float | None:
+    """Bisezione: radice di ``gap`` in [lo, hi], None se il segno non cambia agli estremi."""
+    try:
+        f_lo, f_hi = gap(lo), gap(hi)
+    except ValueError:
+        return None
+    if f_lo * f_hi > 0:
+        return None
+    for _ in range(200):
+        mid = (lo + hi) / 2
+        f_mid = gap(mid)
+        if abs(f_mid) < tol or hi - lo < tol:
+            return mid
+        if f_lo * f_mid <= 0:
+            hi = mid
+        else:
+            lo, f_lo = mid, f_mid
+    return (lo + hi) / 2
+
+
 def implied_growth(
     base: DcfBase,
     a: DcfAssumptions,
@@ -129,16 +149,54 @@ def implied_growth(
         adj = a.model_copy(update={"revenue_growth": (g,) * a.years})
         return run_dcf(base, adj).value_per_share - price
 
-    f_lo, f_hi = gap(lo), gap(hi)
-    if f_lo * f_hi > 0:
-        return None
-    for _ in range(200):
-        mid = (lo + hi) / 2
-        f_mid = gap(mid)
-        if abs(f_mid) < tol or hi - lo < tol:
-            return mid
-        if f_lo * f_mid <= 0:
-            hi = mid
-        else:
-            lo, f_lo = mid, f_mid
-    return (lo + hi) / 2
+    return _solve(gap, lo, hi, tol)
+
+
+def implied_margin(
+    base: DcfBase, a: DcfAssumptions, price: float, tol: float = 1e-6
+) -> float | None:
+    """Margine EBIT costante che, con le altre ipotesi dello scenario, spiega il prezzo."""
+
+    def gap(m: float) -> float:
+        adj = a.model_copy(update={"ebit_margin": (m,) * a.years})
+        return run_dcf(base, adj).value_per_share - price
+
+    return _solve(gap, 0.0, 0.95, tol)
+
+
+def implied_wacc(base: DcfBase, a: DcfAssumptions, price: float, tol: float = 1e-6) -> float | None:
+    """WACC che, con le altre ipotesi dello scenario, spiega il prezzo (rendimento atteso
+    implicito). Il ROIC terminale resta quello dello scenario, ma non sotto il nuovo WACC."""
+    roic = a.roic
+
+    def gap(w: float) -> float:
+        adj = DcfAssumptions.model_validate(
+            a.model_dump() | {"wacc": w, "terminal_roic": max(roic, w)}
+        )
+        return run_dcf(base, adj).value_per_share - price
+
+    return _solve(gap, a.terminal_growth + MIN_SPREAD, 0.30, tol)
+
+
+class MarketImplied(BaseModel):
+    """Cosa deve valere, una ipotesi alla volta, perche' il DCF dia il prezzo di mercato."""
+
+    model_config = ConfigDict(frozen=True)
+
+    revenue_growth: float | None  # costante su tutto l'orizzonte
+    ebit_margin: float | None  # costante
+    wacc: float | None
+    base_revenue_growth_avg: float  # media dello scenario Base, per confronto
+    base_ebit_margin: float
+    base_wacc: float
+
+
+def market_implied(base: DcfBase, a: DcfAssumptions, price: float) -> MarketImplied:
+    return MarketImplied(
+        revenue_growth=implied_growth(base, a, price),
+        ebit_margin=implied_margin(base, a, price),
+        wacc=implied_wacc(base, a, price),
+        base_revenue_growth_avg=sum(a.revenue_growth) / a.years,
+        base_ebit_margin=sum(a.ebit_margin) / a.years,
+        base_wacc=a.wacc,
+    )

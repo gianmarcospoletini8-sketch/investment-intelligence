@@ -134,6 +134,8 @@ export default function ValuationView({ v }: { v: Valuation }) {
         {v.ddm ? <Tile k="DDM (dividendi)" v={money(v.ddm.value_per_share, v.currency)} sub={v.ddm.model} /> : null}
       </div>
 
+      {v.market_implied ? <MarketImpliedBox m={v.market_implied} /> : null}
+
       <div className="grid2" style={{ marginTop: 16 }}>
         <div>
           <h3>Scenari Bear, Base e Bull</h3>
@@ -222,6 +224,43 @@ export default function ValuationView({ v }: { v: Valuation }) {
       </table>
       {v.ddm_reason ? <p className="small muted">DDM non calcolato: {v.ddm_reason}</p> : null}
       <Warnings items={v.warnings} />
+    </div>
+  );
+}
+
+function MarketImpliedBox({ m }: { m: NonNullable<Valuation["market_implied"]> }) {
+  const rows: [string, number | null, number, string][] = [
+    ["Crescita annua dei ricavi (10 anni)", m.revenue_growth, m.base_revenue_growth_avg, "media dello scenario Base"],
+    ["Margine EBIT", m.ebit_margin, m.base_ebit_margin, "scenario Base"],
+    ["WACC (rendimento atteso)", m.wacc, m.base_wacc, "scenario Base"],
+  ];
+  return (
+    <div style={{ marginTop: 16 }}>
+      <h3>Cosa sta assumendo il mercato</h3>
+      <p className="small muted">
+        Ogni riga cambia una sola ipotesi dello scenario Base, lasciando le altre come sono, finche&apos; il valore
+        coincide con il prezzo di mercato. &quot;n.d.&quot;: nessun valore plausibile basta da solo.
+      </p>
+      <table className="small">
+        <thead>
+          <tr>
+            <th>Ipotesi</th>
+            <th className="num">Per giustificare il prezzo</th>
+            <th className="num">Nel modello</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([label, implied, model, note]) => (
+            <tr key={label}>
+              <td>{label}</td>
+              <td className="num">{implied === null ? "n.d." : pct(implied)}</td>
+              <td className="num">
+                {pct(model)} <span className="muted">({note})</span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

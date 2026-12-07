@@ -19,6 +19,8 @@ export default function Titolo() {
   const [comp, setComp] = useState<Comparables | null>(null);
   const [busy, setBusy] = useState<"" | "val" | "comp">("");
   const [error, setError] = useState<string | null>(null);
+  // Premio per il rischio azionario in punti percentuali; vuoto = valore del file .env.
+  const [erp, setErp] = useState("");
 
   // Bilanci e ultimi calcoli salvati per questo titolo, senza ricalcolare.
   useEffect(() => {
@@ -38,7 +40,11 @@ export default function Titolo() {
     setBusy(kind);
     setError(null);
     try {
-      if (kind === "val") setVal(await api.valuate(id, asOf || undefined));
+      const erpNum = erp.trim() ? Number(erp.replace(",", ".")) / 100 : undefined;
+      if (erpNum !== undefined && !(erpNum >= 0.02 && erpNum <= 0.1)) {
+        throw new Error("Il premio per il rischio deve essere tra 2 e 10 (per cento).");
+      }
+      if (kind === "val") setVal(await api.valuate(id, asOf || undefined, erpNum));
       else setComp(await api.multiples(id, asOf || undefined));
     } catch (e) {
       setError((e as Error).message);
@@ -87,7 +93,22 @@ export default function Titolo() {
               <button onClick={() => run("val")} disabled={busy !== ""}>
                 {busy === "val" ? "Calcolo in corso..." : val ? "Ricalcola con i dati attuali" : "Calcola la valutazione"}
               </button>
-              <span className="small muted">Ogni calcolo viene salvato nello storico con i suoi dati di partenza.</span>
+              <label className="small">
+                Premio per il rischio azionario{" "}
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  size={4}
+                  placeholder={val ? String(+(100 * (val.wacc.inputs.equity_risk_premium?.value ?? 0.05)).toFixed(2)).replace(".", ",") : "5"}
+                  value={erp}
+                  onChange={(e) => setErp(e.target.value)}
+                />{" "}
+                %
+              </label>
+              <span className="small muted">
+                E&apos; un&apos;ipotesi: il riferimento piu&apos; usato e&apos; il premio implicito pubblicato ogni mese da A.
+                Damodaran (NYU Stern). Vuoto = valore predefinito. Ogni calcolo viene salvato nello storico.
+              </span>
             </div>
             {val ? <ValuationView v={val} /> : <p className="muted small">Nessuna valutazione salvata per {id}.</p>}
           </section>

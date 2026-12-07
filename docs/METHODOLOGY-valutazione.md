@@ -47,8 +47,13 @@
   (ROIC mediano - WACC), 0% Bear, 50% Base, 75% Bull, tetto 50%; = WACC se manca lo storico
   o se e' sotto il WACC.
 - Valore del capitale = valore d'impresa - debito netto - minoranze - altri debiti scelti.
-- Scenari Bear/Base/Bull, tabella di sensitivita' WACC x g, DCF inverso (crescita costante dei
-  ricavi che giustifica il prezzo di mercato, a parita' delle altre ipotesi).
+- Scenari Bear/Base/Bull su 10 anni (crescita di partenza per 3 anni, poi in calo lineare fino
+  alla terminale), tabella di sensitivita' WACC x g, DCF inverso: crescita costante dei ricavi,
+  margine costante e WACC che, uno alla volta, giustificano il prezzo di mercato (riquadro
+  "cosa sta assumendo il mercato").
+- Crescita di partenza e margine degli scenari: media tra valore storico e ultimo esercizio.
+- Premio per il rischio azionario: ipotesi modificabile a ogni calcolo (2-10%); riferimento:
+  premio implicito mensile di A. Damodaran (NYU Stern).
 - Valori storici di riferimento (mediane degli ultimi 5 esercizi: margine, aliquota, ricavi su
   capitale, ROIC; crescita composta dei ricavi) per ancorare le ipotesi: sono dati, non previsioni.
 

@@ -67,6 +67,15 @@ export interface Valuation {
     expected_value_per_share: number | null;
   };
   implied_revenue_growth: number | null;
+  // Assente nei calcoli precedenti al modello v2.
+  market_implied?: {
+    revenue_growth: number | null;
+    ebit_margin: number | null;
+    wacc: number | null;
+    base_revenue_growth_avg: number;
+    base_ebit_margin: number;
+    base_wacc: number;
+  } | null;
   sensitivity: { waccs: number[]; growths: number[]; grid: (number | null)[][] };
   ddm: { model: string; value_per_share: number; cost_of_equity: number } | null;
   ddm_reason: string | null;
@@ -235,8 +244,8 @@ export const api = {
     call<Prices>(`/instruments/${encodeURIComponent(id)}/prices${q({ days, as_of: asOf })}`),
   fundamentals: (id: string, asOf?: string) =>
     call<Fundamentals>(`/instruments/${encodeURIComponent(id)}/fundamentals${q({ as_of: asOf })}`),
-  valuate: (id: string, asOf?: string) =>
-    call<Valuation>(`/instruments/${encodeURIComponent(id)}/valuation${q({ as_of: asOf })}`, { method: "POST" }),
+  valuate: (id: string, asOf?: string, erp?: number) =>
+    call<Valuation>(`/instruments/${encodeURIComponent(id)}/valuation${q({ as_of: asOf, erp })}`, { method: "POST" }),
   multiples: (id: string, asOf?: string) =>
     call<Comparables>(`/instruments/${encodeURIComponent(id)}/multiples${q({ as_of: asOf })}`, { method: "POST" }),
   calcRuns: (params: { instrument?: string; model?: string; limit?: number } = {}) =>

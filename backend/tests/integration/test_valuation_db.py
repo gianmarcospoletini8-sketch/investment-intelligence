@@ -17,6 +17,7 @@ from iip.core.units import Unit, UnitKind
 from iip.dal.adapters import ecb_fx, fred
 from iip.dal.models import CorporateAction, CorporateActionKind, Fact, PriceAdjustment, PriceBar
 from iip.db.repository import Repository
+from iip.engines.valuation.dcf import run_dcf
 from iip.engines.valuation.multiples import Multiple
 from iip.engines.valuation.scenarios import ScenarioName
 from tests.integration.conftest import URL  # noqa: F401
@@ -113,6 +114,20 @@ def test_full_valuation(loaded: Repository) -> None:
     assert r.scenarios.expected_value_per_share is not None
     assert len(r.sensitivity.grid) == 5 and len(r.sensitivity.grid[0]) == 4
     assert r.calc_run_id is not None
+    # Cosa deve credere il mercato: ogni ipotesi implicita, inserita da sola nello scenario
+    # Base, riporta il valore al prezzo.
+    m = r.market_implied
+    assert m is not None and m.base_wacc == pytest.approx(r.wacc.wacc)
+    price = r.inputs["prezzo"].value
+    base_a = r.scenarios.results[ScenarioName.BASE].assumptions
+    base = r.scenarios.results[ScenarioName.BASE].base
+    assert m.wacc is not None and m.ebit_margin is not None
+    if m.wacc is not None:
+        adj = base_a.model_copy(update={"wacc": m.wacc, "terminal_roic": max(base_a.roic, m.wacc)})
+        assert run_dcf(base, adj).value_per_share == pytest.approx(price, rel=1e-3)
+    if m.ebit_margin is not None:
+        adj = base_a.model_copy(update={"ebit_margin": (m.ebit_margin,) * base_a.years})
+        assert run_dcf(base, adj).value_per_share == pytest.approx(price, rel=1e-3)
     row = loaded.s.execute(
         text("SELECT model_name, status, input_hash FROM calc_run WHERE id = :i"),
         {"i": r.calc_run_id},

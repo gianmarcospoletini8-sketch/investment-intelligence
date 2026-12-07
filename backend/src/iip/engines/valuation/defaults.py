@@ -2,9 +2,11 @@
 
 Ogni scelta e' una regola fissa e scritta nella motivazione dello scenario, cosi' chi legge
 sa da dove viene ogni ipotesi e puo' sostituirla. Le regole (ADR 0008):
-- crescita dei ricavi: parte dalla crescita composta storica (limitata a -5%/+25%) e
-  converge linearmente alla crescita terminale nell'ultimo anno;
-- margine EBIT: mediana storica, costante;
+- orizzonte di 10 anni (ADR 0012, aggiornamento);
+- crescita dei ricavi di partenza: media tra la crescita composta degli ultimi esercizi e
+  quella dell'ultimo anno (limitata a -5%/+25%); resta tale per i primi 3 anni, poi scende
+  linearmente fino alla crescita terminale nel decimo anno;
+- margine EBIT: media tra la mediana storica e l'ultimo esercizio, costante;
 - ricavi su capitale: mediana storica (limitata a 0,5-5), altrimenti 1,5 come ipotesi;
 - crescita terminale: il minore tra tasso privo di rischio e 2,5%;
 - ROIC terminale (rendimento del capitale reinvestito dopo l'orizzonte, ADR 0012): parte
@@ -23,7 +25,8 @@ from iip.engines.valuation.bridge import ReferenceMetrics
 from iip.engines.valuation.dcf import DcfAssumptions, linear_path
 from iip.engines.valuation.scenarios import Scenario, ScenarioName
 
-YEARS = 5
+YEARS = 10
+HIGH_GROWTH_YEARS = 3  # anni alla crescita di partenza, poi rallentamento lineare
 GROWTH_BOUNDS = (-0.05, 0.25)
 S2C_BOUNDS = (0.5, 5.0)
 DEFAULT_S2C = 1.5
@@ -63,6 +66,16 @@ def _clamp(x: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, x))
 
 
+def growth_path(start: float, terminal: float, years: int = YEARS) -> list[float]:
+    """Crescita di partenza per HIGH_GROWTH_YEARS anni, poi lineare fino alla terminale."""
+    hold = min(HIGH_GROWTH_YEARS, years - 1)
+    return [start] * hold + linear_path(start, terminal, years - hold + 1)[1:]
+
+
+def _blend(history: float, latest: float | None) -> float:
+    return history if latest is None else (history + latest) / 2
+
+
 def default_scenarios(
     ref: ReferenceMetrics, wacc: float, risk_free: float, tax_rate: float
 ) -> list[Scenario]:
@@ -71,7 +84,19 @@ def default_scenarios(
     if ref.revenue_cagr is None:
         raise ValueError("serve almeno due esercizi per la crescita storica")
     g_term = min(risk_free, TERMINAL_CAP)
-    g0 = _clamp(ref.revenue_cagr, *GROWTH_BOUNDS)
+    g_ref = _blend(ref.revenue_cagr, ref.latest_revenue_growth)
+    g0 = _clamp(g_ref, *GROWTH_BOUNDS)
+    m_ref = _blend(ref.ebit_margin, ref.latest_ebit_margin)
+    g_note = f"storica {ref.revenue_cagr:.1%}" + (
+        f", ultimo anno {ref.latest_revenue_growth:.1%}"
+        if ref.latest_revenue_growth is not None
+        else ""
+    )
+    m_note = f"mediana storica {ref.ebit_margin:.1%}" + (
+        f", ultimo esercizio {ref.latest_ebit_margin:.1%}"
+        if ref.latest_ebit_margin is not None
+        else ""
+    )
     s2c_note = "mediana storica"
     if ref.sales_to_capital is None:
         s2c, s2c_note = DEFAULT_S2C, "ipotesi (storico non disponibile)"
@@ -80,7 +105,7 @@ def default_scenarios(
     out = []
     for name, sh in SHIFTS.items():
         start = max(g0 + sh.growth, -0.5)
-        margin = _clamp(ref.ebit_margin * sh.margin_factor, -0.5, 0.6)
+        margin = _clamp(m_ref * sh.margin_factor, -0.5, 0.6)
         w = wacc + sh.wacc
         roic_t = terminal_roic(ref.roic, w, sh.roic_edge_kept)
         roic_note = (
@@ -89,9 +114,9 @@ def default_scenarios(
             else "storico non disponibile: uguale al WACC"
         )
         rationale = (
-            f"{name.value}: crescita da {start:.1%} a {g_term:.1%} "
-            f"(storica {ref.revenue_cagr:.1%}), margine EBIT {margin:.1%} "
-            f"(mediana storica {ref.ebit_margin:.1%}), ricavi/capitale {s2c:.2f} ({s2c_note}), "
+            f"{name.value}: crescita {start:.1%} per {HIGH_GROWTH_YEARS} anni poi in calo "
+            f"fino a {g_term:.1%} al decimo ({g_note}), margine EBIT {margin:.1%} "
+            f"({m_note}), ricavi/capitale {s2c:.2f} ({s2c_note}), "
             f"WACC {w:.2%}, crescita terminale {g_term:.1%}, "
             f"ROIC terminale {roic_t:.1%} ({roic_note})"
         )
@@ -100,7 +125,7 @@ def default_scenarios(
                 name=name,
                 probability=PROBABILITIES[name],
                 assumptions=DcfAssumptions(
-                    revenue_growth=tuple(linear_path(start, g_term, YEARS)),
+                    revenue_growth=tuple(growth_path(start, g_term)),
                     ebit_margin=(margin,) * YEARS,
                     tax_rate=tax_rate,
                     sales_to_capital=s2c,

@@ -6,6 +6,7 @@ costruire gli scenari: sono dati 'derived' dal bilancio, non previsioni.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from statistics import median
 
 from pydantic import BaseModel, ConfigDict
@@ -73,6 +74,9 @@ class ReferenceMetrics(BaseModel):
     revenue_cagr: float | None
     # Rendimento sul capitale investito: NOPAT / media(patrimonio + debito netto).
     roic: float | None = None
+    # Ultimo esercizio: per dare piu' peso agli anni recenti (ADR 0012, aggiornamento).
+    latest_ebit_margin: float | None = None
+    latest_revenue_growth: float | None = None
 
 
 def _med(xs: list[float]) -> float | None:
@@ -121,4 +125,23 @@ def reference_metrics(history: FinancialHistory, last_n: int = 5) -> ReferenceMe
         sales_to_capital=_med(s2c),
         revenue_cagr=cagr,
         roic=_med(roics),
+        latest_ebit_margin=_latest_margin(years[-1]) if years else None,
+        latest_revenue_growth=_latest_growth(years),
     )
+
+
+def _latest_margin(s: AnnualStatement) -> float | None:
+    rev, oi = s.get(Item.REVENUE), s.get(Item.OPERATING_INCOME)
+    return float(oi / rev) if rev and rev > 0 and oi is not None else None
+
+
+def _latest_growth(years: Sequence[AnnualStatement]) -> float | None:
+    """Crescita dei ricavi dell'ultimo esercizio, solo se il precedente e' di un anno prima."""
+    if len(years) < 2:
+        return None
+    prev, last = years[-2], years[-1]
+    r0, r1 = prev.get(Item.REVENUE), last.get(Item.REVENUE)
+    gap = (last.fiscal_year_end - prev.fiscal_year_end).days
+    if not r0 or r0 <= 0 or r1 is None or not 330 <= gap <= 400:
+        return None
+    return float(r1 / r0) - 1

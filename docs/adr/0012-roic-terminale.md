@@ -30,3 +30,18 @@ tabella degli scenari e passati all'analista AI come ipotesi.
   questo il tetto al 50% e la quota mantenuta inferiore al 100%.
 - I calcoli salvati prima di questa decisione non hanno il campo: si leggono come ROIC
   terminale = WACC, cioe' l'ipotesi con cui erano stati fatti.
+
+## Aggiornamento (7 dicembre 2026): scenari predefiniti v2
+Dopo il ROIC terminale, il valore Base di Apple restava circa un terzo del prezzo. Oltre
+a quello che il mercato sconta, tre scelte del modello erano deboli e sono cambiate
+(versione del modello `dcf_fcff` 2):
+- orizzonte esplicito di 10 anni invece di 5: crescita di partenza per 3 anni, poi in calo
+  lineare fino alla crescita terminale nel decimo anno;
+- crescita di partenza = media tra crescita composta storica e crescita dell'ultimo anno;
+  margine = media tra mediana storica e ultimo esercizio. Gli anni recenti pesano di piu',
+  senza affidarsi a un solo anno;
+- premio per il rischio azionario modificabile a ogni calcolo dalla pagina (2-10%), con
+  il riferimento al premio implicito mensile di A. Damodaran; resta un'ipotesi etichettata.
+Nuovo riquadro "cosa sta assumendo il mercato": crescita costante, margine costante e WACC
+che, una ipotesi alla volta nello scenario Base, riportano il valore al prezzo. Non si
+tarano le ipotesi sul prezzo: si mostra la distanza tra le due.
