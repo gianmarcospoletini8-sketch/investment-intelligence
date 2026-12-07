@@ -104,8 +104,8 @@ def test_ingest_prices_reconciles_and_archives(repo: Repository) -> None:
     q = repo.s.execute(text("SELECT reason FROM quarantine")).scalars().all()
     assert any("discordanti" in r for r in q)
     # Il job successivo riparte dal giorno dopo l'ultimo salvato.
-    assert repo.last_bar_date("ENI") == date(2026, 12, 3)
-    assert repo.last_bar_date("ALTRO") is None
+    assert repo.bar_date_range("ENI") == (date(2026, 12, 1), date(2026, 12, 3))
+    assert repo.bar_date_range("ALTRO") == (None, None)
 
 
 def test_ingest_prices_survives_source_failure(repo: Repository) -> None:

@@ -200,6 +200,9 @@ def test_fetch_start_loads_history_then_only_new_days() -> None:
     from iip.jobs.tasks import fetch_start
 
     day = date(2026, 12, 7)
-    assert fetch_start(None, day, 5) == date(2021, 12, 7)
-    assert fetch_start(date(2026, 12, 4), day, 5) == date(2026, 12, 5)
-    assert fetch_start(day, day, 5) > day  # gia' aggiornato: niente da scaricare
+    full = (date(2021, 12, 8), date(2026, 12, 4))
+    assert fetch_start((None, None), day, 5) == date(2021, 12, 7)
+    assert fetch_start(full, day, 5) == date(2026, 12, 5)
+    assert fetch_start((full[0], day), day, 5) > day  # gia' aggiornato: niente da scaricare
+    # Solo il giorno di oggi salvato (es. da una versione precedente): si scarica lo storico.
+    assert fetch_start((day, day), day, 5) == date(2021, 12, 7)

@@ -180,5 +180,8 @@ def test_large_batches_are_split(repo: Repository) -> None:
     ]
     assert repo.add_facts(facts) == 5000
     assert repo.add_facts(facts) == 0  # gia' presenti: nessun duplicato
-    assert repo.last_fact_end("CIK1", "m0") == date(2000, 1, 1) + timedelta(days=4998)
-    assert repo.last_fact_end("CIK1", "nessuna") is None
+    assert repo.fact_end_range("CIK1", "m0") == (
+        date(2000, 1, 1),
+        date(2000, 1, 1) + timedelta(days=4998),
+    )
+    assert repo.fact_end_range("CIK1", "nessuna") == (None, None)

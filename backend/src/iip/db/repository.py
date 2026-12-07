@@ -81,19 +81,21 @@ class Repository:
             added += len(self.s.execute(stmt).all())
         return added
 
-    def last_bar_date(self, instrument: str) -> date | None:
-        """Ultimo giorno di borsa salvato per lo strumento, da qualunque fonte."""
-        stmt = select(func.max(PriceBarRow.trade_date)).where(PriceBarRow.instrument == instrument)
-        result: date | None = self.s.execute(stmt).scalar_one_or_none()
-        return result
+    def bar_date_range(self, instrument: str) -> tuple[date | None, date | None]:
+        """Primo e ultimo giorno di borsa salvati per lo strumento, da qualunque fonte."""
+        stmt = select(func.min(PriceBarRow.trade_date), func.max(PriceBarRow.trade_date)).where(
+            PriceBarRow.instrument == instrument
+        )
+        first, last = self.s.execute(stmt).one()
+        return first, last
 
-    def last_fact_end(self, subject: str, metric: str) -> date | None:
-        """Fine dell'ultimo periodo salvato per una serie di fatti."""
-        stmt = select(func.max(FactRow.period_end)).where(
+    def fact_end_range(self, subject: str, metric: str) -> tuple[date | None, date | None]:
+        """Fine del primo e dell'ultimo periodo salvati per una serie di fatti."""
+        stmt = select(func.min(FactRow.period_end), func.max(FactRow.period_end)).where(
             FactRow.subject == subject, FactRow.metric == metric
         )
-        result: date | None = self.s.execute(stmt).scalar_one_or_none()
-        return result
+        first, last = self.s.execute(stmt).one()
+        return first, last
 
     def _check_tier(self, source_id: str, nature: Nature) -> None:
         info = self._tiers.get(source_id)
