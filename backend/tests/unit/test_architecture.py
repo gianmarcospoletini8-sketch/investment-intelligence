@@ -57,8 +57,9 @@ def test_only_ai_talks_to_claude() -> None:
 
 
 def test_engines_use_only_pure_dal_modules() -> None:
-    """I motori leggono i modelli e la vista as-of, mai adapter o client di rete."""
-    allowed = {"iip.dal.models", "iip.dal.asof"}
+    """I motori leggono i modelli, la vista as-of e il punteggio di qualita' (funzioni pure),
+    mai adapter o client di rete."""
+    allowed = {"iip.dal.models", "iip.dal.asof", "iip.dal.quality"}
     for path in (SRC / "engines").rglob("*.py"):
         tree = ast.parse(path.read_text())
         for node in ast.walk(tree):

@@ -10,6 +10,8 @@
   inverso e DDM con i dati noti alla data; il calcolo viene registrato in ``calc_run``.
 - ``multipli TITOLO [--peers A,B,C] [--as-of AAAA-MM-GG]``: multipli del titolo e dei
   concorrenti, valori impliciti alla mediana e ai quartili; registrato in ``calc_run``.
+- ``serie TITOLO [--as-of AAAA-MM-GG] [--anni N] [--eur]``: rendimenti totali calcolati da
+  prezzi grezzi, split e dividendi noti alla data; buchi, qualita', capitalizzazione e TTM.
 - ``sotp FILE``: somma delle parti da un file JSON di segmenti (vedi config/sotp_esempio.json).
 """
 
@@ -102,6 +104,11 @@ def main(argv: list[str] | None = None) -> int:
     mu.add_argument("instrument", help="id del titolo nella watchlist")
     mu.add_argument("--peers", default=None, help="concorrenti separati da virgola")
     mu.add_argument("--as-of", type=date.fromisoformat, default=None)
+    se = sub.add_parser("serie")
+    se.add_argument("instrument", help="id del titolo nella watchlist, es. AAPL")
+    se.add_argument("--as-of", type=date.fromisoformat, default=None)
+    se.add_argument("--anni", type=int, default=5, help="anni di storico (predefinito 5)")
+    se.add_argument("--eur", action="store_true", help="aggiunge il rendimento in euro")
     so = sub.add_parser("sotp")
     so.add_argument("file", type=Path, help="file JSON con i segmenti")
     args = parser.parse_args(argv)
@@ -120,13 +127,22 @@ def main(argv: list[str] | None = None) -> int:
         out = run_sotp(sotp_in).model_dump(mode="json")
         print(json.dumps(out, indent=2, ensure_ascii=False))  # noqa: T201
         return 0
-    if args.cmd in ("fondamentali", "valuta", "multipli"):
+    if args.cmd in ("fondamentali", "valuta", "multipli", "serie"):
         as_of = reports.end_of_day(args.as_of, _now)
         engine = create_engine(settings.database_url, pool_pre_ping=True)
         try:
             with sessionmaker(engine)() as session, session.begin():
                 if args.cmd == "fondamentali":
                     report = reports.fundamentals(session, args.subject, as_of)
+                elif args.cmd == "serie":
+                    report = reports.series(
+                        session,
+                        load_watchlist(Path(settings.watchlist_path)),
+                        args.instrument,
+                        as_of,
+                        args.anni,
+                        args.eur,
+                    )
                 else:
                     wl = load_watchlist(Path(settings.watchlist_path))
                     if args.cmd == "multipli":
@@ -146,7 +162,9 @@ def main(argv: list[str] | None = None) -> int:
                             args.benchmark,
                         )
         except ValueError as exc:
-            what = {"multipli": "confronto", "valuta": "valutazione"}.get(args.cmd, "lettura")
+            what = {"multipli": "confronto", "valuta": "valutazione", "serie": "serie"}.get(
+                args.cmd, "lettura"
+            )
             print(f"{what} non possibile: {exc}", file=sys.stderr)  # noqa: T201
             return 1
         finally:

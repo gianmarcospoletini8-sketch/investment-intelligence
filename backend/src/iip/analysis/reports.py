@@ -14,6 +14,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from iip.analysis.comparables import Company, run_comparables
+from iip.analysis.series import series_report
 from iip.analysis.valuation import ValuationRequest, run_valuation
 from iip.core.watchlist import Watchlist
 from iip.db.repository import Repository
@@ -107,6 +108,23 @@ def price_history(
         "last_date": series[-1].trade_date.isoformat() if series else None,
         "as_of": as_of.isoformat(),
     }
+
+
+def series(
+    session: Session,
+    wl: Watchlist,
+    instrument: str,
+    as_of: datetime,
+    years: int = 5,
+    in_eur: bool = False,
+) -> dict[str, Any]:
+    """Serie as-of: rendimenti totali dagli eventi, buchi, qualita', capitalizzazione, TTM."""
+    item = wl.instrument(instrument)
+    prefs = list(item.sources) if item else []
+    subject = item.subject if item else None
+    report = series_report(Repository(session), instrument, prefs, subject, as_of, years, in_eur)
+    report["avvertenza"] = DISCLAIMER
+    return report
 
 
 def end_of_day(d: date | None, now: Callable[[], datetime]) -> datetime:
