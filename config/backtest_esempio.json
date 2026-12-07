@@ -3,7 +3,7 @@
   "nome": "momentum-watchlist",
   "strategia": "momentum",
   "parametri": {"salta_mesi": 1},
-  "griglia": {"lookback_mesi": [6, 12], "numero_titoli": [2, 3]},
+  "griglia": {"lookback_mesi": [6, 12], "numero_titoli": [3, 5]},
   "benchmark": "SPY",
   "dal": "2022-01-03",
   "ribilanciamento": "mensile",
