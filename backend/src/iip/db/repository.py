@@ -14,7 +14,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from iip.core.periods import Period, PeriodType
-from iip.core.provenance import Nature, Provenance, check_nature_against_tier
+from iip.core.provenance import Nature, Provenance, SourceTier, check_nature_against_tier
 from iip.core.units import Unit, UnitKind
 from iip.dal.contracts import ProviderInfo
 from iip.dal.models import (
@@ -336,6 +336,34 @@ class Repository:
                 )
             )
         return out
+
+    def source_tier(self, source_id: str) -> SourceTier | None:
+        tier = self.s.scalar(select(DataSource.tier).where(DataSource.id == source_id))
+        return SourceTier(tier) if tier else None
+
+    def bar_reconciliation(
+        self, instrument: str, source_id: str, start: date, end: date, as_of: datetime
+    ) -> dict[str, int]:
+        """Giorni per esito del confronto tra fonti (ultima versione nota a ``as_of``)."""
+        sql = text(
+            """
+            SELECT reconciliation, count(*) AS n FROM (
+                SELECT DISTINCT ON (trade_date) reconciliation
+                  FROM price_bar
+                 WHERE instrument = :instrument AND source_id = :source
+                   AND trade_date BETWEEN :start AND :end AND known_at <= :as_of
+                 ORDER BY trade_date, known_at DESC
+            ) t GROUP BY reconciliation
+            """
+        )
+        params = {
+            "instrument": instrument,
+            "source": source_id,
+            "start": start,
+            "end": end,
+            "as_of": as_of,
+        }
+        return {r.reconciliation: int(r.n) for r in self.s.execute(sql, params)}
 
     def actions_as_of(self, instrument: str, as_of: datetime) -> list[CorporateAction]:
         """Dividendi e split noti a ``as_of`` (una riga per evento, la prima versione nota)."""

@@ -13,3 +13,4 @@
 | 0009 | [Multipli comparabili, modello dei dividendi e somma delle parti](0009-multipli-ddm-sotp.md) | accettata |
 | 0010 | [API per l'interfaccia e AI Research Analyst con validatore dei numeri](0010-api-e-analista-ai.md) | accettata, Fase 2 |
 | 0011 | [Interfaccia web Next.js](0011-interfaccia-web.md) | accettata, Fase 2 |
+| 0012 | [Serie as-of: rendimenti dagli eventi, trimestri e TTM](0012-serie-as-of.md) | accettata, Fase 3 |

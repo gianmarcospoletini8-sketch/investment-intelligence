@@ -153,6 +153,22 @@ def prices(
     return reports.price_history(session, wl, instrument, _as_of(as_of), days)
 
 
+@app.get("/api/v1/instruments/{instrument}/series")
+def series(
+    instrument: str,
+    session: SessionDep,
+    wl: WatchlistDep,
+    as_of: AsOf = None,
+    years: Annotated[int, Query(ge=1, le=30)] = 5,
+    eur: bool = False,
+) -> dict[str, Any]:
+    """Rendimenti totali as-of, buchi, qualita', capitalizzazione e TTM."""
+    try:
+        return reports.series(session, wl, instrument, _as_of(as_of), years, eur)
+    except ValueError as exc:
+        raise HTTPException(422, f"serie non disponibile: {exc}") from exc
+
+
 def _subject(wl: Watchlist, instrument: str) -> str:
     item = wl.instrument(instrument)
     if item is None:
