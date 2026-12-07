@@ -5,7 +5,7 @@ import { ErrorNote, useLoad } from "@/components/bits";
 import { api } from "@/lib/api";
 import { dateTime } from "@/lib/format";
 
-const MODEL_LABEL: Record<string, string> = { dcf_fcff: "Valutazione DCF", multiples: "Multipli" };
+const MODEL_LABEL: Record<string, string> = { dcf_fcff: "Valutazione DCF", multiples: "Multipli", backtest: "Backtest" };
 
 export default function Calcoli() {
   const runs = useLoad(() => api.calcRuns({ limit: 200 }), []);
@@ -29,7 +29,7 @@ export default function Calcoli() {
             {(runs.data ?? []).map((r) => (
               <tr key={r.id}>
                 <td>
-                  <Link href={`/calcoli/${r.id}`}>{r.id}</Link>
+                  <Link href={r.model_name === "backtest" ? `/backtest/${r.id}` : `/calcoli/${r.id}`}>{r.id}</Link>
                 </td>
                 <td>{MODEL_LABEL[r.model_name] ?? r.model_name}</td>
                 <td>{r.instrument}</td>

@@ -315,27 +315,35 @@ class Repository:
         out: dict[str, list[PriceBar]] = {}
         params = {"instrument": instrument, "start": start, "end": end, "as_of": as_of}
         for r in self.s.execute(sql, params):
-            out.setdefault(r.source_id, []).append(
-                PriceBar(
-                    instrument=r.instrument,
-                    trade_date=r.trade_date,
-                    open=r.open,
-                    high=r.high,
-                    low=r.low,
-                    close=r.close,
-                    volume=r.volume,
-                    currency=r.currency,
-                    adjustment=PriceAdjustment(r.adjustment),
-                    provenance=Provenance(
-                        source_id=r.source_id,
-                        source_ref=r.source_ref,
-                        nature=Nature(r.nature),
-                        known_at=r.known_at,
-                        retrieved_at=r.retrieved_at,
-                    ),
-                )
-            )
+            out.setdefault(r.source_id, []).append(_bar(r))
         return out
+
+    def bar_versions(
+        self, instrument: str, source_id: str, start: date, end: date, as_of: datetime
+    ) -> list[PriceBar]:
+        """Tutte le versioni validate note a ``as_of`` di una fonte (anche quelle poi
+        corrette): servono al backtest, che deve vedere a ogni data la versione di allora."""
+        if as_of.tzinfo is None:
+            raise ValueError("as_of deve avere un fuso orario")
+        sql = text(
+            """
+            SELECT instrument, trade_date, open, high, low, close, volume, currency, nature,
+                   source_id, source_ref, known_at, retrieved_at, adjustment
+              FROM price_bar
+             WHERE instrument = :instrument AND source_id = :source
+               AND trade_date BETWEEN :start AND :end
+               AND known_at <= :as_of AND reconciliation IN ('agreed', 'single_source')
+             ORDER BY trade_date, known_at
+            """
+        )
+        params = {
+            "instrument": instrument,
+            "source": source_id,
+            "start": start,
+            "end": end,
+            "as_of": as_of,
+        }
+        return [_bar(r) for r in self.s.execute(sql, params)]
 
     def source_tier(self, source_id: str) -> SourceTier | None:
         tier = self.s.scalar(select(DataSource.tier).where(DataSource.id == source_id))
@@ -462,3 +470,24 @@ class Repository:
             )
         )
         return Decimal(total or 0)
+
+
+def _bar(r: Any) -> PriceBar:
+    return PriceBar(
+        instrument=r.instrument,
+        trade_date=r.trade_date,
+        open=r.open,
+        high=r.high,
+        low=r.low,
+        close=r.close,
+        volume=r.volume,
+        currency=r.currency,
+        adjustment=PriceAdjustment(r.adjustment),
+        provenance=Provenance(
+            source_id=r.source_id,
+            source_ref=r.source_ref,
+            nature=Nature(r.nature),
+            known_at=r.known_at,
+            retrieved_at=r.retrieved_at,
+        ),
+    )

@@ -35,6 +35,7 @@ Analista AI (chiave, costi, limite di spesa): [`docs/ANALISTA-AI.md`](docs/ANALI
 | Serie as-of: rendimenti totali da prezzi grezzi + split + dividendi, buchi, qualita', capitalizzazione, trimestri e TTM; comando `iip serie` (ADR 0013) | fatto, Fase 3.1 |
 | Analisi tecnica: 16 indicatori con le convenzioni degli autori, assestamento, scheda nell'interfaccia; comando `iip tecnica` (ADR 0014) | fatto, Fase 3.2 |
 | Rischio e rendimento con intervalli di confidenza, regressioni Fama-French, punteggi fattoriali; comandi `iip statistiche`, `iip fattori` (ADR 0015) | fatto, Fase 3.3 |
+| Backtest con universo storico, esecuzione il giorno dopo, costi e imposte, walk-forward, cassaforte, Sharpe deflazionato e probabilita' di sovradattamento; comando `iip backtest`, pagina "Backtest" (ADR 0016) | fatto, Fase 3.4 |
 
 ## Avvio sul computer personale
 

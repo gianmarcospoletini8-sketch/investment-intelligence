@@ -287,6 +287,105 @@ export interface AiStatus {
   spent_this_month_usd: number;
 }
 
+// --- Backtest (Fase 3.4) ---------------------------------------------------------------
+
+export type ReturnStats = Statistics["statistiche"];
+
+export interface RunSummary {
+  params: Record<string, number>;
+  start: string;
+  end: string;
+  annual_return: number | null;
+  annual_volatility: number | null;
+  sharpe_annual: number | null;
+  max_drawdown: number | null;
+  turnover_annual: number;
+  costs_eur: number;
+  taxes_eur: number;
+  final_value_eur: number;
+  rebalances: number;
+}
+
+export interface BacktestPeriod {
+  summary: RunSummary;
+  stats: ReturnStats | null;
+  stats_reason: string | null;
+  nav: [string, number][];
+  benchmark: RunSummary | null;
+  benchmark_nav: [string, number][];
+}
+
+export interface Backtest {
+  calc_run_id: number;
+  name: string;
+  strategy: string;
+  as_of: string;
+  universo: string[];
+  configs: RunSummary[];
+  final_params: Record<string, number>;
+  development: BacktestPeriod;
+  walk_forward: {
+    train_start: string;
+    train_end: string;
+    test_start: string;
+    test_end: string;
+    chosen: Record<string, number>;
+    train_sharpe_annual: number;
+    test_return: number;
+  }[];
+  walk_forward_oos: BacktestPeriod | null;
+  deflated: {
+    sharpe_annual: number;
+    trials: number;
+    trials_in_this_run: number;
+    threshold_annual: number;
+    probability: number;
+    probabilistic_vs_zero: number;
+    observations: number;
+  };
+  pbo: { probability: number; splits: number; blocks: number; median_logit: number; oos_loss_probability: number } | null;
+  pbo_reason: string | null;
+  vault_start: string | null;
+  vault_end: string | null;
+  vault: BacktestPeriod | null;
+  cassaforte: { dal: string | null; al: string | null; aperta: boolean; aperture_precedenti: { calc_run: number; il: string }[] };
+  exit_sensitivity: Record<string, number | null>;
+  coverage: {
+    avg_universe: number;
+    avg_selected: number;
+    deduced_share: number;
+    instruments_without_listing: string[];
+    listing_events_official: number;
+    listing_events_deduced: number;
+    exits: { titolo: string; data_uscita: string; liquidato_il: string; rendimento_uscita: number }[];
+    unfilled_orders: number;
+    executed_at_close: number;
+    stale_fx_days: number;
+  };
+  fonti: Record<string, { fonte: string; rettifica: string; quota_giorni_fonte_singola: number; note: string[] }>;
+  avvisi: string[];
+  avvertenza: string;
+  specifica?: Record<string, unknown>;
+}
+
+export interface BacktestListItem {
+  id: number;
+  nome: string;
+  strategia: string;
+  eseguito_il: string;
+  as_of: string;
+  configurazioni: number;
+  cassaforte_aperta: boolean;
+  sharpe_sviluppo: number | null;
+  sharpe_deflazionato: number | null;
+}
+
+export interface StrategyInfo {
+  nome: string;
+  descrizione: string;
+  parametri: Record<string, { predefinito: number; minimo: number; massimo: number; intero: boolean; descrizione: string }>;
+}
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -345,6 +444,14 @@ export const api = {
     call<CalcRunSummary[]>(`/calc-runs${q(params)}`),
   calcRun: (id: number) => call<CalcRun>(`/calc-runs/${id}`),
   aiStatus: () => call<AiStatus>("/ai/status"),
+  backtests: () => call<BacktestListItem[]>("/backtest"),
+  backtest: (id: number) => call<Backtest>(`/backtest/${id}`),
+  strategies: () => call<StrategyInfo[]>("/backtest/strategies"),
+  runBacktest: (specifica: unknown, apriCassaforte: boolean) =>
+    call<Backtest>("/backtest", {
+      method: "POST",
+      body: JSON.stringify({ specifica, apri_cassaforte: apriCassaforte }),
+    }),
   analyses: (calcRunId?: number) => call<Analysis[]>(`/analyst${q({ calc_run_id: calcRunId })}`),
   analysis: (id: number) => call<Analysis>(`/analyst/${id}`),
   analyze: (calcRunId: number, comparablesRunId?: number | null) =>

@@ -14,13 +14,14 @@ from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from iip.ai.analyst import BudgetExceededError, month_start, run_analysis
 from iip.ai.client import AnthropicClient, LlmClient
 from iip.analysis import reports
+from iip.analysis.backtest import MODEL, run_backtest, strategies_catalog
 from iip.config import Settings
 from iip.core.watchlist import Watchlist, load_watchlist
 from iip.dal.adapters import (
@@ -38,6 +39,7 @@ from iip.dal.adapters import (
 from iip.dal.contracts import ProviderInfo
 from iip.db.repository import Repository
 from iip.db.schema import AiAnalysisRow, CalcRun
+from iip.engines.backtest.study import StudySpec
 
 DISCLAIMER = (
     "Strumento di ricerca e supporto alle decisioni. Non costituisce consulenza "
@@ -250,6 +252,67 @@ def multiples(
         return reports.comparables(session, wl, instrument, _as_of(as_of), now)
     except ValueError as exc:
         raise HTTPException(422, f"confronto non possibile: {exc}") from exc
+
+
+# --- backtest ------------------------------------------------------------------------------
+
+
+class BacktestRequest(BaseModel):
+    specifica: dict[str, Any]
+    apri_cassaforte: bool = False
+
+
+@app.get("/api/v1/backtest/strategies")
+def backtest_strategies() -> list[dict[str, Any]]:
+    return strategies_catalog()
+
+
+@app.post("/api/v1/backtest")
+def backtest(
+    req: BacktestRequest, session: SessionDep, wl: WatchlistDep, as_of: AsOf = None
+) -> dict[str, Any]:
+    """Esegue e registra un backtest (lo stesso di ``iip backtest``)."""
+    try:
+        spec = StudySpec.model_validate(req.specifica)
+    except ValidationError as exc:
+        raise HTTPException(422, f"strategia non valida: {exc}") from exc
+    try:
+        return run_backtest(Repository(session), wl, spec, _as_of(as_of), now, req.apri_cassaforte)
+    except ValueError as exc:
+        raise HTTPException(422, f"backtest non possibile: {exc}") from exc
+
+
+@app.get("/api/v1/backtest")
+def backtests(
+    session: SessionDep, limit: Annotated[int, Query(ge=1, le=200)] = 50
+) -> list[dict[str, Any]]:
+    """Backtest registrati, dal piu' recente, con i numeri principali."""
+    out = []
+    for r in Repository(session).calc_runs(limit, MODEL):
+        o = r.output or {}
+        dev = (o.get("development") or {}).get("summary") or {}
+        out.append(
+            {
+                "id": r.id,
+                "nome": (r.params or {}).get("nome"),
+                "strategia": o.get("strategy"),
+                "eseguito_il": r.started_at.isoformat(),
+                "as_of": (r.params or {}).get("as_of"),
+                "configurazioni": (r.params or {}).get("configurazioni"),
+                "cassaforte_aperta": (o.get("cassaforte") or {}).get("aperta"),
+                "sharpe_sviluppo": dev.get("sharpe_annual"),
+                "sharpe_deflazionato": (o.get("deflated") or {}).get("probability"),
+            }
+        )
+    return out
+
+
+@app.get("/api/v1/backtest/{run_id}")
+def backtest_run(run_id: int, session: SessionDep) -> dict[str, Any]:
+    r = Repository(session).calc_run(run_id)
+    if r is None or r.model_name != MODEL:
+        raise HTTPException(404, f"backtest {run_id} inesistente")
+    return (r.output or {}) | {"calc_run_id": r.id, "specifica": (r.params or {}).get("specifica")}
 
 
 # --- storico dei calcoli -------------------------------------------------------------------

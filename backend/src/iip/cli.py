@@ -17,6 +17,10 @@
 - ``statistiche TITOLO [--as-of AAAA-MM-GG] [--anni N]``: rendimento, volatilita', Sharpe,
   Sortino e drawdown con intervalli di confidenza; regressioni a fattori Fama-French.
 - ``fattori [--as-of AAAA-MM-GG]``: punteggi fattoriali dei titoli della watchlist.
+- ``backtest FILE [--apri-cassaforte] [--as-of AAAA-MM-GG] [--completo]``: backtest di una
+  strategia descritta in JSON (vedi config/backtest_esempio.json) con universo storico,
+  esecuzione il giorno dopo, costi e imposte, walk-forward, Sharpe deflazionato e
+  probabilita' di sovradattamento; registrato in ``calc_run``.
 - ``sotp FILE``: somma delle parti da un file JSON di segmenti (vedi config/sotp_esempio.json).
 """
 
@@ -34,9 +38,12 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from iip.analysis import reports
+from iip.analysis.backtest import compact, run_backtest
 from iip.config import Settings
 from iip.core.watchlist import load_watchlist
+from iip.db.repository import Repository
 from iip.db.runs import DbRunStore
+from iip.engines.backtest.study import StudySpec
 from iip.engines.valuation.sotp import SotpInput, run_sotp
 from iip.jobs import backup
 from iip.jobs.check_sources import check_all
@@ -124,6 +131,15 @@ def main(argv: list[str] | None = None) -> int:
     sta.add_argument("--anni", type=int, default=5, help="anni di storico (predefinito 5)")
     fa = sub.add_parser("fattori")
     fa.add_argument("--as-of", type=date.fromisoformat, default=None)
+    bt = sub.add_parser("backtest")
+    bt.add_argument("file", type=Path, help="file JSON della strategia")
+    bt.add_argument(
+        "--apri-cassaforte",
+        action="store_true",
+        help="prova finale sull'ultimo periodo, da fare una sola volta a strategia decisa",
+    )
+    bt.add_argument("--as-of", type=date.fromisoformat, default=None)
+    bt.add_argument("--completo", action="store_true", help="include le serie giornaliere")
     so = sub.add_parser("sotp")
     so.add_argument("file", type=Path, help="file JSON con i segmenti")
     args = parser.parse_args(argv)
@@ -140,6 +156,32 @@ def main(argv: list[str] | None = None) -> int:
             print(f"file SOTP non valido: {exc}", file=sys.stderr)  # noqa: T201
             return 1
         out = run_sotp(sotp_in).model_dump(mode="json")
+        print(json.dumps(out, indent=2, ensure_ascii=False))  # noqa: T201
+        return 0
+    if args.cmd == "backtest":
+        try:
+            spec = StudySpec.model_validate_json(args.file.read_text())
+        except ValueError as exc:
+            print(f"file della strategia non valido: {exc}", file=sys.stderr)  # noqa: T201
+            return 1
+        as_of = reports.end_of_day(args.as_of, _now)
+        engine = create_engine(settings.database_url, pool_pre_ping=True)
+        try:
+            with sessionmaker(engine)() as session, session.begin():
+                bt_report = run_backtest(
+                    Repository(session),
+                    load_watchlist(Path(settings.watchlist_path)),
+                    spec,
+                    as_of,
+                    _now,
+                    args.apri_cassaforte,
+                )
+        except ValueError as exc:
+            print(f"backtest non possibile: {exc}", file=sys.stderr)  # noqa: T201
+            return 1
+        finally:
+            engine.dispose()
+        out = bt_report if args.completo else compact(bt_report)
         print(json.dumps(out, indent=2, ensure_ascii=False))  # noqa: T201
         return 0
     if args.cmd in (
