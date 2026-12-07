@@ -144,14 +144,15 @@ def evaluate(spec: ScreenSpec, snaps: Sequence[Snapshot]) -> ScreenResult:
         fields["punteggio_composito"] = FieldValue(
             value=c, reason=None if c is not None else "manca oltre meta' del peso dei punteggi"
         )
-        failed, missing = [], []
+        failed: list[str] = []
+        missing_by_reason: dict[str, list[str]] = {}
         used: list[FieldValue] = []
         values: dict[str, float | None] = {}
         for f in spec.filtri:
             fv = fields.get(f.campo) or FieldValue(value=None, reason="non calcolato")
             values[f.campo] = fv.value
             if fv.value is None:
-                missing.append(f"{f.campo}: {fv.reason or 'non disponibile'}")
+                missing_by_reason.setdefault(fv.reason or "non disponibile", []).append(f.campo)
                 continue
             used.append(fv)
             if not f.test(fv.value):
@@ -161,6 +162,8 @@ def evaluate(spec: ScreenSpec, snaps: Sequence[Snapshot]) -> ScreenResult:
                 for d in SCORE_DATA[name]:
                     if d in s.data_quality:
                         used.append(s.data_quality[d])
+        # stesso motivo per piu' campi (es. niente bilanci): una sola riga
+        missing = [f"{', '.join(c)}: {why}" for why, c in missing_by_reason.items()]
         conf = min((u.quality for u in used), default=1.0)
         reasons = sorted({n for u in used if u.quality < 1 for n in u.notes})
         state = RowState.FAILS if failed else RowState.UNKNOWN if missing else RowState.PASSES

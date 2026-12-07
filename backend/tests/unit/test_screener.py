@@ -158,3 +158,15 @@ def test_composite_needs_more_than_half_the_weight() -> None:
     assert all(r.scores["momentum"] is not None for r in res.passed)
     res = evaluate(spec(pesi={"momentum": 3, "qualita": 1}), rows)
     assert res.passed[0].id == "T3" and res.passed[0].composite is not None
+
+
+def test_same_missing_reason_is_grouped() -> None:
+    why = "titolo senza 'subject' (CIK o LEI) nella watchlist: niente bilanci"
+    row = Snapshot(id="X", fields={"roic": fv(None, why=why), "pe": fv(None, why=why)})
+    s = spec(
+        filtri=[
+            {"campo": "roic", "op": ">", "valore": 10, "unita": "%"},
+            {"campo": "pe", "op": "<", "valore": 20},
+        ]
+    )
+    assert evaluate(s, [row]).not_evaluable[0].missing == [f"roic, pe: {why}"]

@@ -145,12 +145,15 @@ def pbo_cscv(matrix: NDArray[np.float64], blocks: int = CSCV_BLOCKS) -> Pbo:
     best = np.argmax(is_sr, axis=1)
     rows = np.arange(len(combos))
     best_oos = oos_sr[rows, best]
-    # rango (1 = peggiore) della migliore in stima tra le N fuori stima
-    rank = (oos_sr < best_oos[:, None]).sum(axis=1) + 1
+    # rango (1 = peggiore) della migliore in stima tra le N fuori stima; a parita' si usa
+    # il rango medio, cosi' configurazioni identiche non contano come sconfitte
+    less = (oos_sr < best_oos[:, None]).sum(axis=1)
+    ties = (oos_sr == best_oos[:, None]).sum(axis=1)  # include la configurazione stessa
+    rank = less + (ties + 1) / 2
     omega = rank / (n + 1)
     logit = np.log(omega / (1 - omega))
     return Pbo(
-        probability=float(np.mean(logit <= 0)),
+        probability=float(np.mean(logit < 0) + 0.5 * np.mean(logit == 0)),
         splits=len(combos),
         blocks=blocks,
         median_logit=float(np.median(logit)),

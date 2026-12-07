@@ -19,6 +19,7 @@
         "stooq": "eni.it",
         "yfinance": "ENI.MI"
       },
+      "subject": "LEI:BUCRF72VH5RBN7X3VL35",
       "benchmark": "EXSA"
     },
     {
@@ -28,6 +29,7 @@
         "stooq": "sap.de",
         "yfinance": "SAP.DE"
       },
+      "subject": "LEI:529900D6BF99LW9R2E68",
       "benchmark": "EXSA"
     },
     {
@@ -63,7 +65,10 @@
   "sec_ciks": [
     "320193"
   ],
-  "esef_leis": [],
+  "esef_leis": [
+    "BUCRF72VH5RBN7X3VL35",
+    "529900D6BF99LW9R2E68"
+  ],
   "ecb_yield_maturities": [
     "10Y"
   ]
