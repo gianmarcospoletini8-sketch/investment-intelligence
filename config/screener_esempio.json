@@ -1,0 +1,13 @@
+{
+  "_nota": "Esempio per 'iip screener config/screener_esempio.json'. Ogni filtro: campo, op (<, <=, >, >=, tra), valore e unita' (obbligatoria per euro e percentuali: 'EUR', 'mln EUR', 'mld EUR', '%', 'frazione'; 'x' per i multipli). Campi disponibili: GET /api/v1/screener/fields o docs/METHODOLOGY-quant.md sezione 10. 'pesi' ordina chi passa: qualita', convenienza, momentum, bassa_volatilita, crescita.",
+  "nome": "qualita-a-prezzo-ragionevole",
+  "filtri": [
+    {"campo": "capitalizzazione", "op": ">", "valore": 2, "unita": "mld EUR"},
+    {"campo": "debito_netto_ebitda", "op": "<", "valore": 2, "unita": "x"},
+    {"campo": "roic", "op": ">", "valore": 10, "unita": "%"},
+    {"campo": "rsi_14", "op": "<", "valore": 70}
+  ],
+  "pesi": {"qualita": 0.4, "convenienza": 0.3, "momentum": 0.3},
+  "massimo_risultati": 20,
+  "confidenza_minima": 0.5
+}

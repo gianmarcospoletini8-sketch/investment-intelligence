@@ -18,3 +18,4 @@
 | 0014 | [Analisi tecnica con convenzioni degli autori e assestamento](0014-analisi-tecnica.md) | accettata, Fase 3 |
 | 0015 | [Statistiche con intervalli di confidenza e fattori Fama-French](0015-statistiche-e-fattori.md) | accettata, Fase 3 |
 | 0016 | [Backtest con conoscenza dell'epoca, costi realistici e controllo delle prove](0016-backtest.md) | accettata, Fase 3 |
+| 0017 | [Screener con regole scritte, tre esiti e confidenza per riga](0017-screener.md) | accettata, Fase 3 |

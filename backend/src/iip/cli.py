@@ -21,6 +21,9 @@
   strategia descritta in JSON (vedi config/backtest_esempio.json) con universo storico,
   esecuzione il giorno dopo, costi e imposte, walk-forward, Sharpe deflazionato e
   probabilita' di sovradattamento; registrato in ``calc_run``.
+- ``screener FILE [--as-of AAAA-MM-GG]``: applica le regole di uno screen JSON (vedi
+  config/screener_esempio.json) ai titoli della watchlist: chi passa, chi no e perche', chi
+  non e' valutabile, con punteggi e confidenza; registrato in ``calc_run``.
 - ``sotp FILE``: somma delle parti da un file JSON di segmenti (vedi config/sotp_esempio.json).
 """
 
@@ -39,11 +42,13 @@ from sqlalchemy.orm import sessionmaker
 
 from iip.analysis import reports
 from iip.analysis.backtest import compact, run_backtest
+from iip.analysis.screener import run_screener
 from iip.config import Settings
 from iip.core.watchlist import load_watchlist
 from iip.db.repository import Repository
 from iip.db.runs import DbRunStore
 from iip.engines.backtest.study import StudySpec
+from iip.engines.screener.spec import ScreenSpec
 from iip.engines.valuation.sotp import SotpInput, run_sotp
 from iip.jobs import backup
 from iip.jobs.check_sources import check_all
@@ -140,6 +145,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     bt.add_argument("--as-of", type=date.fromisoformat, default=None)
     bt.add_argument("--completo", action="store_true", help="include le serie giornaliere")
+    sc = sub.add_parser("screener")
+    sc.add_argument("file", type=Path, help="file JSON dello screen")
+    sc.add_argument("--as-of", type=date.fromisoformat, default=None)
     so = sub.add_parser("sotp")
     so.add_argument("file", type=Path, help="file JSON con i segmenti")
     args = parser.parse_args(argv)
@@ -157,6 +165,31 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         out = run_sotp(sotp_in).model_dump(mode="json")
         print(json.dumps(out, indent=2, ensure_ascii=False))  # noqa: T201
+        return 0
+    if args.cmd == "screener":
+        try:
+            screen = ScreenSpec.model_validate_json(args.file.read_text())
+        except ValueError as exc:
+            print(f"file dello screen non valido: {exc}", file=sys.stderr)  # noqa: T201
+            return 1
+        as_of = reports.end_of_day(args.as_of, _now)
+        engine = create_engine(settings.database_url, pool_pre_ping=True)
+        try:
+            with sessionmaker(engine)() as session, session.begin():
+                sc_report = run_screener(
+                    Repository(session),
+                    load_watchlist(Path(settings.watchlist_path)),
+                    screen,
+                    as_of,
+                    _now,
+                )
+        except ValueError as exc:
+            print(f"screener non possibile: {exc}", file=sys.stderr)  # noqa: T201
+            return 1
+        finally:
+            engine.dispose()
+        sc_report.pop("dettaglio", None)
+        print(json.dumps(sc_report, indent=2, ensure_ascii=False))  # noqa: T201
         return 0
     if args.cmd == "backtest":
         try:
