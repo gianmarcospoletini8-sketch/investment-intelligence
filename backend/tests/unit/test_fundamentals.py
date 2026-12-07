@@ -136,6 +136,16 @@ class TestStatements:
         y = build_history(facts, US, NOW).years[0]
         assert y.get(Item.NET_DEBT) == Decimal(350)
 
+    def test_capex_from_productive_assets(self) -> None:
+        # Come Nvidia e Chevron: nessuna voce specifica per gli impianti.
+        facts = [
+            fact("us-gaap:Revenues", 5000, 2024),
+            fact("us-gaap:NetCashProvidedByUsedInOperatingActivities", 900, 2024),
+            fact("us-gaap:PaymentsToAcquireProductiveAssets", 300, 2024),
+        ]
+        y = build_history(facts, US, NOW).years[0]
+        assert y.get(Item.FREE_CASH_FLOW) == Decimal(600)
+
     def test_candidate_priority(self) -> None:
         facts = us_year(2024) + [
             fact("us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax", 999, 2024)

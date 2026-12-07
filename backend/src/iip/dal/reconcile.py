@@ -35,23 +35,42 @@ class ReconciliationReport:
         return len(self.agreed) / total if total else 0.0
 
 
-def comparable(a: PriceBar, b: PriceBar, splits: Iterable[CorporateAction]) -> bool:
-    """Due chiusure sono confrontabili se hanno la stessa rettifica, oppure se una e' grezza e
-    l'altra rettificata solo per split e non ci sono split successivi a quella data (in quel
-    caso i due valori coincidono per costruzione)."""
+def split_multipliers(
+    a: PriceBar, b: PriceBar, splits: Iterable[CorporateAction]
+) -> tuple[Decimal, Decimal] | None:
+    """Moltiplicatori che portano le due chiusure sulla stessa base, o None se non si puo'.
+
+    Stessa rettifica: si confrontano come sono. Una grezza e l'altra rettificata solo per
+    split: la grezza si divide per il prodotto dei rapporti degli split successivi a quella
+    data (es. Nvidia, split 10 per 1 nel 2024: 1.200 grezzi prima dello split = 120
+    rettificati). Gli split annunciati da piu' fonti per lo stesso giorno contano una volta.
+    """
     kinds = {a.adjustment, b.adjustment}
     if PriceAdjustment.UNKNOWN in kinds:
-        return False
+        return None
     if a.adjustment == b.adjustment:
-        return True
-    if kinds == {PriceAdjustment.RAW, PriceAdjustment.SPLIT}:
-        return not any(
+        return Decimal(1), Decimal(1)
+    if kinds != {PriceAdjustment.RAW, PriceAdjustment.SPLIT}:
+        return None
+    ratios: dict[date, Decimal] = {}
+    for s in splits:
+        if (
             s.kind is CorporateActionKind.SPLIT
             and s.instrument == a.instrument
             and s.ex_date > a.trade_date
-            for s in splits
-        )
-    return False
+            and s.value > 0
+        ):
+            ratios.setdefault(s.ex_date, s.value)
+    cum = Decimal(1)
+    for r in ratios.values():
+        cum *= r
+    raw_m = 1 / cum
+    return (raw_m, Decimal(1)) if a.adjustment is PriceAdjustment.RAW else (Decimal(1), raw_m)
+
+
+def comparable(a: PriceBar, b: PriceBar, splits: Iterable[CorporateAction]) -> bool:
+    """Le due chiusure si possono portare sulla stessa base (vedi ``split_multipliers``)."""
+    return split_multipliers(a, b, splits) is not None
 
 
 def reconcile_closes(
@@ -73,7 +92,8 @@ def reconcile_closes(
         if other is None:
             report.single_source.append(bar)
             continue
-        if other.currency == bar.currency and not comparable(bar, other, split_list):
+        mult = split_multipliers(bar, other, split_list)
+        if other.currency == bar.currency and mult is None:
             report.not_comparable += 1
             report.single_source.append(bar)
             continue
@@ -81,7 +101,9 @@ def reconcile_closes(
         if other.currency != bar.currency:
             reason = f"valute diverse: {bar.currency} contro {other.currency}"
         else:
-            diff = abs(bar.close - other.close) / bar.close
+            assert mult is not None
+            mine, theirs = bar.close * mult[0], other.close * mult[1]
+            diff = abs(mine - theirs) / mine
             if diff > tolerance:
                 reason = (
                     f"chiusure discordanti: {bar.provenance.source_id}={bar.close}, "

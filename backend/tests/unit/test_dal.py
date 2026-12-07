@@ -141,9 +141,38 @@ class TestReconcile:
         primary = [bar(3, "100"), bar(5, "51")]  # grezzi: prima e dopo lo split
         secondary = [bar(3, "50", "b", adjustment="split"), bar(5, "51", "b", adjustment="split")]
         r = reconcile_closes(primary, secondary, FIXED_NOW, splits=[split])
-        # Il 3 novembre (prima dello split) non e' confrontabile, il 5 si'.
-        assert [b.trade_date.day for b in r.agreed] == [5]
-        assert r.not_comparable == 1 and not r.quarantined
+        # Il 3 novembre (prima dello split) il grezzo diviso per 2 coincide con il rettificato.
+        assert [b.trade_date.day for b in r.agreed] == [3, 5]
+        assert r.not_comparable == 0 and not r.quarantined
+
+    def test_raw_vs_split_adjusted_counts_duplicate_split_once(self) -> None:
+        split = CorporateAction(
+            instrument="EXMPL",
+            ex_date=date(2026, 11, 4),
+            kind=CorporateActionKind.SPLIT,
+            value=Decimal(10),
+            currency=None,
+            provenance=bar(4, "50").provenance,
+        )
+        twice = [split, split.model_copy(update={"provenance": bar(4, "50", "b").provenance})]
+        primary = [bar(3, "1200")]
+        secondary = [bar(3, "120", "b", adjustment="split")]
+        r = reconcile_closes(primary, secondary, FIXED_NOW, splits=twice)
+        assert len(r.agreed) == 1 and not r.quarantined
+
+    def test_raw_vs_split_adjusted_wrong_level_is_quarantined(self) -> None:
+        split = CorporateAction(
+            instrument="EXMPL",
+            ex_date=date(2026, 11, 4),
+            kind=CorporateActionKind.SPLIT,
+            value=Decimal(2),
+            currency=None,
+            provenance=bar(4, "50").provenance,
+        )
+        r = reconcile_closes(
+            [bar(3, "100")], [bar(3, "60", "b", adjustment="split")], FIXED_NOW, splits=[split]
+        )
+        assert len(r.quarantined) == 1
 
     def test_currency_mismatch(self) -> None:
         r = reconcile_closes([bar(2, "100")], [bar(2, "100", "b", currency="EUR")], FIXED_NOW)
