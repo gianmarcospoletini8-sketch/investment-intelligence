@@ -147,6 +147,9 @@ class TestDefaultScenarios:
         assert sc[ScenarioName.BEAR].assumptions.wacc == pytest.approx(0.10)
         assert sc[ScenarioName.BULL].assumptions.ebit_margin[0] == pytest.approx(0.23)
         assert "mediana storica" in base.rationale
+        # ROIC mediano: NOPAT / media del capitale investito (servono due esercizi).
+        assert self.ref().roic == pytest.approx(0.1527, rel=1e-3)
+        assert base.terminal_roic == pytest.approx(0.09 + 0.5 * (self.ref().roic - 0.09))
         assert sum(s.probability or 0 for s in sc.values()) == pytest.approx(1)
         v = run_scenarios(BASE, list(sc.values())).per_share()
         assert v[ScenarioName.BEAR] < v[ScenarioName.BASE] < v[ScenarioName.BULL]
@@ -159,6 +162,24 @@ class TestDefaultScenarios:
         assert base.revenue_growth[0] == pytest.approx(0.25)
         assert base.sales_to_capital == 1.5 and "ipotesi" in base.rationale
         assert run_dcf(BASE, base).value_per_share > 0
+
+    def test_terminal_roic_keeps_part_of_the_edge(self) -> None:
+        from iip.engines.valuation.defaults import terminal_roic
+
+        ref = self.ref().model_copy(update={"roic": 0.49})
+        sc = {s.name: s.assumptions for s in default_scenarios(ref, 0.09, 0.04, 0.2)}
+        assert sc[ScenarioName.BEAR].terminal_roic == pytest.approx(0.10)  # = WACC Bear
+        assert sc[ScenarioName.BASE].terminal_roic == pytest.approx(0.09 + 0.5 * 0.40)
+        assert sc[ScenarioName.BULL].terminal_roic == pytest.approx(0.085 + 0.75 * 0.405)
+        assert "ROIC terminale 29,0%" in sc[ScenarioName.BASE].rationale.replace(".", ",")
+        # Tetto, ROIC sotto il WACC, storico mancante.
+        assert terminal_roic(2.0, 0.09, 0.75) == pytest.approx(0.5)
+        assert terminal_roic(0.05, 0.09, 0.5) == pytest.approx(0.09)
+        assert terminal_roic(None, 0.09, 0.5) == pytest.approx(0.09)
+        # Un vantaggio duraturo vale di piu' della crescita senza rendimento extra.
+        no_edge = default_scenarios(ref.model_copy(update={"roic": None}), 0.09, 0.04, 0.2)
+        v_edge = run_dcf(BASE, sc[ScenarioName.BASE]).value_per_share
+        assert v_edge > run_dcf(BASE, no_edge[1].assumptions).value_per_share
 
     def test_requires_history(self) -> None:
         with pytest.raises(ValueError, match="margine"):

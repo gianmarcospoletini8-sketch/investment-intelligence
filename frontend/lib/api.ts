@@ -40,6 +40,7 @@ export interface DcfResult {
     ebit_margin: number[];
     wacc: number;
     terminal_growth: number;
+    terminal_roic?: number | null; // assente nei calcoli precedenti: era uguale al WACC
     sales_to_capital: number;
     rationale: string;
   };

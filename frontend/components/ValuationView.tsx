@@ -149,6 +149,7 @@ export default function ValuationView({ v }: { v: Valuation }) {
                 <th className="num">Crescita anno 1</th>
                 <th className="num">Margine EBIT</th>
                 <th className="num">Crescita perpetua</th>
+                <th className="num">ROIC terminale</th>
                 <th className="num">Valore terminale</th>
               </tr>
             </thead>
@@ -162,7 +163,7 @@ export default function ValuationView({ v }: { v: Valuation }) {
                     <td className="num">
                       {pct(r.assumptions.ebit_margin[0])} → {pct(r.assumptions.ebit_margin.at(-1))}
                     </td>
-                    <td className="num">{pct(r.assumptions.terminal_growth)}</td>
+                    <td className="num">{pct(r.assumptions.terminal_roic ?? r.assumptions.wacc)}</td>
                     <td className="num">{pct(r.terminal_share)} del valore</td>
                   </tr>
                 );
