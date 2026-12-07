@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Literal
 
@@ -26,6 +27,16 @@ class WatchedInstrument(BaseModel):
     # e regione dei fattori Fama-French ("US" o "Europe"; vuoto = dedotta dalla valuta).
     sector: str | None = None
     factor_region: Literal["US", "Europe"] | None = None
+    # Fase 3.4: codice ISIN per collegare gli eventi di quotazione (ESMA FIRDS) e per le
+    # imposte sulle transazioni (paese dell'emittente = prime due lettere).
+    isin: str | None = None
+
+    @field_validator("isin")
+    @classmethod
+    def _isin(cls, v: str | None) -> str | None:
+        if v is not None and not re.fullmatch(r"[A-Z]{2}[A-Z0-9]{9}[0-9]", v):
+            raise ValueError(f"ISIN non valido: {v!r}")
+        return v
 
     @field_validator("currency")
     @classmethod

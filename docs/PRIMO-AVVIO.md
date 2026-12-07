@@ -145,6 +145,7 @@ La prima volta prezzi, cambi e tassi BCE vengono scaricati per gli ultimi 5 anni
 | `docker compose run --rm worker iip tecnica AAPL` | ultimi valori di RSI, MACD, medie mobili, Bande di Bollinger, ATR, ADX e altri, con lo stato (stabile o in assestamento); il grafico completo e' nella pagina del titolo |
 | `docker compose run --rm worker iip statistiche AAPL` | rendimento, volatilita', Sharpe, Sortino e massimo calo con il loro intervallo di confidenza; esposizione ai fattori Fama-French |
 | `docker compose run --rm worker iip fattori` | punteggi di valore, qualita', momentum, bassa volatilita' e crescita dei titoli della watchlist (aggiungere `"sector"` ai titoli per confrontarli nel loro settore) |
+| `docker compose run --rm worker iip backtest /app/config/backtest_esempio.json` | prova una strategia sul passato con i soli dati noti a ogni data, costi e imposte; i risultati sono anche nella pagina "Backtest" (http://localhost:3000/backtest). Aggiungere `--apri-cassaforte` solo per la prova finale, una volta, a strategia decisa. Per i titoli europei aggiungere `"isin"` nella watchlist (imposte sulle transazioni e date di quotazione) |
 | `docker compose run --rm worker iip sotp /app/config/sotp_esempio.json` | somma delle parti da un file di segmenti (copiare e adattare l'esempio) |
 | `docker compose down` | ferma tutto (i dati restano) |
 | http://127.0.0.1:8000/docs | API locale |

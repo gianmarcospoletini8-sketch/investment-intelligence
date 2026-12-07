@@ -174,3 +174,67 @@ Taglio dei valori estremi ai percentili 1% e 99% (valori osservati, metodo "inve
 z-score (media e deviazione campionaria) nel settore con almeno 5 titoli, altrimenti
 sull'intero universo. Composito = media pesata dei fattori disponibili (pesi 0,25 / 0,25 /
 0,20 / 0,15 / 0,15), assente se manca oltre meta' del peso.
+
+## 8. Backtest (Fase 3.4, ADR 0016)
+
+Codice: `backend/src/iip/engines/backtest/`; dal database: `analysis/backtest.py`.
+
+**Momento della decisione.** Per la data di ribilanciamento T (ultima seduta della
+settimana, del mese o del trimestre): inizio del giorno dopo T, ora di New York. La
+strategia vede solo barre con data <= T e `known_at` <= quel momento, eventi societari e
+di quotazione e cambi noti allora (`MarketView`, costruita dal motore).
+
+**Universo.** Eventi di quotazione noti a T (`universe_as_of`, ADR 0005). Titolo senza
+eventi noti: nell'universo se ha un prezzo noto negli ultimi 5 giorni feriali (dedotto).
+
+**Ordini.** Per ogni titolo: obiettivo = peso x patrimonio a T; ordine = obiettivo -
+posizione, in quote al prezzo di T, ridotto a 5% del controvalore medio di 20 sedute noto
+a T; nessun ordine sotto l'1% del patrimonio (salvo chiusure). Esecuzione alla prima
+seduta del calendario dopo T: all'apertura (movimento chiusura T -> apertura applicato
+prima, apertura -> chiusura dopo), alla chiusura se l'apertura manca. Senza prezzo per 5
+sedute l'ordine e' annullato e contato.
+
+**Rendimenti realizzati** (conoscenza finale): fattore di prezzo 1 + r_prezzo (split
+inclusi), dividendo/chiusura precedente accreditato in liquidita' alla data di stacco,
+fattore intraday = chiusura / apertura. Liquidita' remunerata al tasso BCE AAA 3 mesi se
+disponibile. Valori in euro al cambio BCE del giorno (l'ultimo entro 7 giorni).
+
+**Costi per ordine** (controvalore A in euro):
+
+| Voce | Formula |
+| --- | --- |
+| commissione | max(0,10% x A; 2,50) |
+| mezzo spread | 5, 15 o 40 punti base x A, per controvalore medio >= 25 mln, >= 2 mln, altro o ignoto |
+| imposta sulle transazioni (acquisti) | IT 0,12% (2013), 0,10% (2014-2025), 0,20% (dal 2026); FR 0,2% (dal 08/2012), 0,3% (dal 2017), 0,4% (dal 01/04/2025); ES 0,2% (dal 16/01/2021); paese = prefisso ISIN |
+| imposta sulle plusvalenze (facoltativa) | 26% di (incasso - costi - costo fiscale), minusvalenze compensabili per 4 anni; 26% dei dividendi |
+
+**Uscite dal listino.** Ultimo evento noto (alla fine) di tipo cessazione o scomparsa:
+la posizione e' liquidata alla data dell'evento a valore x (1 + rendimento di uscita),
+-30% di base (Shumway 1997), ripetuto con 0% e -100%.
+
+**Sviluppo, walk-forward, cassaforte.** Sedute divise 80/20. Sullo sviluppo ogni
+configurazione della griglia e' simulata per intero. Finestre: stima dall'inizio fino a
+S (12, 18, ... mesi), embargo di un periodo di ribilanciamento, prova di M mesi; a ogni
+finestra si sceglie la configurazione con lo Sharpe migliore in stima e se ne prendono i
+rendimenti di prova. Configurazione finale = Sharpe migliore sull'intero sviluppo; la
+cassaforte la prova con un portafoglio nuovo, una sola volta.
+
+**Benchmark.** Compra e tieni dell'indice o ETF indicato, dalla prima data in cui ha
+prezzi, con gli stessi costi.
+
+## 9. Prove multiple
+
+Sharpe per periodo SR = media / deviazione dei rendimenti giornalieri.
+
+- Soglia (massimo atteso di N prove senza capacita'): SR0 = sqrt(V) x ((1 - g) x
+  Phi^-1(1 - 1/N) + g x Phi^-1(1 - 1/(N e))), g = 0,5772 (Eulero-Mascheroni), V =
+  varianza degli Sharpe delle prove. N = prove di questa esecuzione + prove registrate in
+  `calc_run` per lo stesso `nome`.
+- Sharpe deflazionato = Phi((SR - SR0) x sqrt(T - 1) / sqrt(1 - asimmetria x SR +
+  (curtosi - 1) / 4 x SR^2)), curtosi non in eccesso (Bailey e Lopez de Prado 2014). Con
+  SR0 = 0 e' lo Sharpe probabilistico (riportato anche lui).
+- Probabilita' di sovradattamento (CSCV, Bailey, Borwein, Lopez de Prado e Zhu 2017): la
+  matrice giorni x configurazioni si divide in 16 blocchi contigui; per ognuna delle
+  12.870 scelte di 8 blocchi come stima si prende la configurazione migliore in stima, il
+  suo rango relativo omega fuori stima e logit = ln(omega / (1 - omega)); PBO = quota di
+  logit <= 0. Serve una griglia di almeno 2 configurazioni e almeno 128 giorni.
