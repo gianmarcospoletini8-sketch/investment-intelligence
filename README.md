@@ -36,6 +36,7 @@ Analista AI (chiave, costi, limite di spesa): [`docs/ANALISTA-AI.md`](docs/ANALI
 | Analisi tecnica: 16 indicatori con le convenzioni degli autori, assestamento, scheda nell'interfaccia; comando `iip tecnica` (ADR 0014) | fatto, Fase 3.2 |
 | Rischio e rendimento con intervalli di confidenza, regressioni Fama-French, punteggi fattoriali; comandi `iip statistiche`, `iip fattori` (ADR 0015) | fatto, Fase 3.3 |
 | Backtest con universo storico, esecuzione il giorno dopo, costi e imposte, walk-forward, cassaforte, Sharpe deflazionato e probabilita' di sovradattamento; comando `iip backtest`, pagina "Backtest" (ADR 0016) | fatto, Fase 3.4 |
+| Screener con regole scritte e unita' obbligatorie, esiti passa / non passa / non valutabile, punteggi di qualita' e convenienza separati, confidenza per riga; comando `iip screener`, pagina "Screener" (ADR 0017) | fatto, Fase 3.5 |
 
 ## Avvio sul computer personale
 

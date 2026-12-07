@@ -386,6 +386,46 @@ export interface StrategyInfo {
   parametri: Record<string, { predefinito: number; minimo: number; massimo: number; intero: boolean; descrizione: string }>;
 }
 
+// --- Screener (Fase 3.5) -----------------------------------------------------------------
+
+export interface ScreenRow {
+  id: string;
+  sector: string | null;
+  state: "passa" | "non_passa" | "non_valutabile";
+  failed: string[];
+  missing: string[];
+  confidence: number;
+  confidence_reasons: string[];
+  scores: Record<string, number | null>;
+  composite: number | null;
+  compared_with: string;
+  values: Record<string, number | null>;
+  rank: number | null;
+  warnings: string[];
+}
+
+export interface Screen {
+  calc_run_id: number;
+  name: string;
+  as_of: string;
+  weights: Record<string, number>;
+  filters: string[];
+  passed: ScreenRow[];
+  not_evaluable: ScreenRow[];
+  failed: ScreenRow[];
+  truncated: number;
+  universo: string[];
+  avvisi: string[];
+  avvertenza: string;
+}
+
+export interface ScreenField {
+  campo: string;
+  tipo: string;
+  gruppo: string;
+  descrizione: string;
+}
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -444,6 +484,10 @@ export const api = {
     call<CalcRunSummary[]>(`/calc-runs${q(params)}`),
   calcRun: (id: number) => call<CalcRun>(`/calc-runs/${id}`),
   aiStatus: () => call<AiStatus>("/ai/status"),
+  screenerFields: () => call<ScreenField[]>("/screener/fields"),
+  screen: (id: number) => call<Screen>(`/screener/${id}`),
+  runScreen: (specifica: unknown, asOf?: string) =>
+    call<Screen>(`/screener${q({ as_of: asOf })}`, { method: "POST", body: JSON.stringify({ specifica }) }),
   backtests: () => call<BacktestListItem[]>("/backtest"),
   backtest: (id: number) => call<Backtest>(`/backtest/${id}`),
   strategies: () => call<StrategyInfo[]>("/backtest/strategies"),

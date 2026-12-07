@@ -22,6 +22,8 @@ from iip.ai.analyst import BudgetExceededError, month_start, run_analysis
 from iip.ai.client import AnthropicClient, LlmClient
 from iip.analysis import reports
 from iip.analysis.backtest import MODEL, run_backtest, strategies_catalog
+from iip.analysis.screener import MODEL as SCREEN_MODEL
+from iip.analysis.screener import fields_catalog, run_screener
 from iip.config import Settings
 from iip.core.watchlist import Watchlist, load_watchlist
 from iip.dal.adapters import (
@@ -40,6 +42,7 @@ from iip.dal.contracts import ProviderInfo
 from iip.db.repository import Repository
 from iip.db.schema import AiAnalysisRow, CalcRun
 from iip.engines.backtest.study import StudySpec
+from iip.engines.screener.spec import ScreenSpec
 
 DISCLAIMER = (
     "Strumento di ricerca e supporto alle decisioni. Non costituisce consulenza "
@@ -312,6 +315,41 @@ def backtest_run(run_id: int, session: SessionDep) -> dict[str, Any]:
     r = Repository(session).calc_run(run_id)
     if r is None or r.model_name != MODEL:
         raise HTTPException(404, f"backtest {run_id} inesistente")
+    return (r.output or {}) | {"calc_run_id": r.id, "specifica": (r.params or {}).get("specifica")}
+
+
+# --- screener ------------------------------------------------------------------------------
+
+
+class ScreenRequest(BaseModel):
+    specifica: dict[str, Any]
+
+
+@app.get("/api/v1/screener/fields")
+def screener_fields() -> list[dict[str, str]]:
+    return fields_catalog()
+
+
+@app.post("/api/v1/screener")
+def screener(
+    req: ScreenRequest, session: SessionDep, wl: WatchlistDep, as_of: AsOf = None
+) -> dict[str, Any]:
+    """Esegue e registra uno screen (lo stesso di ``iip screener``)."""
+    try:
+        spec = ScreenSpec.model_validate(req.specifica)
+    except ValidationError as exc:
+        raise HTTPException(422, f"screen non valido: {exc}") from exc
+    try:
+        return run_screener(Repository(session), wl, spec, _as_of(as_of), now)
+    except ValueError as exc:
+        raise HTTPException(422, f"screener non possibile: {exc}") from exc
+
+
+@app.get("/api/v1/screener/{run_id}")
+def screener_run(run_id: int, session: SessionDep) -> dict[str, Any]:
+    r = Repository(session).calc_run(run_id)
+    if r is None or r.model_name != SCREEN_MODEL:
+        raise HTTPException(404, f"screen {run_id} inesistente")
     return (r.output or {}) | {"calc_run_id": r.id, "specifica": (r.params or {}).get("specifica")}
 
 

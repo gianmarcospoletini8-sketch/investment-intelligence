@@ -238,3 +238,38 @@ Sharpe per periodo SR = media / deviazione dei rendimenti giornalieri.
   12.870 scelte di 8 blocchi come stima si prende la configurazione migliore in stima, il
   suo rango relativo omega fuori stima e logit = ln(omega / (1 - omega)); PBO = quota di
   logit <= 0. Serve una griglia di almeno 2 configurazioni e almeno 128 giorni.
+
+## 10. Screener (Fase 3.5, ADR 0017)
+
+Regole in JSON (`config/screener_esempio.json`), applicate ai titoli della watchlist con
+i soli dati noti alla data dello screen.
+
+- **Campi** (catalogo completo: `GET /api/v1/screener/fields` o la pagina "Screener"):
+  dimensione e liquidita' (`capitalizzazione`, `volume_medio`, in euro con cambio BCE
+  as-of); tecnica (`rsi_14`, `adx_14`, `prezzo_su_sma200`, `sma50_su_sma200`,
+  `distanza_massimo_52s`, `volatilita_60`); rendimento (`momentum_12_1` = rendimento da
+  12 a 1 mese fa, `forza_relativa_52s`); bilancio (`roic`, `roe`, margini,
+  `crescita_ricavi`, leva, `copertura_interessi`, `current_ratio`); prezzo (`pe`,
+  `p_fcf`, `rendimento_utili`, `rendimento_fcf`, `sconto_dcf` = valore DCF Base
+  dell'ultima valutazione salvata / prezzo - 1, `rendimento_utili_vs_storia` =
+  rendimento degli utili attuale / mediana ai 5 ultimi fine esercizio - 1, almeno 3);
+  punteggi.
+- **Unita'**: euro `EUR`, `mln EUR`, `mld EUR`; percentuali `%` o `frazione` (10 % =
+  0,10 frazione); multipli `x`. Obbligatoria per euro e percentuali.
+- **Esiti**: passa / non passa (con il filtro e il valore) / non valutabile (con il dato
+  mancante e il motivo, o confidenza sotto la minima). Un indicatore tecnico ancora in
+  assestamento conta come mancante.
+- **Confidenza della riga** = minimo della qualita' dei dati usati (filtri e punteggi
+  con peso): qualita' della serie prezzi (sezione 1); bilancio oltre 15 mesi o DCF oltre
+  180 giorni -> 0,8.
+- **Punteggi** (z-score nel settore, minimo 5 titoli, altrimenti intero universo; poi
+  media delle componenti):
+  - qualita': ROIC, stabilita' dei margini operativi (-deviazione standard, ultimi
+    esercizi, almeno 3), leva inversa (-debito netto/EBITDA);
+  - convenienza del prezzo: rendimento utili, rendimento FCF, sconto DCF, rendimento
+    utili rispetto alla propria storia;
+  - momentum: `momentum_12_1`; bassa volatilita': -volatilita' a 60 sedute;
+    crescita: crescita dei ricavi.
+- **Composito** = media pesata dei punteggi con i pesi dello screen (default qualita'
+  0,4, convenienza 0,3, momentum 0,3, normalizzati a somma 1); manca se e' disponibile
+  meta' del peso o meno. I titoli che passano sono ordinati per composito.
