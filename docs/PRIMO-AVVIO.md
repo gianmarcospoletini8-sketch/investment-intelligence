@@ -24,6 +24,7 @@ cd investment-intelligence
 | SEC | nessuna chiave: basta nome ed email | `IIP_SEC_USER_AGENT="Nome Cognome tua@email"` |
 | FRED | https://fred.stlouisfed.org/docs/api/api_key.html | `IIP_FRED_API_KEY` |
 | Tiingo | registrazione su https://www.tiingo.com, poi pagina API | `IIP_TIINGO_TOKEN` |
+| EODHD | registrazione su https://eodhd.com, poi "API Token" nel profilo (gratuito: 20 richieste al giorno, 1 anno di storico; conferma i prezzi europei di Yahoo) | `IIP_EODHD_API_KEY` |
 | Stooq | oggi non disponibile per i programmi (controllo anti-robot): lasciare vuoto | `IIP_STOOQ_API_KEY` |
 
 BCE, ESMA, filings.xbrl.org e Yahoo non richiedono chiavi.

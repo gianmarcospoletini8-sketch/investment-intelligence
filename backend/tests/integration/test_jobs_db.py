@@ -71,6 +71,7 @@ class FakePrices:
                 ),
             )
             for d, c in self.closes.items()
+            if start <= date(2026, 12, d) <= end
         ]
         return FetchResult(bars=bars)
 
@@ -106,6 +107,67 @@ def test_ingest_prices_reconciles_and_archives(repo: Repository) -> None:
     # Il job successivo riparte dal giorno dopo l'ultimo salvato.
     assert repo.bar_date_range("ENI") == (date(2026, 12, 1), date(2026, 12, 3))
     assert repo.bar_date_range("ALTRO") == (None, None)
+
+
+def test_second_source_confirms_stored_history(repo: Repository) -> None:
+    """ADR 0018: una seconda fonte aggiunta dopo conferma (o smentisce) a posteriori i
+    prezzi gia' salvati, con nuove versioni note da oggi; il passato "alla data" non cambia."""
+    from iip.dal.adapters import eodhd
+
+    repo.upsert_source(yahoo.INFO)
+    repo.upsert_source(eodhd.INFO)
+    only_yahoo = WatchedInstrument(id="SAP", currency="EUR", sources={"yfinance": "SAP.DE"})
+    yahoo_fake = FakePrices(
+        yahoo.INFO, {1: "200.00", 2: "201.00", 3: "202.00", 4: "203.00"}, PriceAdjustment.SPLIT
+    )
+    first_run = datetime(2026, 12, 4, tzinfo=UTC)
+    ingest_prices(
+        repo,
+        only_yahoo,
+        {"yfinance": yahoo_fake},
+        date(2026, 12, 1),
+        date(2026, 12, 3),
+        lambda: first_run,
+    )  # type: ignore[dict-item]
+    both = WatchedInstrument(
+        id="SAP", currency="EUR", sources={"yfinance": "SAP.DE", "eodhd": "SAP.XETRA"}
+    )
+    eod_fake = FakePrices(
+        eodhd.INFO, {1: "200.10", 2: "190.00", 3: "202.00", 4: "203.00"}, PriceAdjustment.RAW
+    )
+    out = ingest_prices(
+        repo,
+        both,
+        {"yfinance": yahoo_fake, "eodhd": eod_fake},  # type: ignore[dict-item]
+        date(2026, 12, 4),
+        date(2026, 12, 4),
+        lambda: FIXED_NOW,
+        {"eodhd": date(2026, 12, 1)},
+    )
+    assert out["agreed"] == 1  # il giorno nuovo
+    assert out["confirmed_later"] == {"agreed": 2, "disputed": 1, "already_checked": 0}
+    now_bars = repo.bars_as_of("SAP", date(2026, 12, 1), date(2026, 12, 4), FIXED_NOW)
+    assert [b.trade_date.day for b in now_bars["yfinance"]] == [1, 3, 4]  # il 2 smentito
+    recon = repo.bar_reconciliation(
+        "SAP", "yfinance", date(2026, 12, 1), date(2026, 12, 4), FIXED_NOW
+    )
+    assert recon == {"agreed": 3, "disputed": 1}
+    # Alla data della prima esecuzione nessuno aveva confrontato quei prezzi.
+    before = repo.bar_reconciliation(
+        "SAP", "yfinance", date(2026, 12, 1), date(2026, 12, 4), first_run
+    )
+    assert before == {"single_source": 3}
+    # Una seconda esecuzione non riscrive nulla.
+    again = ingest_prices(
+        repo,
+        both,
+        {"yfinance": yahoo_fake, "eodhd": eod_fake},  # type: ignore[dict-item]
+        date(2026, 12, 4),
+        date(2026, 12, 4),
+        lambda: FIXED_NOW,
+        {"eodhd": date(2026, 12, 1)},
+    )
+    assert again["confirmed_later"]["already_checked"] == 3
 
 
 def test_ingest_prices_survives_source_failure(repo: Repository) -> None:

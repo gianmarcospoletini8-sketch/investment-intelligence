@@ -17,6 +17,7 @@ from iip.config import Settings
 from iip.dal.adapters import (
     ecb_fx,
     ecb_yc,
+    eodhd,
     esef,
     esma_firds,
     fred,
@@ -119,6 +120,10 @@ def check_all(settings: Settings, today: date) -> list[CheckResult]:
         adapter = tiingo.TiingoAdapter(settings.tiingo_token)
         return f"{len(adapter.daily_bars('AAPL', week_ago, today).bars)} barre AAPL"
 
+    def eo() -> str:
+        adapter = eodhd.EodhdAdapter(settings.eodhd_api_key)
+        return f"{len(adapter.daily_bars('SAP.XETRA', week_ago, today).bars)} barre SAP.XETRA"
+
     out = [_check("ecb_exr", ecb), _check("ecb_yc", yc)]
     if "@" in ua:
         out += [_check("sec_edgar", sec), _check("sec_listings", secl)]
@@ -134,6 +139,10 @@ def check_all(settings: Settings, today: date) -> list[CheckResult]:
         out.append(_check("tiingo", ti))
     else:
         out.append(CheckResult("tiingo", False, "IIP_TIINGO_TOKEN mancante"))
+    if settings.eodhd_api_key:
+        out.append(_check("eodhd", eo))
+    else:
+        out.append(CheckResult("eodhd", False, "IIP_EODHD_API_KEY mancante"))
     if settings.stooq_api_key:
         out.append(_check("stooq", lambda: _stooq_probe(settings, today)))
     else:

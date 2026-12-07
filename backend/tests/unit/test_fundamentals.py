@@ -6,7 +6,7 @@ from decimal import Decimal
 import pytest
 
 from iip.core.provenance import Nature
-from iip.engines.fundamentals.concepts import ALL_CONCEPTS, REPORTED, Item
+from iip.engines.fundamentals.concepts import ALL_CONCEPTS, EXTENSIONS, REPORTED, Item
 from iip.engines.fundamentals.ratios import cagr, compute_ratios
 from iip.engines.fundamentals.statements import build_history
 from tests.unit.engines_helpers import EU, NOW, US, fact, us_year
@@ -22,7 +22,7 @@ class TestConcepts:
             assert d.candidates
             for cand in d.candidates:
                 for c in cand:
-                    assert c.split(":")[0] in {"us-gaap", "ifrs-full"}, c
+                    assert c.split(":")[0] in {"us-gaap", "ifrs-full"} or c in EXTENSIONS, c
 
     def test_no_concept_maps_to_two_items(self) -> None:
         seen: dict[str, Item] = {}
@@ -289,3 +289,72 @@ class TestRatios:
         assert cagr(Decimal(-1), Decimal(121), 2) is None
         with pytest.raises(TypeError):
             cagr(None, Decimal(1), 1)  # type: ignore[arg-type]
+
+
+class TestEuropeanIssuers:
+    """ADR 0018: utile ante imposte per identita', utile consolidato come ripiego, voci
+    proprie della societa' mappate con nota (es. TotalEnergies)."""
+
+    def _tte_like(self) -> list:  # type: ignore[type-arg]
+        kw = {"subject": EU, "currency": "USD"}
+        return [
+            fact("ifrs-full:Revenue", 1000, 2025, **kw),
+            fact("ifrs-full:ProfitLoss", 160, 2025, **kw),
+            fact("ifrs-full:IncomeTaxExpenseContinuingOperations", 90, 2025, **kw),
+            fact("ifrs-full:InterestExpense", 20, 2025, **kw),
+            fact("ifrs-full:CashFlowsFromUsedInOperatingActivities", 300, 2025, **kw),
+            fact("tot:PurchaseOfPropertyPlantAndEquipmentAndIntangibleAssets", 120, 2025, **kw),
+        ]
+
+    def test_pretax_identity_and_operating_estimate(self) -> None:
+        y = build_history(self._tte_like(), EU, NOW).years[0]
+        pretax = y.values[Item.PRETAX_INCOME]
+        assert pretax.value == Decimal("250")
+        assert pretax.nature is Nature.DERIVED and "IAS 1" in (pretax.note or "")
+        assert y.get(Item.OPERATING_INCOME) == Decimal("270")  # stima: ante imposte + interessi
+        assert y.values[Item.OPERATING_INCOME].nature is Nature.ESTIMATE
+
+    def test_net_income_falls_back_to_consolidated_profit(self) -> None:
+        y = build_history(self._tte_like(), EU, NOW).years[0]
+        ni = y.values[Item.NET_INCOME]
+        assert ni.value == Decimal("160") and "minoranze" in (ni.note or "")
+        assert ni.nature is Nature.OFFICIAL
+
+    def test_reported_pretax_is_not_overwritten(self) -> None:
+        facts = self._tte_like() + [
+            fact("ifrs-full:ProfitLossBeforeTax", 255, 2025, subject=EU, currency="USD")
+        ]
+        y = build_history(facts, EU, NOW).years[0]
+        assert y.get(Item.PRETAX_INCOME) == Decimal("255")
+
+    def test_extension_concept_is_mapped_with_note(self) -> None:
+        y = build_history(self._tte_like(), EU, NOW).years[0]
+        capex = y.values[Item.CAPEX]
+        assert capex.value == Decimal("120")
+        assert "voce propria della societa'" in (capex.note or "")
+        assert y.get(Item.FREE_CASH_FLOW) == Decimal("180")
+
+    def test_standard_concept_wins_over_extension(self) -> None:
+        facts = self._tte_like() + [
+            fact(
+                "ifrs-full:PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities",
+                100,
+                2025,
+                subject=EU,
+                currency="USD",
+            )
+        ]
+        y = build_history(facts, EU, NOW).years[0]
+        assert y.get(Item.CAPEX) == Decimal("100") and y.values[Item.CAPEX].note is None
+
+    def test_two_official_sources_disagreeing_are_flagged(self) -> None:
+        """ESEF e 20-F SEC salvati sotto lo stesso LEI: se differiscono, avviso."""
+        sec = fact(
+            "ifrs-full:Revenue", 1001, 2025, subject=EU, currency="USD", filed=date(2026, 4, 1)
+        )
+        sec = sec.model_copy(
+            update={"provenance": sec.provenance.model_copy(update={"source_id": "sec_edgar"})}
+        )
+        y = build_history(self._tte_like() + [sec], EU, NOW).years[0]
+        assert y.get(Item.REVENUE) == Decimal("1001")  # la versione piu' recente
+        assert any("valori diversi" in w and "sec_edgar" in w for w in y.warnings)

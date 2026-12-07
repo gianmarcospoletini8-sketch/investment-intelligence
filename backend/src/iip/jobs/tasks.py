@@ -19,6 +19,7 @@ from iip.core.provenance import Nature, Provenance
 from iip.dal.adapters import (
     ecb_fx,
     ecb_yc,
+    eodhd,
     esef,
     esma_firds,
     fred,
@@ -30,7 +31,7 @@ from iip.dal.adapters import (
     yahoo,
 )
 from iip.dal.contracts import Provider, ProviderError
-from iip.dal.models import FetchResult, PriceAdjustment
+from iip.dal.models import CorporateAction, FetchResult, PriceAdjustment, PriceBar
 from iip.dal.reconcile import reconcile_closes
 from iip.dal.universe import diff_snapshots, universe_as_of
 from iip.dal.validation import validate_price_series
@@ -78,6 +79,24 @@ def fetch_start(stored: tuple[date | None, date | None], day: date, history_year
     return last + timedelta(days=1)
 
 
+# Dal 20-F di un emittente europeo si tengono solo i principi IFRS (gli stessi del bilancio
+# ESEF) e la copertina: un 20-F in US GAAP (es. ASML fino a qualche anno fa) mescolerebbe
+# due principi contabili nello stesso esercizio.
+SEC_LINK_TAXONOMIES = ("ifrs-full:", "dei:")
+
+
+def relabel_subject(res: FetchResult, subject: str) -> FetchResult:
+    """Salva i fatti di un deposito SEC sotto un altro identificativo della stessa societa'
+    (es. il LEI di TotalEnergies per i dati del suo 20-F). La fonte resta 'sec_edgar' e il
+    riferimento al deposito resta invariato: ogni numero e' sempre verificabile."""
+    facts = [
+        f.model_copy(update={"subject": subject})
+        for f in res.facts
+        if f.metric.startswith(SEC_LINK_TAXONOMIES)
+    ]
+    return res.model_copy(update={"facts": facts})
+
+
 def ingest_prices(
     repo: Repository,
     item: WatchedInstrument,
@@ -85,9 +104,15 @@ def ingest_prices(
     start: date,
     end: date,
     now: Now = utcnow,
+    starts: dict[str, date] | None = None,
 ) -> dict[str, Any]:
     """Scarica da tutte le fonti indicate, valida la primaria, riconcilia con la seconda e
-    salva tutto: le barre della primaria con l'esito, quelle delle altre fonti come archivio."""
+    salva tutto: le barre della primaria con l'esito, quelle delle altre fonti come archivio.
+
+    ``starts`` puo' indicare un inizio diverso per fonte (di solito una seconda fonte appena
+    aggiunta, che deve recuperare il suo storico). I giorni della seconda fonte che la
+    primaria aveva gia' salvato vengono confermati a posteriori (``_confirm_stored``)."""
+    starts = starts or {}
     fetched: list[tuple[str, FetchResult]] = []
     errors: dict[str, str] = {}
     for source_id, symbol in item.sources.items():
@@ -95,11 +120,14 @@ def ingest_prices(
         if adapter is None:
             errors[source_id] = "fonte non configurata"
             continue
+        src_start = min(start, starts.get(source_id, start))
         try:
             kwargs: dict[str, Any] = {"instrument": item.id}
             if source_id == "stooq":
                 kwargs["currency"] = item.stooq_currency or item.currency
-            res = adapter.daily_bars(symbol, start, end, **kwargs)  # type: ignore[attr-defined]
+            elif source_id == "eodhd":
+                kwargs["currency"] = item.currency
+            res = adapter.daily_bars(symbol, src_start, end, **kwargs)  # type: ignore[attr-defined]
         except ProviderError as exc:
             errors[source_id] = str(exc)
             continue
@@ -114,12 +142,21 @@ def ingest_prices(
         repo.add_actions(r.actions)
         repo.quarantine(r.quarantined)
     primary_id, primary = fetched[0]
-    checked = validate_price_series(primary.bars, all_actions, now())
+    # La primaria si valida solo sul periodo richiesto per lei: le barre piu' vecchie
+    # (scaricate solo perche' una fonte ne recupera di piu') sono gia' nel database.
+    primary_bars = [b for b in primary.bars if b.trade_date >= start]
+    checked = validate_price_series(primary_bars, all_actions, now())
     repo.quarantine(checked.quarantined)
     details["primary"] = primary_id
     if len(fetched) > 1:
         secondary_id, secondary = fetched[1]
-        rep = reconcile_closes(checked.accepted, secondary.bars, now(), splits=all_actions)
+        fresh_days = {b.trade_date for b in primary_bars}
+        rep = reconcile_closes(
+            checked.accepted,
+            [b for b in secondary.bars if b.trade_date in fresh_days],
+            now(),
+            splits=all_actions,
+        )
         prim_single = [b for b in rep.single_source if b.provenance.source_id == primary_id]
         repo.add_bars(rep.agreed, "agreed")
         repo.add_bars(prim_single, "single_source")
@@ -131,12 +168,54 @@ def ingest_prices(
             "not_comparable": rep.not_comparable,
             "disagreements": len(rep.quarantined),
         }
+        older = [b for b in secondary.bars if b.trade_date not in fresh_days]
+        if older:
+            details["confirmed_later"] = _confirm_stored(
+                repo, item.id, primary_id, older, all_actions, now
+            )
     else:
         repo.add_bars(checked.accepted, "single_source")
         details["single_source"] = len(checked.accepted)
     for _, r in fetched[1:]:
         repo.add_bars(r.bars, "unchecked")  # archivio: niente di scaricato va perso
     return details
+
+
+def _confirm_stored(
+    repo: Repository,
+    instrument: str,
+    primary_id: str,
+    secondary_bars: list[PriceBar],
+    actions: list[CorporateAction],
+    now: Now,
+) -> dict[str, int]:
+    """Conferma a posteriori i prezzi della primaria gia' salvati come 'fonte singola'.
+
+    Per ogni giorno in cui la seconda fonte concorda si aggiunge una nuova versione della
+    stessa barra con esito 'agreed'; se la smentisce, una versione 'disputed' (e la
+    quarantena), che toglie il giorno dalle serie. La nuova versione ha ``known_at`` = ora:
+    prima di oggi nessuno aveva confrontato quel prezzo, e le analisi "alla data" di ieri
+    continuano a vederlo come fonte singola (nessun look-ahead). ADR 0018."""
+    stored = repo.latest_bars_with_status(
+        instrument, primary_id, [b.trade_date for b in secondary_bars]
+    )
+    todo = [bar for bar, status in stored.values() if status == "single_source"]
+    out = {"agreed": 0, "disputed": 0, "already_checked": len(stored) - len(todo)}
+    if not todo:
+        return out
+    t = now()
+    rep = reconcile_closes(todo, secondary_bars, t, splits=actions)
+
+    def reversion(b: PriceBar) -> PriceBar:
+        prov = b.provenance.model_copy(update={"known_at": t, "retrieved_at": t})
+        return b.model_copy(update={"provenance": prov})
+
+    out["agreed"] = repo.add_bars([reversion(b) for b in rep.agreed], "agreed")
+    disputed_days = {q.entity.rsplit("@", 1)[1] for q in rep.quarantined}
+    disputed = [b for b in todo if b.trade_date.isoformat() in disputed_days]
+    out["disputed"] = repo.add_bars([reversion(b) for b in disputed], "disputed")
+    repo.quarantine(rep.quarantined)
+    return out
 
 
 def build_jobs(
@@ -149,7 +228,7 @@ def build_jobs(
     jobs: list[JobSpec] = []
     disabled: list[str] = []
     infos = [ecb_fx.INFO, ecb_yc.INFO, esef.INFO, esma_firds.INFO, fred.INFO, sec_edgar.INFO]
-    infos += [sec_listings.INFO, stooq.INFO, tiingo.INFO, yahoo.INFO, french.INFO]
+    infos += [sec_listings.INFO, stooq.INFO, tiingo.INFO, yahoo.INFO, french.INFO, eodhd.INFO]
 
     def with_repo(
         fn: Callable[[Repository, date], dict[str, Any]],
@@ -197,6 +276,10 @@ def build_jobs(
         price_adapters["tiingo"] = tiingo.TiingoAdapter(settings.tiingo_token)
     else:
         disabled.append("tiingo: IIP_TIINGO_TOKEN mancante")
+    if settings.eodhd_api_key:
+        price_adapters["eodhd"] = eodhd.EodhdAdapter(settings.eodhd_api_key)
+    else:
+        disabled.append("eodhd: IIP_EODHD_API_KEY mancante (seconda fonte prezzi europei)")
     if settings.stooq_api_key:
         price_adapters["stooq"] = stooq.StooqAdapter(
             settings.stooq_api_key,
@@ -210,10 +293,19 @@ def build_jobs(
         out = []
         for item in watchlist.instruments:
             start = fetch_start(repo.bar_date_range(item.id), day, years)
-            if start > day:
+            # Ogni fonte recupera il proprio storico (es. una seconda fonte aggiunta dopo):
+            # l'adattatore lo limita a quello che la fonte offre (EODHD gratuito: 1 anno).
+            starts = {
+                sid: fetch_start(repo.bar_date_range(item.id, sid), day, years)
+                for sid in item.sources
+                if sid in price_adapters
+            }
+            if min([start, *starts.values()]) > day:
                 out.append({"instrument": item.id, "bars": 0, "note": "aggiornato"})
                 continue
-            out.append(ingest_prices(repo, item, price_adapters, start, day, now))
+            # Se solo una seconda fonte deve recuperare storico, la primaria riscarica
+            # l'ultimo giorno (gia' presente: il database lo ignora).
+            out.append(ingest_prices(repo, item, price_adapters, min(start, day), day, now, starts))
         return {"instruments": out}
 
     jobs.append(JobSpec("prices", Mode.PER_DAY, with_repo(prices_job)))
@@ -242,8 +334,21 @@ def build_jobs(
         sec = sec_edgar.SecEdgarAdapter(settings.sec_user_agent)
         secl = sec_listings.SecListingsAdapter(settings.sec_user_agent)
 
+        links = watchlist.sec_links()
+
         def fundamentals_us(repo: Repository, day: date) -> dict[str, Any]:
-            return {cik: _store(repo, sec.company_facts(cik)) for cik in watchlist.sec_ciks}
+            out: dict[str, Any] = {
+                cik: _store(repo, sec.company_facts(cik)) for cik in watchlist.sec_ciks
+            }
+            # Emittenti europei con il 20-F alla SEC: i fatti vanno sotto il loro LEI.
+            for cik, subject in sorted(links.items()):
+                try:
+                    out[f"{cik}->{subject}"] = _store(
+                        repo, relabel_subject(sec.company_facts(cik), subject)
+                    )
+                except ProviderError as exc:  # un emittente non blocca gli altri
+                    out[f"{cik}->{subject}"] = {"error": str(exc)}
+            return out
 
         def universe_us(repo: Repository, day: date) -> dict[str, Any]:
             t = now()

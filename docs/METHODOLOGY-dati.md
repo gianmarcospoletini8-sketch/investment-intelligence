@@ -27,6 +27,7 @@ incomplete; le tabelle sono di sola aggiunta (un trigger blocca UPDATE e DELETE)
 | BCE tassi di riferimento | ore 16:00 di Francoforte del giorno del fixing | orario di pubblicazione dichiarato dalla BCE |
 | Prezzi giornalieri USA | inizio del giorno successivo alla seduta, ora di New York | il prezzo di chiusura e' noto solo a fine seduta |
 | Prezzi giornalieri Stooq | inizio del giorno successivo alla seduta, ora di Francoforte | idem |
+| Prezzi giornalieri Yahoo ed EODHD (Europa) | inizio del giorno successivo alla seduta, ora di New York (prudente: dopo la chiusura europea) | idem; EODHD gratuito copre solo l'ultimo anno ed e' la seconda fonte di conferma |
 | Bilanci ESEF | data di pubblicazione se l'indice la fornisce, altrimenti data di aggiunta a filings.xbrl.org (stimata, `known_at_is_estimated = true`) | la data di aggiunta e' successiva o uguale al deposito: prudente |
 | ESMA FIRDS | inizio del giorno successivo alla pubblicazione del file | le date di ammissione e cessazione sono note solo da quel file |
 | Delisting SEC (moduli 25, 25-NSE) | inizio del giorno successivo al deposito | |
@@ -61,6 +62,14 @@ colonna Close), `split_dividend`, `unknown` (Stooq, finche' non verificato sul c
 Due fonti si confrontano solo se hanno la stessa rettifica, oppure se una e' grezza, l'altra
 rettificata per split e non ci sono split successivi a quella data. Altrimenti il giorno
 resta "fonte singola" invece di generare falsi disaccordi.
+
+## Conferma a posteriori (ADR 0018)
+
+Quando una seconda fonte arriva dopo (es. EODHD per i titoli europei, con un anno di
+storico), i prezzi gia' salvati come fonte singola vengono confrontati: se concordano si
+aggiunge una versione `agreed`, se no una versione `disputed` che toglie il giorno dalle
+serie (e il caso va in quarantena). La nuova versione e' nota dal momento del confronto,
+quindi le analisi a date precedenti non cambiano.
 
 ## Universo point-in-time
 

@@ -18,7 +18,7 @@ const EXAMPLE = {
   ],
   pesi: { qualita: 0.4, convenienza: 0.3, momentum: 0.3 },
   massimo_risultati: 20,
-  confidenza_minima: 0.5,
+  confidenza_minima: 0.35,
 };
 
 export default function Screener() {

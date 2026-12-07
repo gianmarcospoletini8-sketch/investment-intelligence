@@ -206,3 +206,53 @@ def test_fetch_start_loads_history_then_only_new_days() -> None:
     assert fetch_start((full[0], day), day, 5) > day  # gia' aggiornato: niente da scaricare
     # Solo il giorno di oggi salvato (es. da una versione precedente): si scarica lo storico.
     assert fetch_start((day, day), day, 5) == date(2021, 12, 7)
+
+
+def test_sec_links_and_relabel_keep_only_ifrs_and_cover() -> None:
+    """ADR 0018: i fatti del 20-F di un emittente europeo vanno sotto il suo LEI, solo IFRS
+    e copertina, con fonte e deposito invariati."""
+    from iip.core.periods import Period, PeriodType
+    from iip.core.provenance import Nature, Provenance
+    from iip.core.units import Unit, UnitKind
+    from iip.dal.models import Fact, FetchResult
+    from iip.jobs.tasks import relabel_subject
+    from iip.jobs.watchlist import WatchedInstrument
+
+    wl = load_watchlist(Path(__file__).resolve().parents[3] / "config" / "watchlist.json")
+    links = wl.sec_links()
+    assert links["CIK0000879764"] == "LEI:529900S21EQ1BO4ESM68"  # TotalEnergies
+    assert links["CIK0001002242"] == "LEI:BUCRF72VH5RBN7X3VL35"  # ENI
+    assert not set(links) & {f"CIK{int(c):010d}" for c in wl.sec_ciks}
+    with pytest.raises(ValueError):
+        WatchedInstrument(id="X", currency="EUR", sources={}, sec_cik="879764")
+
+    def f(metric: str) -> Fact:
+        return Fact(
+            subject="CIK0000879764",
+            metric=metric,
+            value=Decimal(1),
+            unit=Unit(kind=UnitKind.SHARES, label="shares"),
+            period=Period(type=PeriodType.INSTANT, end=date(2025, 12, 31)),
+            provenance=Provenance(
+                source_id="sec_edgar",
+                source_ref="20-F 0001104659-26-000001",
+                nature=Nature.OFFICIAL,
+                known_at=datetime(2026, 3, 28, tzinfo=UTC),
+                retrieved_at=datetime(2026, 12, 6, tzinfo=UTC),
+            ),
+        )
+
+    res = FetchResult(
+        facts=[
+            f("dei:EntityCommonStockSharesOutstanding"),
+            f("ifrs-full:Revenue"),
+            f("us-gaap:Revenues"),
+        ]
+    )
+    out = relabel_subject(res, "LEI:529900S21EQ1BO4ESM68")
+    assert [x.metric for x in out.facts] == [
+        "dei:EntityCommonStockSharesOutstanding",
+        "ifrs-full:Revenue",
+    ]
+    assert {x.subject for x in out.facts} == {"LEI:529900S21EQ1BO4ESM68"}
+    assert out.facts[0].provenance.source_ref == "20-F 0001104659-26-000001"
