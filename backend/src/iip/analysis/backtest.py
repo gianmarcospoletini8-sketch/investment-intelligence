@@ -48,7 +48,10 @@ def default_universe(wl: Watchlist, spec: StudySpec) -> list[str]:
 def _listing_ids(item: WatchedInstrument | None) -> set[str]:
     if item is None:
         return set()
-    ids = {item.subject} if item.subject and item.subject.startswith("CIK") else set()
+    # Gli eventi SEC (CIK) valgono per la quotazione USA: un titolo europeo che deposita
+    # alla SEC (es. SAP, 20-F) si segue solo con l'ISIN.
+    us_listing = item.subject and item.subject.startswith("CIK") and item.currency == "USD"
+    ids = {item.subject} if us_listing and item.subject else set()
     if item.isin:
         ids.add(f"ISIN:{item.isin}")
     return ids

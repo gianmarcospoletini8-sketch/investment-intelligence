@@ -16,6 +16,7 @@
         "MSFT",
         "NVDA",
         "GOOGL",
+        "SAP",
         "ASML"
       ]
     },
@@ -33,6 +34,7 @@
         "AAPL",
         "NVDA",
         "GOOGL",
+        "SAP",
         "ASML"
       ]
     },
@@ -50,6 +52,7 @@
         "AAPL",
         "MSFT",
         "GOOGL",
+        "SAP",
         "ASML"
       ]
     },
@@ -67,6 +70,7 @@
         "AAPL",
         "MSFT",
         "NVDA",
+        "SAP",
         "ASML"
       ]
     },
@@ -213,7 +217,7 @@
         "stooq": "sap.de",
         "yfinance": "SAP.DE"
       },
-      "subject": "LEI:529900D6BF99LW9R2E68",
+      "subject": "CIK0001000184",
       "benchmark": "EXSA",
       "sector": "Tecnologia",
       "isin": "DE0007164600",
@@ -239,7 +243,8 @@
         "AAPL",
         "MSFT",
         "NVDA",
-        "GOOGL"
+        "GOOGL",
+        "SAP"
       ]
     },
     {
@@ -319,10 +324,10 @@
     "77476",
     "80424",
     "104169",
-    "909832"
+    "909832",
+    "1000184"
   ],
   "esef_leis": [
-    "529900D6BF99LW9R2E68",
     "724500Y6DUVHQD6OXN27",
     "BUCRF72VH5RBN7X3VL35",
     "529900S21EQ1BO4ESM68"
