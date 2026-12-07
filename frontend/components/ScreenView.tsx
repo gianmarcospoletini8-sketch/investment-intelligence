@@ -86,7 +86,8 @@ export default function ScreenView({ s }: { s: Screen }) {
       <p className="small muted">
         Punteggi in deviazioni standard dalla media dei confrontabili ({s.passed[0]?.compared_with || "settore o universo"}).
         Qualita' dell&apos;azienda e convenienza del prezzo sono colonne separate: un&apos;azienda eccellente ma cara non
-        sale solo per la qualita'.
+        sale solo per la qualita'. &quot;n.d.&quot; = dato mancante, oppure meno di 2 titoli con quel dato (un punteggio
+        relativo richiede almeno un confronto); il composito manca se manca oltre meta' del peso.
       </p>
 
       <h2>Non valutabili ({s.not_evaluable.length})</h2>
