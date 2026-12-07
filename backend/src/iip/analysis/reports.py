@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from iip.analysis.comparables import Company, run_comparables
 from iip.analysis.series import series_report
+from iip.analysis.technical import technical_report
 from iip.analysis.valuation import ValuationRequest, run_valuation
 from iip.core.watchlist import Watchlist
 from iip.db.repository import Repository
@@ -123,6 +124,15 @@ def series(
     prefs = list(item.sources) if item else []
     subject = item.subject if item else None
     report = series_report(Repository(session), instrument, prefs, subject, as_of, years, in_eur)
+    report["avvertenza"] = DISCLAIMER
+    return report
+
+
+def technical(
+    session: Session, wl: Watchlist, instrument: str, as_of: datetime, years: int = 3
+) -> dict[str, Any]:
+    """Indicatori tecnici su prezzi rettificati as-of, con assestamento e riferimenti."""
+    report = technical_report(Repository(session), wl, instrument, as_of, years)
     report["avvertenza"] = DISCLAIMER
     return report
 

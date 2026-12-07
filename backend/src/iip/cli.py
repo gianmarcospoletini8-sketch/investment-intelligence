@@ -12,6 +12,8 @@
   concorrenti, valori impliciti alla mediana e ai quartili; registrato in ``calc_run``.
 - ``serie TITOLO [--as-of AAAA-MM-GG] [--anni N] [--eur]``: rendimenti totali calcolati da
   prezzi grezzi, split e dividendi noti alla data; buchi, qualita', capitalizzazione e TTM.
+- ``tecnica TITOLO [--as-of AAAA-MM-GG] [--anni N]``: indicatori tecnici (ultimi valori,
+  assestamento, riferimenti) su prezzi rettificati con i dati noti alla data.
 - ``sotp FILE``: somma delle parti da un file JSON di segmenti (vedi config/sotp_esempio.json).
 """
 
@@ -109,6 +111,10 @@ def main(argv: list[str] | None = None) -> int:
     se.add_argument("--as-of", type=date.fromisoformat, default=None)
     se.add_argument("--anni", type=int, default=5, help="anni di storico (predefinito 5)")
     se.add_argument("--eur", action="store_true", help="aggiunge il rendimento in euro")
+    te = sub.add_parser("tecnica")
+    te.add_argument("instrument", help="id del titolo nella watchlist, es. AAPL")
+    te.add_argument("--as-of", type=date.fromisoformat, default=None)
+    te.add_argument("--anni", type=int, default=3, help="anni di storico (predefinito 3)")
     so = sub.add_parser("sotp")
     so.add_argument("file", type=Path, help="file JSON con i segmenti")
     args = parser.parse_args(argv)
@@ -127,13 +133,26 @@ def main(argv: list[str] | None = None) -> int:
         out = run_sotp(sotp_in).model_dump(mode="json")
         print(json.dumps(out, indent=2, ensure_ascii=False))  # noqa: T201
         return 0
-    if args.cmd in ("fondamentali", "valuta", "multipli", "serie"):
+    if args.cmd in ("fondamentali", "valuta", "multipli", "serie", "tecnica"):
         as_of = reports.end_of_day(args.as_of, _now)
         engine = create_engine(settings.database_url, pool_pre_ping=True)
         try:
             with sessionmaker(engine)() as session, session.begin():
                 if args.cmd == "fondamentali":
                     report = reports.fundamentals(session, args.subject, as_of)
+                elif args.cmd == "tecnica":
+                    full = reports.technical(
+                        session,
+                        load_watchlist(Path(settings.watchlist_path)),
+                        args.instrument,
+                        as_of,
+                        args.anni,
+                    )
+                    # A riga di comando solo l'ultimo valore di ogni indicatore.
+                    report = {k: v for k, v in full.items() if k not in ("dates", "close")}
+                    report["indicators"] = [
+                        {k: v for k, v in i.items() if k != "lines"} for i in full["indicators"]
+                    ]
                 elif args.cmd == "serie":
                     report = reports.series(
                         session,
@@ -162,9 +181,12 @@ def main(argv: list[str] | None = None) -> int:
                             args.benchmark,
                         )
         except ValueError as exc:
-            what = {"multipli": "confronto", "valuta": "valutazione", "serie": "serie"}.get(
-                args.cmd, "lettura"
-            )
+            what = {
+                "multipli": "confronto",
+                "valuta": "valutazione",
+                "serie": "serie",
+                "tecnica": "analisi tecnica",
+            }.get(args.cmd, "lettura")
             print(f"{what} non possibile: {exc}", file=sys.stderr)  # noqa: T201
             return 1
         finally:

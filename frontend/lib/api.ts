@@ -28,6 +28,34 @@ export interface Prices {
   last_date: string | null;
 }
 
+export interface Indicator {
+  name: string;
+  label: string;
+  params: Record<string, number>;
+  reference: string;
+  lines: Record<string, (number | null)[]>;
+  first_valid: string | null;
+  stable_from: string | null;
+  latest: Record<string, number | null>;
+  latest_stable: boolean;
+  reason: string | null;
+}
+
+export interface Technical {
+  titolo: string;
+  as_of: string;
+  fonte: string;
+  valuta: string;
+  base_prezzi: string;
+  benchmark: { id: string; fonte: string } | null;
+  qualita_serie: { score: number; coverage: number; factors: Record<string, number>; reasons: string[] };
+  regola_tempi: string;
+  avvisi: string[];
+  dates: string[];
+  close: number[];
+  indicators: Indicator[];
+}
+
 export interface DcfResult {
   value_per_share: number;
   enterprise_value: number;
@@ -242,6 +270,8 @@ export const api = {
   watchlist: () => call<WatchItem[]>("/watchlist"),
   prices: (id: string, days = 730, asOf?: string) =>
     call<Prices>(`/instruments/${encodeURIComponent(id)}/prices${q({ days, as_of: asOf })}`),
+  technical: (id: string, asOf?: string) =>
+    call<Technical>(`/instruments/${encodeURIComponent(id)}/technical${q({ as_of: asOf })}`),
   fundamentals: (id: string, asOf?: string) =>
     call<Fundamentals>(`/instruments/${encodeURIComponent(id)}/fundamentals${q({ as_of: asOf })}`),
   valuate: (id: string, asOf?: string, erp?: number) =>

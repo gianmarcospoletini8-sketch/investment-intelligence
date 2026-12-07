@@ -134,3 +134,23 @@ def test_repository_helpers(loaded: Repository) -> None:
     assert loaded.source_tier("nessuna") is None
     counts = loaded.bar_reconciliation("EXMPL", "tiingo", DAYS[0], DAYS[-1], AS_OF)
     assert counts == {"agreed": len(DAYS)}
+
+
+def test_technical_report(loaded: Repository) -> None:
+    from iip.analysis.technical import technical_report
+    from iip.core.watchlist import WatchedInstrument, Watchlist
+
+    wl = Watchlist(
+        instruments=[
+            WatchedInstrument(
+                id="EXMPL", currency="USD", sources={"tiingo": "EXMPL"}, benchmark="BENCH"
+            )
+        ]
+    )
+    rep = technical_report(loaded, wl, "EXMPL", AS_OF)
+    assert rep["fonte"] == "tiingo" and rep["benchmark"] is None
+    assert "BENCH" in rep["indicators"][-1]["reason"]
+    sma20 = next(i for i in rep["indicators"] if i["name"] == "sma_20")
+    # prezzi rettificati per lo split: nessun salto a meta' febbraio nella media
+    assert rep["close"][0] == pytest.approx(50.0)
+    assert sma20["latest_stable"]

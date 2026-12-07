@@ -3,6 +3,7 @@
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import AnalystPanel from "@/components/AnalystPanel";
+import TechnicalView from "@/components/TechnicalView";
 import ValuationView from "@/components/ValuationView";
 import { FundamentalsView, MultiplesView, PriceChart } from "@/components/Views";
 import { ErrorNote, useLoad } from "@/components/bits";
@@ -14,6 +15,7 @@ export default function Titolo() {
   const wl = useLoad(() => api.watchlist(), []);
   const item = wl.data?.find((w) => w.id === id);
   const prices = useLoad(() => api.prices(id, 730, asOf || undefined), [id, asOf]);
+  const tech = useLoad(() => api.technical(id, asOf || undefined), [id, asOf]);
   const [fund, setFund] = useState<Awaited<ReturnType<typeof api.fundamentals>> | null>(null);
   const [val, setVal] = useState<Valuation | null>(null);
   const [comp, setComp] = useState<Comparables | null>(null);
@@ -71,6 +73,16 @@ export default function Titolo() {
         <h2>Prezzo</h2>
         <ErrorNote error={prices.error} />
         {prices.data ? <PriceChart p={prices.data} /> : <p className="muted small">Caricamento...</p>}
+      </section>
+
+      <section className="card">
+        <h2>Analisi tecnica</h2>
+        <p className="small muted">
+          Indicatori calcolati con le formule degli autori su prezzi rettificati per gli split, solo con i dati noti alla
+          data. Descrivono l&apos;andamento del prezzo: non sono un consiglio di acquisto o vendita.
+        </p>
+        <ErrorNote error={tech.error} />
+        {tech.data ? <TechnicalView t={tech.data} /> : !tech.error ? <p className="muted small">Caricamento...</p> : null}
       </section>
 
       {item && !item.valutabile ? (
