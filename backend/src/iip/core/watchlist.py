@@ -30,12 +30,23 @@ class WatchedInstrument(BaseModel):
     # Fase 3.4: codice ISIN per collegare gli eventi di quotazione (ESMA FIRDS) e per le
     # imposte sulle transazioni (paese dell'emittente = prime due lettere).
     isin: str | None = None
+    # Emittenti europei che depositano anche alla SEC il bilancio annuale (modulo 20-F):
+    # CIK i cui dati SEC vengono salvati sotto 'subject' (stessa societa'), come seconda
+    # fonte ufficiale del bilancio e per le azioni in circolazione della copertina (ADR 0018).
+    sec_cik: str | None = None
 
     @field_validator("isin")
     @classmethod
     def _isin(cls, v: str | None) -> str | None:
         if v is not None and not re.fullmatch(r"[A-Z]{2}[A-Z0-9]{9}[0-9]", v):
             raise ValueError(f"ISIN non valido: {v!r}")
+        return v
+
+    @field_validator("sec_cik")
+    @classmethod
+    def _cik(cls, v: str | None) -> str | None:
+        if v is not None and not re.fullmatch(r"CIK\d{10}", v):
+            raise ValueError(f"CIK non valido (formato CIK0000000000): {v!r}")
         return v
 
     @field_validator("currency")
@@ -54,6 +65,10 @@ class Watchlist(BaseModel):
     esef_leis: list[str] = Field(default_factory=list)
     # Scadenze della curva BCE AAA da scaricare (tasso privo di rischio in euro).
     ecb_yield_maturities: list[str] = Field(default_factory=lambda: ["10Y"])
+
+    def sec_links(self) -> dict[str, str]:
+        """CIK SEC (formato CIK0000000000) -> subject sotto cui salvarne i fatti."""
+        return {i.sec_cik: i.subject for i in self.instruments if i.sec_cik and i.subject}
 
     def instrument(self, instrument_id: str) -> WatchedInstrument | None:
         return next((i for i in self.instruments if i.id == instrument_id), None)

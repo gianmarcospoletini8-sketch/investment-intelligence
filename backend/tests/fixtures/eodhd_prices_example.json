@@ -1,0 +1,5 @@
+[
+  {"date": "2026-11-02", "open": 100.0, "high": 102.0, "low": 99.5, "close": 101.0, "adjusted_close": 99.8, "volume": 120000},
+  {"date": "2026-11-03", "open": 101.0, "high": 103.0, "low": 100.0, "close": 102.5, "adjusted_close": 101.3, "volume": 98000},
+  {"date": "2026-11-04", "open": 102.0, "high": 102.0, "low": 101.0, "adjusted_close": 101.0, "volume": 50000}
+]

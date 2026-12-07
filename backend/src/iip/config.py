@@ -13,7 +13,7 @@ DEFAULT_ROUTING: dict[Domain, list[str]] = {
     Domain.FUNDAMENTALS_US: ["sec_edgar"],
     Domain.FUNDAMENTALS_EU: ["xbrl_filings"],
     Domain.PRICES_US: ["tiingo", "stooq", "yfinance"],
-    Domain.PRICES_EU: ["stooq", "yfinance"],
+    Domain.PRICES_EU: ["stooq", "yfinance", "eodhd"],
     Domain.MACRO_US: ["fred"],
     Domain.MACRO_EU: ["ecb_yc"],
     Domain.FX: ["ecb_exr"],
@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     fred_api_key: str = ""
     tiingo_token: str = ""
     stooq_api_key: str = ""
+    # EODHD (piano gratuito): seconda fonte per i prezzi europei.
+    eodhd_api_key: str = ""
     # Nome del parametro della chiave Stooq: da verificare al primo avvio reale.
     stooq_key_param: str = "apikey"
     # Tipo di rettifica dei prezzi Stooq: 'unknown' finche' `iip check-sources` non lo verifica.

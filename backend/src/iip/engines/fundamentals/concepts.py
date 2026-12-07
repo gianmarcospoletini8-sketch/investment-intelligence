@@ -28,6 +28,7 @@ class Item(StrEnum):
     PRETAX_INCOME = "pretax_income"
     INCOME_TAX = "income_tax"
     NET_INCOME = "net_income"  # attribuibile agli azionisti della capogruppo
+    PROFIT_TOTAL = "profit_total"  # utile netto consolidato, incluse le minoranze
     EPS_DILUTED = "eps_diluted"
     SHARES_DILUTED = "shares_diluted"  # media ponderata dell'esercizio
     # Stato patrimoniale (istante)
@@ -125,6 +126,14 @@ REPORTED: tuple[ItemDef, ...] = (
             (
                 "ifrs-full:DepreciationAmortisationAndImpairmentLossReversalOfImpairmentLossRecognisedInProfitOrLoss",
             ),
+            # Es. TotalEnergies: rettifica del rendiconto finanziario, svalutazioni incluse.
+            (
+                "ifrs-full:AdjustmentsForDepreciationAndAmortisationExpenseAndImpairmentLossReversalOfImpairmentLossRecognisedInProfitOrLoss",
+            ),
+            # Voce propria di TotalEnergies (conto economico), vedi EXTENSIONS.
+            (
+                "tot:DepreciationAmortisationAndImpairmentLossReversalOfImpairmentLossRecognisedInProfitOrLossTangibleAssetsAndMineralInterests",
+            ),
         ),
     ),
     ItemDef(
@@ -160,12 +169,11 @@ REPORTED: tuple[ItemDef, ...] = (
         Item.NET_INCOME,
         D,
         M,
-        _one(
-            "us-gaap:NetIncomeLoss",
-            "ifrs-full:ProfitLossAttributableToOwnersOfParent",
-            "ifrs-full:ProfitLoss",
-        ),
+        # Se manca la quota della capogruppo si usa l'utile consolidato (PROFIT_TOTAL,
+        # vedi statements._add_derived).
+        _one("us-gaap:NetIncomeLoss", "ifrs-full:ProfitLossAttributableToOwnersOfParent"),
     ),
+    ItemDef(Item.PROFIT_TOTAL, D, M, _one("us-gaap:ProfitLoss", "ifrs-full:ProfitLoss")),
     ItemDef(
         Item.EPS_DILUTED,
         D,
@@ -285,6 +293,8 @@ REPORTED: tuple[ItemDef, ...] = (
             "us-gaap:PaymentsToAcquireProductiveAssets",
             "ifrs-full:PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities",
             "ifrs-full:PurchaseOfPropertyPlantAndEquipment",
+            # Voce propria di TotalEnergies, vedi EXTENSIONS.
+            "tot:PurchaseOfPropertyPlantAndEquipmentAndIntangibleAssets",
         ),
     ),
     ItemDef(
@@ -309,6 +319,25 @@ REPORTED: tuple[ItemDef, ...] = (
 )
 
 BY_ITEM = {d.item: d for d in REPORTED}
+
+# Voci proprie delle societa' (estensioni ESEF) usate nella mappa. Regole (ADR 0018):
+# 1) si mappa un'estensione solo se la societa' non riporta il concetto standard per quella
+#    voce: e' sempre l'ultimo candidato;
+# 2) il nome e la posizione nel bilancio devono indicare la stessa grandezza economica, al
+#    massimo piu' ampia, e la differenza va scritta qui;
+# 3) la voce risultante porta la nota "voce propria della societa'" ed e' verificabile sul
+#    deposito (concetto e riferimento restano nella LineValue).
+EXTENSIONS: dict[str, str] = {
+    "tot:PurchaseOfPropertyPlantAndEquipmentAndIntangibleAssets": (
+        "investimenti in impianti e beni immateriali (TotalEnergies): include i beni "
+        "immateriali, quindi un po' piu' ampio del capex dei concorrenti"
+    ),
+    "tot:DepreciationAmortisationAndImpairmentLossReversalOfImpairmentLossRecognisedInProfitOrLossTangibleAssetsAndMineralInterests": (  # noqa: E501
+        "ammortamenti e svalutazioni di impianti e diritti minerari (TotalEnergies): "
+        "include le svalutazioni"
+    ),
+}
+STANDARD_PREFIXES = ("us-gaap:", "ifrs-full:", "dei:", "srt:")
 
 # Voci che per natura non possono essere negative: un valore negativo e' un'anomalia.
 NON_NEGATIVE = frozenset(

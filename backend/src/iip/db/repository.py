@@ -81,13 +81,42 @@ class Repository:
             added += len(self.s.execute(stmt).all())
         return added
 
-    def bar_date_range(self, instrument: str) -> tuple[date | None, date | None]:
-        """Primo e ultimo giorno di borsa salvati per lo strumento, da qualunque fonte."""
+    def bar_date_range(
+        self, instrument: str, source_id: str | None = None
+    ) -> tuple[date | None, date | None]:
+        """Primo e ultimo giorno di borsa salvati per lo strumento, da qualunque fonte o da
+        una sola (``source_id``)."""
         stmt = select(func.min(PriceBarRow.trade_date), func.max(PriceBarRow.trade_date)).where(
             PriceBarRow.instrument == instrument
         )
+        if source_id is not None:
+            stmt = stmt.where(PriceBarRow.source_id == source_id)
         first, last = self.s.execute(stmt).one()
         return first, last
+
+    def latest_bars_with_status(
+        self, instrument: str, source_id: str, days: Iterable[date]
+    ) -> dict[date, tuple[PriceBar, str]]:
+        """Per i giorni indicati, l'ultima versione salvata della fonte con il suo esito del
+        confronto ('agreed', 'single_source', 'disputed'; l'archivio 'unchecked' escluso).
+        Serve a confermare a posteriori i prezzi gia' salvati quando arriva una seconda
+        fonte (ADR 0018)."""
+        wanted = sorted(set(days))
+        if not wanted:
+            return {}
+        sql = text(
+            """
+            SELECT DISTINCT ON (trade_date)
+                   instrument, trade_date, open, high, low, close, volume, currency, nature,
+                   source_id, source_ref, known_at, retrieved_at, adjustment, reconciliation
+              FROM price_bar
+             WHERE instrument = :instrument AND source_id = :source
+               AND trade_date = ANY(:days) AND reconciliation <> 'unchecked'
+             ORDER BY trade_date, known_at DESC
+            """
+        )
+        params = {"instrument": instrument, "source": source_id, "days": wanted}
+        return {r.trade_date: (_bar(r), r.reconciliation) for r in self.s.execute(sql, params)}
 
     def fact_end_range(self, subject: str, metric: str) -> tuple[date | None, date | None]:
         """Fine del primo e dell'ultimo periodo salvati per una serie di fatti."""
@@ -298,18 +327,24 @@ class Repository:
         self, instrument: str, start: date, end: date, as_of: datetime
     ) -> dict[str, list[PriceBar]]:
         """Barre validate (concordi o da fonte singola, non l'archivio 'unchecked') note a
-        ``as_of``, per fonte, in ordine di data. Per ogni giorno l'ultima versione nota."""
+        ``as_of``, per fonte, in ordine di data. Per ogni giorno l'ultima versione nota: se
+        l'ultima versione e' 'disputed' (smentita a posteriori da una seconda fonte) il
+        giorno manca."""
         if as_of.tzinfo is None:
             raise ValueError("as_of deve avere un fuso orario")
         sql = text(
             """
-            SELECT DISTINCT ON (source_id, trade_date)
-                   instrument, trade_date, open, high, low, close, volume, currency, nature,
-                   source_id, source_ref, known_at, retrieved_at, adjustment
-              FROM price_bar
-             WHERE instrument = :instrument AND trade_date BETWEEN :start AND :end
-               AND known_at <= :as_of AND reconciliation IN ('agreed', 'single_source')
-             ORDER BY source_id, trade_date, known_at DESC
+            SELECT * FROM (
+                SELECT DISTINCT ON (source_id, trade_date)
+                       instrument, trade_date, open, high, low, close, volume, currency, nature,
+                       source_id, source_ref, known_at, retrieved_at, adjustment, reconciliation
+                  FROM price_bar
+                 WHERE instrument = :instrument AND trade_date BETWEEN :start AND :end
+                   AND known_at <= :as_of AND reconciliation <> 'unchecked'
+                 ORDER BY source_id, trade_date, known_at DESC
+            ) t
+             WHERE reconciliation IN ('agreed', 'single_source')
+             ORDER BY source_id, trade_date
             """
         )
         out: dict[str, list[PriceBar]] = {}
@@ -360,6 +395,7 @@ class Repository:
                   FROM price_bar
                  WHERE instrument = :instrument AND source_id = :source
                    AND trade_date BETWEEN :start AND :end AND known_at <= :as_of
+                   AND reconciliation <> 'unchecked'
                  ORDER BY trade_date, known_at DESC
             ) t GROUP BY reconciliation
             """
