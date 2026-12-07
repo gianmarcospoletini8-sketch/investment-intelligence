@@ -19,6 +19,7 @@ from iip.core.provenance import Nature, Provenance
 from iip.dal.adapters import (
     ecb_fx,
     ecb_yc,
+    eodhd,
     esef,
     esma_firds,
     fred,
@@ -99,6 +100,8 @@ def ingest_prices(
             kwargs: dict[str, Any] = {"instrument": item.id}
             if source_id == "stooq":
                 kwargs["currency"] = item.stooq_currency or item.currency
+            elif source_id == "eodhd":
+                kwargs["currency"] = item.currency
             res = adapter.daily_bars(symbol, start, end, **kwargs)  # type: ignore[attr-defined]
         except ProviderError as exc:
             errors[source_id] = str(exc)
@@ -149,7 +152,7 @@ def build_jobs(
     jobs: list[JobSpec] = []
     disabled: list[str] = []
     infos = [ecb_fx.INFO, ecb_yc.INFO, esef.INFO, esma_firds.INFO, fred.INFO, sec_edgar.INFO]
-    infos += [sec_listings.INFO, stooq.INFO, tiingo.INFO, yahoo.INFO, french.INFO]
+    infos += [sec_listings.INFO, stooq.INFO, tiingo.INFO, yahoo.INFO, french.INFO, eodhd.INFO]
 
     def with_repo(
         fn: Callable[[Repository, date], dict[str, Any]],
@@ -197,6 +200,10 @@ def build_jobs(
         price_adapters["tiingo"] = tiingo.TiingoAdapter(settings.tiingo_token)
     else:
         disabled.append("tiingo: IIP_TIINGO_TOKEN mancante")
+    if settings.eodhd_api_key:
+        price_adapters["eodhd"] = eodhd.EodhdAdapter(settings.eodhd_api_key)
+    else:
+        disabled.append("eodhd: IIP_EODHD_API_KEY mancante (seconda fonte prezzi europei)")
     if settings.stooq_api_key:
         price_adapters["stooq"] = stooq.StooqAdapter(
             settings.stooq_api_key,

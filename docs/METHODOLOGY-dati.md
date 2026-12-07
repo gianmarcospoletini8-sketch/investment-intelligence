@@ -27,6 +27,7 @@ incomplete; le tabelle sono di sola aggiunta (un trigger blocca UPDATE e DELETE)
 | BCE tassi di riferimento | ore 16:00 di Francoforte del giorno del fixing | orario di pubblicazione dichiarato dalla BCE |
 | Prezzi giornalieri USA | inizio del giorno successivo alla seduta, ora di New York | il prezzo di chiusura e' noto solo a fine seduta |
 | Prezzi giornalieri Stooq | inizio del giorno successivo alla seduta, ora di Francoforte | idem |
+| Prezzi giornalieri Yahoo ed EODHD (Europa) | inizio del giorno successivo alla seduta, ora di New York (prudente: dopo la chiusura europea) | idem; EODHD gratuito copre solo l'ultimo anno ed e' la seconda fonte di conferma |
 | Bilanci ESEF | data di pubblicazione se l'indice la fornisce, altrimenti data di aggiunta a filings.xbrl.org (stimata, `known_at_is_estimated = true`) | la data di aggiunta e' successiva o uguale al deposito: prudente |
 | ESMA FIRDS | inizio del giorno successivo alla pubblicazione del file | le date di ammissione e cessazione sono note solo da quel file |
 | Delisting SEC (moduli 25, 25-NSE) | inizio del giorno successivo al deposito | |

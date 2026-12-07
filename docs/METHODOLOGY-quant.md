@@ -53,7 +53,7 @@ q = fonte x copertura x rettifica x buchi x aggiornamento, in [0, 1].
 
 | Fattore | Valore |
 | --- | --- |
-| fonte | punteggio di `METHODOLOGY-dati.md` (natura observed; concordanza 2 se almeno meta' dei giorni e' confermata da un'altra fonte) |
+| fonte | punteggio di `METHODOLOGY-dati.md` (natura observed; concordanza 2 se almeno meta' dei giorni dell'ultimo anno e' confermata da un'altra fonte: e' il periodo che alimenta prezzo, momentum e volatilita', e l'unico coperto da EODHD gratuito per l'Europa; il backtest misura invece la conferma su tutto il periodo) |
 | copertura | min(1, sedute / giorni feriali / 0,95) |
 | rettifica | grezzi 1,0; rettificati per split 0,9; per split e dividendi 0,85 |
 | buchi | 1 - rendimenti esclusi / rendimenti |

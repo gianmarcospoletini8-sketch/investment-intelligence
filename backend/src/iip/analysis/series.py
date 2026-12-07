@@ -21,6 +21,10 @@ from iip.engines.series.returns import ReturnKind, ReturnSeries, build_return_se
 # Quota di giorni confermati da una seconda fonte oltre la quale la serie conta come
 # verificata da due fonti nel punteggio di qualita'.
 AGREED_SHARE = 0.5
+# La conferma si misura sull'ultimo anno della serie: e' il periodo che alimenta prezzo,
+# momentum 12-1 e volatilita', ed e' l'unico che una seconda fonte gratuita come EODHD
+# (1 anno di storico) puo' coprire. Gli anni prima restano a una fonte e lo si dice.
+AGREEMENT_WINDOW_DAYS = 365
 
 
 def choose_source(
@@ -56,7 +60,8 @@ def load_series(
     source, notes = choose_source(bars, prefs)
     if source is None:
         raise ValueError(f"nessun prezzo validato e utilizzabile per {instrument} alla data")
-    recon = repo.bar_reconciliation(instrument, source, start, end, as_of)
+    recent = max(start, end - timedelta(days=AGREEMENT_WINDOW_DAYS))
+    recon = repo.bar_reconciliation(instrument, source, recent, end, as_of)
     days = sum(recon.values()) or 1
     agreeing = 2 if recon.get("agreed", 0) / days >= AGREED_SHARE else 1
     tier = repo.source_tier(source) or SourceTier.UNOFFICIAL
@@ -68,7 +73,10 @@ def load_series(
         agreeing_sources=agreeing,
     )
     if agreeing == 1:
-        notes.append(f"giorni confermati da una seconda fonte: {recon.get('agreed', 0)} su {days}")
+        notes.append(
+            f"giorni dell'ultimo anno confermati da una seconda fonte: "
+            f"{recon.get('agreed', 0)} su {days}"
+        )
     return series, notes
 
 

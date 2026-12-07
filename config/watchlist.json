@@ -215,7 +215,8 @@
       "currency": "EUR",
       "sources": {
         "stooq": "sap.de",
-        "yfinance": "SAP.DE"
+        "yfinance": "SAP.DE",
+        "eodhd": "SAP.XETRA"
       },
       "subject": "CIK0001000184",
       "benchmark": "EXSA",
@@ -233,7 +234,8 @@
       "id": "ASML",
       "currency": "EUR",
       "sources": {
-        "yfinance": "ASML.AS"
+        "yfinance": "ASML.AS",
+        "eodhd": "ASML.AS"
       },
       "subject": "LEI:724500Y6DUVHQD6OXN27",
       "benchmark": "EXSA",
@@ -252,7 +254,8 @@
       "currency": "EUR",
       "sources": {
         "stooq": "eni.it",
-        "yfinance": "ENI.MI"
+        "yfinance": "ENI.MI",
+        "eodhd": "ENI.MI"
       },
       "subject": "LEI:BUCRF72VH5RBN7X3VL35",
       "benchmark": "EXSA",
@@ -269,7 +272,8 @@
       "id": "TTE",
       "currency": "EUR",
       "sources": {
-        "yfinance": "TTE.PA"
+        "yfinance": "TTE.PA",
+        "eodhd": "TTE.PA"
       },
       "subject": "LEI:529900S21EQ1BO4ESM68",
       "benchmark": "EXSA",
@@ -296,7 +300,8 @@
       "currency": "EUR",
       "sources": {
         "stooq": "exsa.de",
-        "yfinance": "EXSA.DE"
+        "yfinance": "EXSA.DE",
+        "eodhd": "EXSA.XETRA"
       }
     }
   ],

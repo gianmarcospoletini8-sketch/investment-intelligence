@@ -8,10 +8,10 @@ import respx
 from iip.core.periods import PeriodType
 from iip.core.provenance import Nature
 from iip.core.units import UnitKind
-from iip.dal.adapters import ecb_fx, fred, sec_edgar, tiingo
+from iip.dal.adapters import ecb_fx, eodhd, fred, sec_edgar, tiingo
 from iip.dal.contracts import FundamentalsProvider, ProviderError
 from iip.dal.http import SourceClient
-from iip.dal.models import CorporateActionKind
+from iip.dal.models import CorporateActionKind, PriceAdjustment
 from tests.conftest import FIXED_NOW, FIXTURES, load_json
 
 
@@ -208,6 +208,33 @@ class TestTiingo:
         )
         a.daily_bars("EXMPL", date(2026, 11, 1), date(2026, 12, 2))
         assert route.calls.last.request.headers["Authorization"] == "Token secret"
+
+
+class TestEodhd:
+    def test_parse_raw_close(self, clock: object) -> None:
+        rows = load_json("eodhd_prices_example.json")
+        res = eodhd.parse_prices("SAP", "SAP.XETRA", rows, "EUR", clock)  # type: ignore[arg-type]
+        assert len(res.bars) == 2 and len(res.quarantined) == 1  # riga senza 'close'
+        b = res.bars[0]
+        assert b.close == Decimal("101.0")  # 'close' come scambiato, non 'adjusted_close'
+        assert b.adjustment is PriceAdjustment.RAW and b.currency == "EUR"
+        assert b.instrument == "SAP" and b.provenance.source_ref == "SAP.XETRA 2026-11-02"
+
+    @respx.mock
+    def test_free_plan_asks_one_year_at_most(self, clock: object) -> None:
+        route = respx.get("https://eodhd.com/api/eod/SAP.XETRA").mock(
+            return_value=httpx.Response(200, json=load_json("eodhd_prices_example.json"))
+        )
+        a = eodhd.EodhdAdapter("secret", client=fast_client("eodhd"), clock=clock)  # type: ignore[arg-type]
+        res = a.daily_bars("SAP.XETRA", date(2021, 12, 1), date(2026, 12, 2), instrument="SAP")
+        params = route.calls.last.request.url.params
+        assert params["from"] == "2025-12-02" and params["to"] == "2026-12-02"
+        assert params["api_token"] == "secret" and params["fmt"] == "json"  # noqa: S105
+        assert len(res.bars) == 2
+
+    def test_requires_key(self) -> None:
+        with pytest.raises(ValueError):
+            eodhd.EodhdAdapter("")
 
 
 class TestHttpClient:
