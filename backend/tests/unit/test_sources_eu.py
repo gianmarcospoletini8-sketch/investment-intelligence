@@ -123,13 +123,13 @@ class TestEsef:
     def test_entity_prefix_from_namespaces(self, clock: object) -> None:
         # formato reale OIM: QName con prefisso dichiarato in documentInfo.namespaces
         doc = {
-            "documentInfo": {"namespaces": {"lei": "http://standards.iso.org/iso/17442"}},
+            "documentInfo": {"namespaces": {"scheme": "http://standards.iso.org/iso/17442"}},
             "facts": {
                 "f1": {
                     "value": "100",
                     "dimensions": {
                         "concept": "ifrs-full:Revenue",
-                        "entity": "lei:BUCRF72VH5RBN7X3VL35",
+                        "entity": "scheme:BUCRF72VH5RBN7X3VL35",  # come nei depositi di ENI
                         "period": "2024-01-01T00:00:00/2025-01-01T00:00:00",
                         "unit": "iso4217:EUR",
                     },
@@ -141,7 +141,7 @@ class TestEsef:
         assert not res.quarantined
         assert res.facts[0].subject == "LEI:BUCRF72VH5RBN7X3VL35"
         with pytest.raises(ValueError):
-            esef.lei_from_entity("lei:BUCRF72VH5RBN7X3VL35")  # prefisso non dichiarato
+            esef.lei_from_entity("scheme:BUCRF72VH5RBN7X3VL35")  # prefisso non dichiarato
 
     def test_filing_dates(self) -> None:
         assert esef._filing_dates({"published": "2025-04-01T10:00:00Z"})[1] is False
