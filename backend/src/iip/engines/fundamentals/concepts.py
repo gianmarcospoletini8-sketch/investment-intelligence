@@ -281,6 +281,8 @@ REPORTED: tuple[ItemDef, ...] = (
         M,
         _one(
             "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment",
+            # Es. Nvidia e Chevron: investimenti totali (impianti e, per Nvidia, beni immateriali).
+            "us-gaap:PaymentsToAcquireProductiveAssets",
             "ifrs-full:PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities",
             "ifrs-full:PurchaseOfPropertyPlantAndEquipment",
         ),
