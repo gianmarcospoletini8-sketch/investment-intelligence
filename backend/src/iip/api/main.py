@@ -169,6 +169,21 @@ def series(
         raise HTTPException(422, f"serie non disponibile: {exc}") from exc
 
 
+@app.get("/api/v1/instruments/{instrument}/technical")
+def technical(
+    instrument: str,
+    session: SessionDep,
+    wl: WatchlistDep,
+    as_of: AsOf = None,
+    years: Annotated[int, Query(ge=1, le=20)] = 3,
+) -> dict[str, Any]:
+    """Indicatori tecnici (Wilder, Appel, Bollinger, Lane, Granville) con i dati noti."""
+    try:
+        return reports.technical(session, wl, instrument, _as_of(as_of), years)
+    except ValueError as exc:
+        raise HTTPException(422, f"analisi tecnica non disponibile: {exc}") from exc
+
+
 def _subject(wl: Watchlist, instrument: str) -> str:
     item = wl.instrument(instrument)
     if item is None:

@@ -89,3 +89,33 @@ x chiusura grezza di T.
 - Azioni piu' vecchie di 200 giorni: segnalato.
 - Prezzo rettificato per split accettato solo se scaricato entro 10 giorni dalla seduta;
   prezzo rettificato per dividendi o a rettifica sconosciuta: valore assente con il motivo.
+
+## 4. Analisi tecnica (Fase 3.2, ADR 0014)
+
+Codice: `backend/src/iip/engines/technical/`. Test: `tests/unit/test_technical.py`.
+
+Prezzi: OHLCV rettificati per split (scala dell'ultima seduta). Se la fonte fornisce solo
+prezzi rettificati anche per i dividendi, si usano quelli e si dichiara.
+
+| Indicatore | Formula | Assestamento |
+| --- | --- | --- |
+| SMA n (20, 50, 200) | media delle ultime n chiusure | n |
+| EMA n (12, 26) | E_t = a x C_t + (1 - a) x E_(t-1), a = 2/(n+1), seme = SMA dei primi n | 3n |
+| RSI 14 (Wilder) | 100 - 100 / (1 + RS), RS = media di Wilder dei rialzi / dei ribassi (a = 1/n); seme = media semplice delle prime 14 variazioni | 3n |
+| MACD 12-26-9 (Appel) | linea = EMA12 - EMA26; segnale = EMA9 della linea; istogramma = differenza | 3 x 26 + 9 |
+| Bollinger 20, 2 | SMA20 +/- 2 x deviazione standard della popolazione (divisore n) | n |
+| ATR 14 (Wilder) | media di Wilder del true range max(H-L, abs(H-C_prec), abs(L-C_prec)); primo TR = H-L | 3n |
+| ADX 14 (Wilder) | +DM/-DM di Wilder, +DI = 100 x media(+DM)/ATR, DX = 100 x abs(+DI - -DI)/(+DI + -DI), ADX = media di Wilder di DX | 3 x 2n |
+| Stocastico lento 14-3-3 (Lane) | %K grezzo = 100 x (C - min14)/(max14 - min14); %K = SMA3; %D = SMA3 di %K | n + 4 |
+| OBV (Granville) | somma del volume con il segno della variazione di chiusura | - |
+| Volatilita' storica 20, 60 | deviazione campionaria dei log-rendimenti x radice di 252 | n + 1 |
+| Distanza da massimo/minimo 52 settimane | C / max(252) - 1; C / min(252) - 1 | 252 |
+| Forza relativa 52 settimane | (C_t / C_(t-252)) / (B_t / B_(t-252)) - 1, stessa valuta | 253 |
+
+Casi limite: RSI = 100 se non ci sono ribassi, 50 se non ci sono ne' rialzi ne' ribassi;
+stocastico = 50 se massimo e minimo coincidono; un valore mancante interrompe le medie
+esponenziali, che ripartono con un nuovo seme.
+
+Verifica dell'RSI sull'esempio StockCharts (QQQQ, 14 giorni): primo valore 70,46 contro 70,53
+pubblicato; la differenza viene dagli arrotondamenti a due decimali delle medie nel foglio.
+Un'implementazione indipendente in q/kdb+ ottiene 70,46414 come questa piattaforma.

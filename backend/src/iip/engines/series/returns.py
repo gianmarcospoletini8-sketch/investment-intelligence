@@ -365,3 +365,57 @@ def to_eur(
     if skipped:
         warnings.append(f"{skipped} rendimenti esclusi per cambio EUR/{series.currency} mancante")
     return out, warnings
+
+
+class Ohlcv(BaseModel):
+    """Prezzi giornalieri rettificati per gli split (scala dell'ultima seduta), per l'analisi
+    tecnica. Valori mancanti della fonte restano None; il volume e' moltiplicato per lo
+    stesso rapporto con cui il prezzo e' diviso, cosi' il controvalore non cambia."""
+
+    model_config = ConfigDict(frozen=True)
+
+    dates: tuple[date, ...]
+    open: tuple[float | None, ...]
+    high: tuple[float | None, ...]
+    low: tuple[float | None, ...]
+    close: tuple[float, ...]
+    volume: tuple[float | None, ...]
+    basis: ReturnKind  # PRICE di norma; TOTAL se la fonte da' solo prezzi con dividendi
+
+
+def adjusted_ohlcv(series: ReturnSeries, bars: Sequence[PriceBar]) -> Ohlcv:
+    """Applica a apertura, massimo, minimo e volume lo stesso fattore della chiusura."""
+    basis = (
+        ReturnKind.TOTAL
+        if series.adjustment is PriceAdjustment.SPLIT_DIVIDEND
+        else ReturnKind.PRICE
+    )
+    levels = dict(series.levels(basis))
+    by_day = {
+        b.trade_date: b
+        for b in sorted(bars, key=lambda b: b.provenance.known_at)
+        if b.provenance.source_id == series.source_id and b.provenance.known_at <= series.as_of
+    }
+    out: dict[str, list[float | None]] = {k: [] for k in ("open", "high", "low", "volume")}
+    closes: list[float] = []
+    dates: list[date] = []
+    for p in series.points:
+        b = by_day.get(p.trade_date)
+        level = levels[p.trade_date]
+        factor = level / p.close
+        dates.append(p.trade_date)
+        closes.append(level)
+        for k in ("open", "high", "low"):
+            v = getattr(b, k) if b is not None else None
+            out[k].append(float(v) * factor if v is not None else None)
+        vol = b.volume if b is not None else None
+        out["volume"].append(float(vol) / factor if vol is not None else None)
+    return Ohlcv(
+        dates=tuple(dates),
+        open=tuple(out["open"]),
+        high=tuple(out["high"]),
+        low=tuple(out["low"]),
+        close=tuple(closes),
+        volume=tuple(out["volume"]),
+        basis=basis,
+    )
