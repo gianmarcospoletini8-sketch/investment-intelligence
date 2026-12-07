@@ -56,11 +56,20 @@ def _store(repo: Repository, res: FetchResult) -> dict[str, int]:
     }
 
 
-def fetch_start(last: date | None, day: date, history_years: int) -> date:
-    """Primo giorno da scaricare: il giorno dopo l'ultimo salvato oppure, se non c'e' ancora
-    niente, ``history_years`` anni prima (cosi' la prima esecuzione carica lo storico)."""
-    if last is None:
-        return day - timedelta(days=round(365.25 * history_years))
+# Tolleranza sull'inizio dello storico: fine settimana, festivi, primo giorno di quotazione.
+HISTORY_TOLERANCE = timedelta(days=31)
+
+
+def fetch_start(stored: tuple[date | None, date | None], day: date, history_years: int) -> date:
+    """Primo giorno da scaricare, dato il primo e l'ultimo giorno gia' salvati.
+
+    Se lo storico salvato non arriva indietro di ``history_years`` anni (prima esecuzione, o
+    solo pochi giorni salvati da una versione precedente) si riscarica tutto il periodo: i
+    giorni gia' presenti vengono ignorati dal database. Altrimenti solo i giorni nuovi."""
+    first, last = stored
+    target = day - timedelta(days=round(365.25 * history_years))
+    if first is None or last is None or first > target + HISTORY_TOLERANCE:
+        return target
     return last + timedelta(days=1)
 
 
@@ -157,7 +166,8 @@ def build_jobs(
     def fx_job(repo: Repository, day: date) -> dict[str, Any]:
         out: dict[str, Any] = {}
         for q in watchlist.fx_quotes:
-            start = fetch_start(repo.last_fact_end(f"FX:EUR/{q}", "ecb_reference_rate"), day, years)
+            stored = repo.fact_end_range(f"FX:EUR/{q}", "ecb_reference_rate")
+            start = fetch_start(stored, day, years)
             out[q] = _store(repo, fx.rates(q, start, day)) if start <= day else "aggiornato"
         return {"quotes": out}
 
@@ -169,8 +179,8 @@ def build_jobs(
     def yc_job(repo: Repository, day: date) -> dict[str, Any]:
         out: dict[str, Any] = {}
         for m in watchlist.ecb_yield_maturities:
-            last = repo.last_fact_end(ecb_yc.SUBJECT, ecb_yc.metric_for(m))
-            start = fetch_start(last, day, years)
+            stored = repo.fact_end_range(ecb_yc.SUBJECT, ecb_yc.metric_for(m))
+            start = fetch_start(stored, day, years)
             out[m] = _store(repo, yc.spot_rates(m, start, day)) if start <= day else "aggiornato"
         return {"maturities": out}
 
@@ -194,7 +204,7 @@ def build_jobs(
     def prices_job(repo: Repository, day: date) -> dict[str, Any]:
         out = []
         for item in watchlist.instruments:
-            start = fetch_start(repo.last_bar_date(item.id), day, years)
+            start = fetch_start(repo.bar_date_range(item.id), day, years)
             if start > day:
                 out.append({"instrument": item.id, "bars": 0, "note": "aggiornato"})
                 continue
