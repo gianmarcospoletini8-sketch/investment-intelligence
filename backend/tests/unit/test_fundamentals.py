@@ -57,6 +57,85 @@ class TestStatements:
         assert debt.nature is Nature.DERIVED
         assert debt.note is not None and "us-gaap:CommercialPaper" in debt.note
 
+    def test_split_depreciation_and_amortization(self) -> None:
+        # Come Microsoft e Alphabet: ammortamenti materiali e immateriali in due voci.
+        facts = [
+            fact("us-gaap:Revenues", 2000, 2024),
+            fact("us-gaap:OperatingIncomeLoss", 500, 2024),
+            fact("us-gaap:Depreciation", 80, 2024),
+            fact("us-gaap:AmortizationOfIntangibleAssets", 20, 2024),
+        ]
+        y = build_history(facts, US, NOW).years[0]
+        assert y.get(Item.DEPRECIATION_AMORTIZATION) == Decimal(100)
+        assert y.get(Item.EBITDA) == Decimal(600)
+
+    def test_ifrs_cash_flow_depreciation(self) -> None:
+        # Come ASML: solo la rettifica nel rendiconto finanziario.
+        facts = [
+            fact("ifrs-full:Revenue", 1000, 2024, subject=EU, currency="EUR"),
+            fact(
+                "ifrs-full:ProfitLossFromOperatingActivities", 300, 2024, subject=EU, currency="EUR"
+            ),
+            fact(
+                "ifrs-full:AdjustmentsForDepreciationAndAmortisationExpense",
+                40,
+                2024,
+                subject=EU,
+                currency="EUR",
+            ),
+        ]
+        y = build_history(facts, EU, NOW).years[0]
+        assert y.get(Item.EBITDA) == Decimal(340)
+
+    def test_operating_income_estimated_when_not_reported(self) -> None:
+        # Come Exxon, Chevron, ConocoPhillips: nessuna riga di utile operativo.
+        facts = [
+            fact("us-gaap:Revenues", 5000, 2024),
+            fact(
+                "us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+                900,
+                2024,
+            ),
+            fact("us-gaap:InterestAndDebtExpense", 50, 2024),
+            fact("us-gaap:DepreciationDepletionAndAmortization", 200, 2024),
+        ]
+        y = build_history(facts, US, NOW).years[0]
+        oi = y.values[Item.OPERATING_INCOME]
+        assert oi.value == Decimal(950)
+        assert oi.nature is Nature.ESTIMATE
+        assert oi.note is not None and "stimato" in oi.note
+        assert y.get(Item.EBITDA) == Decimal(1150)
+
+    def test_reported_operating_income_is_not_replaced(self) -> None:
+        facts = [
+            fact("us-gaap:Revenues", 5000, 2024),
+            fact("us-gaap:OperatingIncomeLoss", 700, 2024),
+            fact(
+                "us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+                900,
+                2024,
+            ),
+            fact("us-gaap:InterestExpense", 50, 2024),
+        ]
+        oi = build_history(facts, US, NOW).years[0].values[Item.OPERATING_INCOME]
+        assert oi.value == Decimal(700) and oi.nature is Nature.OFFICIAL
+
+    def test_cash_including_restricted_as_fallback(self) -> None:
+        # Come Procter & Gamble: solo il totale con la cassa vincolata.
+        facts = [
+            fact("us-gaap:Revenues", 5000, 2024),
+            fact("us-gaap:DebtCurrent", 100, 2024, instant=True),
+            fact("us-gaap:LongTermDebtNoncurrent", 400, 2024, instant=True),
+            fact(
+                "us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
+                150,
+                2024,
+                instant=True,
+            ),
+        ]
+        y = build_history(facts, US, NOW).years[0]
+        assert y.get(Item.NET_DEBT) == Decimal(350)
+
     def test_candidate_priority(self) -> None:
         facts = us_year(2024) + [
             fact("us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax", 999, 2024)
