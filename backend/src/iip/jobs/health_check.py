@@ -39,7 +39,7 @@ def collect(
     states = []
     for spec in specs:
         latest = store.latest(spec.name)
-        status, details = latest if latest else (None, {})
+        status, details, run_date = latest if latest else (None, {}, None)
         states.append(
             JobState(
                 job=spec.name,
@@ -47,6 +47,7 @@ def collect(
                 last_ok=store.last_ok(spec.name),
                 last_error=str(details.get("error", "")) or None,
                 weekdays_only=spec.weekdays_only,
+                last_run_date=run_date,
             )
         )
     backup_active = any(s.name == "backup" for s in specs)

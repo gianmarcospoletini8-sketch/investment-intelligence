@@ -34,6 +34,7 @@ class JobState:
     last_ok: date | None
     last_error: str | None = None
     weekdays_only: bool = True
+    last_run_date: date | None = None  # giorno a cui si riferisce l'ultima esecuzione
 
 
 @dataclass
@@ -78,7 +79,7 @@ def check_health(
     disabled: Iterable[str] = (),
     backup_names: Iterable[str] | None = None,
     disputed_prices: int = 0,
-    new_quarantine: int = 0,
+    new_quarantine: dict[str, int] | None = None,
     copy_names: Iterable[str] | None = None,
 ) -> HealthReport:
     """``today`` e' la data italiana del controllo. ``backup_names`` None = job di backup non
@@ -98,7 +99,12 @@ def check_health(
             else:
                 rep.problems.append(f"{js.job}: mai eseguito")
             continue
-        if js.last_status == "failed":
+        # Un errore seguito (o preceduto, per lo stesso giorno) da un'esecuzione riuscita
+        # non e' un problema: il dato di quel giorno c'e'.
+        failed_open = js.last_status == "failed" and (
+            js.last_run_date is None or js.last_ok < js.last_run_date
+        )
+        if failed_open:
             rep.problems.append(
                 f"{js.job}: ultima esecuzione fallita ({_short(js.last_error or '')})"
             )
@@ -123,8 +129,12 @@ def check_health(
             "esclusi dai calcoli, da guardare"
         )
     if new_quarantine:
+        total = sum(new_quarantine.values())
+        by_source = ", ".join(
+            f"{src} {n}" for src, n in sorted(new_quarantine.items(), key=lambda x: -x[1])
+        )
         rep.warnings.append(
-            f"{new_quarantine} dati nuovi in quarantena (formato o valore sospetto)"
+            f"{total} dati nuovi in quarantena (formato o valore sospetto): {by_source}"
         )
     return rep
 
