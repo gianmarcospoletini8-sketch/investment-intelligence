@@ -90,7 +90,12 @@ L'analista AI e' facoltativo e a pagamento a consumo: per accenderlo segui
 
 ### Aggiornare a una nuova versione
 
-Dal Prompt dei comandi, nella cartella del progetto:
+Il modo piu' semplice: **doppio clic su `aggiorna.bat`** nella cartella del progetto. Scarica
+la versione nuova, ricostruisce i programmi, aggiorna le tabelle del database (i dati
+restano), riavvia tutto e mostra il controllo di salute. Se qualcosa va storto si ferma e
+lo dice.
+
+In alternativa, dal Prompt dei comandi nella cartella del progetto:
 
 ```bash
 git pull
@@ -101,7 +106,48 @@ docker compose up -d
 
 Il terzo comando aggiorna le tabelle del database senza toccare i dati gia' salvati.
 
-## 9. Backup
+## 9. Funzionamento in autonomia
+
+Con `docker compose up -d` il servizio `worker` resta acceso: aggiorna i dati appena parte
+(recuperando i giorni in cui il computer era spento) e poi ogni sera alle 23:00, backup
+compreso. Perche' lavori da solo servono due cose:
+
+1. In Docker Desktop, **Settings > General**: spunta "Start Docker Desktop when you sign in
+   to your computer". Cosi' tutto riparte da solo quando accendi il computer.
+2. Controlla che il worker sia acceso: `docker compose ps` deve mostrare `worker` con stato
+   `running` (o `Up`).
+
+Dopo ogni aggiornamento il worker fa un **controllo di salute**: dice se ogni aggiornamento
+e' riuscito, se qualcuno e' fermo o fallito, se l'ultimo backup e' recente e se ci sono
+prezzi smentiti da una seconda fonte. Per vederlo subito:
+
+```bash
+docker compose run --rm worker iip salute
+```
+
+### Avvisi su Telegram (facoltativo, gratuito)
+
+Per ricevere il controllo di salute sul telefono ogni sera:
+
+1. Su Telegram cerca **@BotFather**, scrivi `/newbot`, scegli un nome (es. "Investment
+   Intelligence di Gianmarco") e un nome utente che finisce con `bot`. BotFather risponde con
+   un **token** (una riga tipo `123456:ABC-...`). Non condividerlo con nessuno.
+2. Nel file `.env` aggiungi `IIP_TELEGRAM_BOT_TOKEN=` seguito dal token.
+3. Apri il tuo bot su Telegram (il link te lo da' BotFather) e scrivigli `ciao`.
+4. Dal Prompt dei comandi: `docker compose run --rm worker iip telegram-chat-id`. Copia la
+   riga `IIP_TELEGRAM_CHAT_ID=...` che compare nel file `.env`.
+5. Riavvia il worker e prova l'invio:
+
+```bash
+docker compose up -d
+docker compose run --rm worker iip salute --invia
+```
+
+Da quel momento arriva un messaggio dopo ogni aggiornamento. Se preferisci riceverlo solo
+quando qualcosa non va, metti `IIP_NOTIFY_MODE=problemi` nel `.env`. Se una sera non arriva
+nessun messaggio, il computer era spento o il worker e' fermo.
+
+## 10. Backup
 
 I backup cifrati finiscono nella cartella `backups/` del progetto: gli ultimi 14 giorni piu'
 il primo di ogni mese per 12 mesi. Copia periodicamente quella cartella su un disco esterno
@@ -136,6 +182,7 @@ docker compose run --rm worker iip restore /backups/<nome-file>
 | `docker compose run --rm worker iip run-jobs` | esegue subito i job dovuti |
 | `docker compose run --rm worker iip run-jobs --forza` | li esegue anche se oggi sono gia' andati (es. dopo un aggiornamento) |
 | `docker compose run --rm worker iip backup` | backup immediato |
+| `docker compose run --rm worker iip salute` | controllo di salute degli aggiornamenti automatici (aggiungere `--invia` per riceverlo anche su Telegram) |
 | `docker compose run --rm worker iip fondamentali CIK0000320193` | bilanci normalizzati e indici in JSON (aggiungere `--as-of AAAA-MM-GG` per vedere solo cio' che era noto a quella data) |
 | `docker compose run --rm worker iip valuta AAPL` | valutazione DCF Bear/Base/Bull con i dati salvati (servono bilanci, prezzi del titolo e dell'indice, tasso privo di rischio); il risultato resta registrato nel database |
 | `docker compose run --rm worker iip multipli AAPL --peers MSFT,GOOGL,META` | multipli del titolo e dei concorrenti (ognuno con `subject` nella watchlist) e valori impliciti |

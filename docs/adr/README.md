@@ -21,3 +21,4 @@
 | 0017 | [Screener con regole scritte, tre esiti e confidenza per riga](0017-screener.md) | accettata, Fase 3 |
 | 0018 | [Dati dei titoli europei: seconda fonte, conferma a posteriori e 20-F SEC](0018-dati-titoli-europei.md) | accettata |
 | 0019 | [Portafogli modello ricostruiti con il motore del backtest](0019-portafogli-modello.md) | accettata, Fase 4 |
+| 0020 | [Controllo di salute e avvisi su Telegram](0020-controllo-di-salute.md) | accettata |
