@@ -549,6 +549,45 @@ export interface StressReport {
   notes: string[];
 }
 
+export interface ConstructionProposal {
+  method: string;
+  label: string;
+  weights: {
+    instrument: string;
+    sector: string | null;
+    weight: number;
+    low: number | null;
+    high: number | null;
+    current: number;
+    risk_share: number;
+  }[];
+  cash: number;
+  volatility_annual: number;
+  var: number;
+  es: number;
+  effective_positions: number;
+  top_risk: [string, number];
+  turnover: number | null;
+  trading_cost_eur: number | null;
+  tax_eur: number | null;
+  expected_return: number | null;
+  sharpe: number | null;
+}
+
+export interface ConstructionReport {
+  start: string;
+  end: string;
+  observations: number;
+  shrinkage: number;
+  level: number;
+  title_limit: number;
+  sector_limit: number;
+  samples: number;
+  proposals: ConstructionProposal[];
+  failures: Record<string, string>;
+  notes: string[];
+}
+
 export interface Portfolio {
   calc_run_id: number;
   name: string;
@@ -582,6 +621,8 @@ export interface Portfolio {
   // assenti nei portafogli calcolati prima della Fase 4.3
   stress?: StressReport | null;
   stress_reason?: string | null;
+  costruzione?: ConstructionReport | null;
+  costruzione_reason?: string | null;
   avvisi: string[];
   avvertenza: string;
   specifica?: unknown;

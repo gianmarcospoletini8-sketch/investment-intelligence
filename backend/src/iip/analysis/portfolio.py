@@ -18,15 +18,17 @@ from iip.analysis.quant import FACTOR_NAMES, daily_risk_free
 from iip.core.watchlist import Watchlist
 from iip.dal.adapters.french import subject_for
 from iip.db.repository import Repository
-from iip.engines.backtest.data import BacktestData
+from iip.engines.backtest.data import BacktestData, ViewFactory
 from iip.engines.portfolio.build import run_portfolio
+from iip.engines.portfolio.construction import compute_construction
 from iip.engines.portfolio.spec import PortfolioSpec
 from iip.engines.portfolio.stress import compute_stress
 
 MODEL = "portafoglio"
-MODEL_VERSION = "1.1"  # 1.1: prove di stress ed esposizioni (ADR 0022)
+MODEL_VERSION = "1.2"  # 1.1: prove di stress (ADR 0022); 1.2: proposte di pesi (ADR 0023)
 NO_SECTOR = "senza settore"
 NO_COUNTRY = "paese non indicato"
+VIEW_DAYS = 30  # finestra della vista per il volume medio (costi)
 STRESS_HISTORY_DAYS = 3700  # ~10 anni di storia per crisi passate e fattori
 # Tasso a 10 anni per lo scenario sui tassi (punti percentuali), per valuta del titolo.
 TEN_YEAR = {
@@ -60,6 +62,11 @@ def _exposures(holdings: list[dict[str, Any]], cash_weight: float, key: str) -> 
     if cash_weight:
         out["liquidita' (EUR)" if key == "currency" else "liquidita'"] = cash_weight
     return dict(sorted(out.items(), key=lambda kv: -kv[1]))
+
+
+def _sector(wl: Watchlist, instrument: str) -> str | None:
+    item = wl.instrument(instrument)
+    return item.sector if item else None
 
 
 def _series(
@@ -151,6 +158,25 @@ def run(
         stress, stress_reason = None, str(e)
     out["stress"] = stress.model_dump(mode="json") if stress else None
     out["stress_reason"] = stress_reason
+    try:
+        holdings = {h["instrument"]: h for h in out["holdings"]}
+        construction, construction_reason = compute_construction(
+            data,
+            {k: holdings[k]["weight"] if k in holdings else 0.0 for k in spec.holdings},
+            out["cash_weight"],
+            result.summary.final_value_eur,
+            result.end,
+            spec.costruzione,
+            {k: _sector(wl, k) for k in spec.holdings},
+            spec.cost_model(),
+            level=spec.rischio.livello,
+            view=ViewFactory(data, VIEW_DAYS, spec.holdings).view(result.end),
+            gains={k: (h["value_eur"], h["unrealized_eur"]) for k, h in holdings.items()},
+        )
+    except ValueError as e:
+        construction, construction_reason = None, str(e)
+    out["costruzione"] = construction.model_dump(mode="json") if construction else None
+    out["costruzione_reason"] = construction_reason
     over = {
         k: v
         for k, v in out["exposures"]["settore"].items()

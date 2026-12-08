@@ -170,3 +170,43 @@ Date di chiusura del S&P 500. Altre crisi: `"stress": {"scenari": [{"nome": "...
   con prezzi in quel periodo (con 10 anni di storia, il 2008 non e' coperto).
 - Il cambio e' solo traduzione: nessun effetto sui prezzi locali.
 - Non sono previsioni ne' consulenza finanziaria.
+
+## 4. Costruzione del portafoglio (Fase 4.4, ADR 0023)
+
+### Covarianza
+Rendimenti giornalieri in euro `X` (T sedute x N titoli, ultime `finestra_sedute`),
+centrati. `S = X'X / T`, `m = tr(S) / N`, `F = m I`.
+`d2 = ||S - F||^2`, `b2 = (1/T^2) sum_t ||x_t x_t' - S||^2`, `delta = min(1, b2 / d2)`,
+`Sigma = delta F + (1 - delta) S` (Ledoit e Wolf 2004). L'intensita' `delta` e' riportata.
+
+### Metodi (somma 1, 0 <= w_i <= limite_titolo, somma per settore <= limite_settore)
+- Pesi uguali: 1/N, riportato dentro i vincoli (proiezione euclidea).
+- Inverso della volatilita': `w_i ∝ 1 / sigma_i`, proiettato dentro i vincoli.
+- Varianza minima: `min w' Sigma w`.
+- Parita' di rischio: senza vincoli attivi `y = argmin 1/2 y' Sigma y - sum (1/N) ln y_i`,
+  `w = y / sum y` (Spinu 2013): contributi `w_i (Sigma w)_i / w' Sigma w` tutti uguali a
+  1/N. Se viola i limiti: `min sum_i (w_i (Sigma w)_i / w' Sigma w - 1/N)^2` nei vincoli.
+- Massimo Sharpe: `max (w' mu - rf) / sqrt(w' Sigma w)` con `mu` = rendimenti attesi
+  dichiarati (annui, convertiti a giornalieri) e `rf` = `tasso_privo_di_rischio` (2%).
+
+### Misure per ogni proposta
+- Volatilita' annua `sqrt(252 w' Sigma w)`; VaR ed ES storici di `X w` al livello del
+  blocco `rischio`; titoli effettivi `1 / sum w_i^2`; quota di rischio massima (Euler).
+- Rotazione = `1/2 (sum |w_i - w_i^attuale| + liquidita' attuale)`.
+- Costi: per ogni titolo, ordine di `|w_i - w_i^attuale| x patrimonio` con commissioni,
+  spread per fascia di volume medio e imposta sulle transazioni (sezione 8 di
+  METHODOLOGY-quant.md). Imposta: 26% x plusvalenza latente x quota venduta.
+- Intervalli: 100 ricampionamenti a blocchi della finestra (bootstrap stazionario,
+  blocchi medi di 21 sedute), pesi ricalcolati, quantili 5% e 95%.
+
+### Nel backtest
+Strategie `inverso_volatilita`, `varianza_minima`, `parita_rischio`: a ogni data di
+ribilanciamento, covarianza Ledoit-Wolf sui rendimenti in euro delle ultime `giorni`
+sedute noti alla data (cambio BCE del giorno), limite `peso_massimo` (alzato a 1/N se
+serve), titoli con almeno l'80% della finestra.
+
+### Limiti
+- Stima sul passato recente: non e' una previsione.
+- Nessun limite di rotazione per ribilanciamento: la rotazione e i costi sono mostrati
+  per decidere.
+- Non e' consulenza finanziaria.

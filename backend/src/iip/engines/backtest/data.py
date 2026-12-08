@@ -111,6 +111,7 @@ class MarketView:
         self._inputs = inputs
         self._fx = fx
         self._series: dict[str, ReturnSeries | None] = {}
+        self._fx_table: dict[str, tuple[list[date], list[float]]] = {}
         self.errors: dict[str, str] = {}
 
     def currency(self, instrument: str) -> str:
@@ -142,6 +143,24 @@ class MarketView:
             return 1.0
         rate = fx_rate(self._fx.get(currency, ()), self.date, self.as_of)
         return 1 / rate if rate else None
+
+    def eur_per_unit_on(self, currency: str, day: date) -> float | None:
+        """Euro per unita' di valuta al cambio BCE di ``day`` (ultimo entro
+        ``FX_MAX_LAG_DAYS``) noto alla decisione."""
+        if currency == "EUR":
+            return 1.0
+        if currency not in self._fx_table:
+            by_day: dict[date, float] = {}
+            for p in sorted(self._fx.get(currency, ()), key=lambda p: (p.day, p.known_at)):
+                if p.known_at <= self.as_of:
+                    by_day[p.day] = p.per_eur
+            days = sorted(by_day)
+            self._fx_table[currency] = (days, [by_day[d] for d in days])
+        days, vals = self._fx_table[currency]
+        j = bisect_right(days, day)
+        if not j or (day - days[j - 1]).days > FX_MAX_LAG_DAYS:
+            return None
+        return 1 / vals[j - 1]
 
     def adv_eur(self, instrument: str, days: int) -> float | None:
         """Controvalore medio scambiato nelle ultime ``days`` sedute, in euro."""

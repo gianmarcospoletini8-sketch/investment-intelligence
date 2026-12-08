@@ -50,6 +50,10 @@ def test_portfolio_registered_with_exposures(loaded: tuple[Repository, Watchlist
     assert {"storico", "mercato", "cambio"} <= kinds
     assert stress["concentration"]["positions"] == 2
     assert sum(out["exposures"]["paese"].values()) == pytest.approx(1.0, abs=1e-6)
+    cons = out["costruzione"]
+    assert cons is not None, out["costruzione_reason"]
+    methods = {p["method"] for p in cons["proposals"]}
+    assert {"attuale", "pesi_uguali", "varianza_minima", "parita_rischio"} <= methods
     saved = repo.calc_run(out["calc_run_id"])
     assert saved is not None and saved.model_name == "portafoglio"
     assert saved.params["specifica"]["pesi"]["A"] == 0.3
