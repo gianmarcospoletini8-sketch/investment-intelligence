@@ -20,7 +20,13 @@ from pydantic import BaseModel, ConfigDict
 
 from iip.core.units import UnitKind
 from iip.dal.asof import facts_as_of
-from iip.dal.models import CorporateAction, CorporateActionKind, Fact, PriceAdjustment, PriceBar
+from iip.dal.models import (
+    CorporateAction,
+    Fact,
+    PriceAdjustment,
+    PriceBar,
+    unique_splits,
+)
 
 SHARE_CONCEPTS = (
     "dei:EntityCommonStockSharesOutstanding",
@@ -137,13 +143,8 @@ def market_cap(
         )
     shares_date = chosen.period.end
     factor = 1.0
-    for a in actions:
-        if (
-            a.kind is CorporateActionKind.SPLIT
-            and a.provenance.known_at <= as_of
-            and a.value > 0
-            and shares_date < a.ex_date <= bar.trade_date
-        ):
+    for a in unique_splits(x for x in actions if x.provenance.known_at <= as_of):
+        if shares_date < a.ex_date <= bar.trade_date:
             factor *= float(a.value)
     if factor != 1.0:
         warnings.append(

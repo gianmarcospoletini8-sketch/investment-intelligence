@@ -33,6 +33,11 @@ Verifica su un valore noto: split 4:1 di Apple del 31/8/2020, chiusure grezze 49
 ### Dati usati
 
 - Solo barre ed eventi con `known_at` <= data as-of, solo eventi della stessa fonte.
+  L'archivio restituisce gli eventi di ogni fonte separatamente (prima versione nota per
+  fonte): fino all'8 dicembre 2026 una sola riga per evento uguale poteva togliere a una
+  fonte il proprio split (Nvidia, 10 giugno 2024: -90% nella serie grezza di Tiingo).
+  Chi usa gli split di tutte le fonti (capitalizzazione, chiusure rettificate per il beta)
+  li conta una volta per data di stacco.
 - Una sola fonte, una sola valuta, una sola rettifica per serie.
 - Dividendi in valuta diversa dal prezzo: non sommati, segnalati.
 - Fonte scelta: la prima delle preferenze della watchlist con rettifica nota.

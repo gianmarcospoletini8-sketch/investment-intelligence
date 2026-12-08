@@ -13,7 +13,12 @@ from datetime import date
 from decimal import Decimal
 from enum import StrEnum
 
-from iip.dal.models import CorporateAction, CorporateActionKind, PriceAdjustment, PriceBar
+from iip.dal.models import (
+    CorporateAction,
+    PriceAdjustment,
+    PriceBar,
+    unique_splits,
+)
 
 
 class RateConvention(StrEnum):
@@ -58,7 +63,7 @@ def split_adjusted_closes(
     ordered = sorted(bars, key=lambda b: b.trade_date)
     if kind is not PriceAdjustment.RAW:
         return [(b.trade_date, float(b.close)) for b in ordered]
-    splits = [a for a in actions if a.kind is CorporateActionKind.SPLIT and a.value > 0]
+    splits = unique_splits(actions)
     out = []
     for b in ordered:
         factor = Decimal(1)
