@@ -33,6 +33,7 @@ from iip.engines.backtest.engine import (
 )
 from iip.engines.backtest.strategies import Strategy, Weights
 from iip.engines.backtest.study import RunSummary, nav_index, period_stats, summarize
+from iip.engines.portfolio.risk import RiskReport, compute_risk
 from iip.engines.portfolio.spec import PortfolioSpec
 from iip.engines.quant.stats import ReturnStats
 from iip.engines.series.returns import build_return_series
@@ -99,6 +100,8 @@ class PortfolioResult(BaseModel):
     rebalances: list[RebalanceInfo]
     skipped_within_band: int
     exits: list[dict[str, object]]
+    risk: RiskReport | None = None
+    risk_reason: str | None = None
     warnings: list[str]
 
 
@@ -304,6 +307,17 @@ def run_portfolio(data: BacktestData, spec: PortfolioSpec) -> PortfolioResult:
         )
     warnings += sim.warnings
     nav = sim.nav[-1]
+    try:
+        risk, risk_reason = compute_risk(
+            data,
+            {h.instrument: h.weight for h in holdings},
+            nav,
+            calendar[-1],
+            sim.returns(),
+            spec.rischio,
+        )
+    except ValueError as e:
+        risk, risk_reason = None, str(e)
     return PortfolioResult(
         name=spec.nome,
         mode="quantita" if spec.quantita is not None else "pesi",
@@ -332,6 +346,8 @@ def run_portfolio(data: BacktestData, spec: PortfolioSpec) -> PortfolioResult:
         ],
         skipped_within_band=sim.skipped_within_band,
         exits=sim.exits,
+        risk=risk,
+        risk_reason=risk_reason,
         warnings=warnings,
     )
 

@@ -39,7 +39,11 @@ def test_portfolio_registered_with_exposures(loaded: tuple[Repository, Watchlist
     assert out["benchmark"] is not None
     assert sum(out["exposures"]["valuta"].values()) == pytest.approx(1.0, abs=1e-6)
     assert out["confidence"] is not None
-    json.dumps(out)  # serializzabile per l'API
+    json.dumps(out, allow_nan=False)  # serializzabile per l'API, senza NaN
+    risk = out["risk"]
+    assert risk is not None, out["risk_reason"]
+    assert {m["method"] for m in risk["measures"]} == {"storico", "normale", "ewma"}
+    assert risk["backtest"] is not None and risk["backtest"]["days"] > 0
     saved = repo.calc_run(out["calc_run_id"])
     assert saved is not None and saved.model_name == "portafoglio"
     assert saved.params["specifica"]["pesi"]["A"] == 0.3

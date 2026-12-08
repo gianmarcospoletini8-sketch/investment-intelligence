@@ -64,3 +64,55 @@ rendimenti realizzati la conoscenza finale dei dati.
   oggi, non in quelle dell'epoca.
 - L'universo e' quello scelto dall'utente: nessuna correzione per i titoli falliti non
   inclusi (survivorship bias a carico di chi scrive il portafoglio).
+
+## 2. Misure di rischio (Fase 4.2, ADR 0021)
+
+Parametri (blocco `rischio` del file del portafoglio):
+
+| Campo | Significato | Predefinito |
+| --- | --- | --- |
+| `livello` | livello di confidenza di VaR ed ES | 0,975 |
+| `finestra_sedute` | sedute dei rendimenti per le misure del portafoglio di oggi | 504 (2 anni) |
+| `lambda_ewma` | peso dei giorni passati nella covarianza EWMA | 0,94 |
+| `finestra_verifica` | sedute usate per prevedere il VaR nella verifica | 250 |
+
+### Rendimenti in euro
+Per ogni titolo: livelli di rendimento totale as-of (ADR 0013) divisi per il cambio
+BCE (unita' per euro) del giorno o dell'ultimo giorno entro 7. Calendario = unione
+delle sedute dei titoli dal primo giorno in cui tutti hanno un prezzo; nei giorni senza
+seduta il livello resta l'ultimo noto (rendimento zero, recuperato il giorno dopo).
+
+### Portafoglio di oggi
+`r_p,t = sum_i w_i r_i,t`, con i pesi a fine periodo (liquidita' a rendimento zero).
+
+- Storico: VaR = quantile `livello` delle perdite `-r_p` (interpolazione lineare);
+  ES = media delle perdite >= VaR.
+- Normale: `VaR = -(mu - z sigma)`, `ES = -(mu - sigma phi(z) / (1 - livello))`, con
+  `mu` media di `r_p`, `sigma^2 = w' Sigma w` (covarianza campionaria), `z` quantile
+  normale standard.
+- EWMA: `Sigma_t = lambda Sigma_t-1 + (1 - lambda) r_t r_t'`, inizio dalla covarianza
+  delle prime 30 sedute, media zero (RiskMetrics 1996).
+- In euro: misura x valore del portafoglio a fine periodo.
+- Volatilita' annua = `sigma sqrt(252)`.
+- Contributi: `RC_i = w_i (Sigma w)_i / sigma`, riportati come `RC_i / sigma`.
+
+### Verifica del VaR
+Sui rendimenti giornalieri realizzati del portafoglio (ricostruzione della sezione 1):
+per ogni giorno t, VaR storico dai `finestra_verifica` rendimenti prima di t;
+superamento se `-r_t > VaR_t`. Con n giorni e x superamenti, p = 1 - livello:
+
+- Kupiec: `LR = -2 ln[(1-p)^(n-x) p^x] + 2 ln[(1-x/n)^(n-x) (x/n)^x]`, chi quadro 1.
+- Christoffersen: transizioni n00, n01, n10, n11 tra giorni con e senza superamento;
+  `LR_ind` confronta probabilita' unica e probabilita' condizionate (chi quadro 1);
+  `LR_cc = LR_pof + LR_ind` (chi quadro 2).
+- Esito: coerente se entrambi i p-value >= 0,05; altrimenti "sottostima" (troppi
+  superamenti), "prudente" (troppo pochi) o "superamenti raggruppati".
+
+### Limiti
+- Simulazione storica: il futuro puo' contenere perdite mai viste nella finestra
+  (per questo gli stress test della Fase 4.3).
+- La normale sottostima le code grasse; l'EWMA reagisce in fretta ma dimentica in fretta.
+- Orizzonte di un giorno: nessuna estensione a 10 giorni con la radice del tempo, che
+  presuppone rendimenti indipendenti.
+- Titoli con una sola fonte di prezzo (europei) pesano nelle misure come gli altri.
+

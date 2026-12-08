@@ -8,6 +8,8 @@ Un portafoglio si descrive in uno di due modi:
 - ``quantita``: azioni comprate alla prima seduta e poi tenute (nessun ribilanciamento).
   Il capitale iniziale e' il loro controvalore a quella seduta, piu' i costi stimati.
 
+``rischio`` regola le misure della Fase 4.2 (livello del VaR, finestre, lambda EWMA).
+
 Il benchmark e' a sua volta un insieme di pesi (es. 60% SPY + 40% EXSA), simulato con le
 stesse regole, costi e ribilanciamento del portafoglio.
 """
@@ -22,6 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from iip.engines.backtest.costs import CostModel
 from iip.engines.backtest.engine import Execution, Rebalance
 from iip.engines.backtest.study import ITALIAN_CAPITAL_GAINS_TAX
+from iip.engines.portfolio.risk import RiskSpec
 
 WEIGHT_TOLERANCE = 1e-6
 MAX_HOLDINGS = 100
@@ -59,6 +62,7 @@ class PortfolioSpec(BaseModel):
     rendimento_uscita: float = Field(-0.30, ge=-1, le=0.5)
     soglia_minima_ordine: float = Field(0.01, ge=0, le=0.2)
     confidenza_minima: float = Field(0.5, ge=0, le=1)
+    rischio: RiskSpec = Field(default_factory=RiskSpec)
 
     @field_validator("nome")
     @classmethod
