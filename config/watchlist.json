@@ -295,7 +295,8 @@
         "tiingo": "SPY",
         "stooq": "spy.us",
         "yfinance": "SPY"
-      }
+      },
+      "country": "US"
     },
     {
       "id": "EXSA",
@@ -304,7 +305,8 @@
         "stooq": "exsa.de",
         "yfinance": "EXSA.DE",
         "eodhd": "EXSA.XETRA"
-      }
+      },
+      "country": "Europa"
     }
   ],
   "fred_series": [

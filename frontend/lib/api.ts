@@ -445,6 +445,7 @@ export interface Holding {
   quality_reasons: string[];
   below_threshold: boolean;
   sector: string | null;
+  country?: string | null;
   source: string | null;
 }
 
@@ -484,6 +485,70 @@ export interface RiskReport {
   notes: string[];
 }
 
+export interface StressImpact {
+  instrument: string;
+  weight: number;
+  move: number | null;
+  contribution: number;
+  sensitivity: number | null;
+  std_error: number | null;
+}
+
+export interface StressScenario {
+  kind: "storico" | "mercato" | "cambio" | "tassi";
+  name: string;
+  assumption: string;
+  start: string | null;
+  end: string | null;
+  impact: number | null;
+  impact_eur: number | null;
+  coverage: number | null;
+  benchmark_move: number | null;
+  rows: StressImpact[];
+  reason: string | null;
+  notes: string[];
+}
+
+export interface FactorCoefficient {
+  name: string;
+  value: number;
+  std_error: number;
+  t_stat: number;
+  p_value: number;
+}
+
+export interface StressReport {
+  end: string;
+  nav_eur: number;
+  scenarios: StressScenario[];
+  concentration: {
+    positions: number;
+    herfindahl: number;
+    effective_positions: number;
+    largest: [string, number];
+    top3_share: number;
+    over_limit: [string, number][];
+  };
+  factors: {
+    region: string;
+    start: string;
+    end: string;
+    regression: {
+      model: string;
+      months: number;
+      alpha_monthly: FactorCoefficient;
+      alpha_annual: number;
+      betas: FactorCoefficient[];
+      r_squared: number;
+      adj_r_squared: number;
+      newey_west_lags: number;
+      warnings: string[];
+    };
+  } | null;
+  factors_reason: string | null;
+  notes: string[];
+}
+
 export interface Portfolio {
   calc_run_id: number;
   name: string;
@@ -511,9 +576,12 @@ export interface Portfolio {
   rebalances: { day: string; turnover: number; selected: number; capped: number }[];
   skipped_within_band: number;
   exits: Record<string, unknown>[];
-  exposures: { settore: Record<string, number>; valuta: Record<string, number> };
+  exposures: { settore: Record<string, number>; valuta: Record<string, number>; paese?: Record<string, number> };
   risk: RiskReport | null;
   risk_reason: string | null;
+  // assenti nei portafogli calcolati prima della Fase 4.3
+  stress?: StressReport | null;
+  stress_reason?: string | null;
   avvisi: string[];
   avvertenza: string;
   specifica?: unknown;

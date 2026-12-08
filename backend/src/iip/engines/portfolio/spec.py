@@ -8,7 +8,9 @@ Un portafoglio si descrive in uno di due modi:
 - ``quantita``: azioni comprate alla prima seduta e poi tenute (nessun ribilanciamento).
   Il capitale iniziale e' il loro controvalore a quella seduta, piu' i costi stimati.
 
-``rischio`` regola le misure della Fase 4.2 (livello del VaR, finestre, lambda EWMA).
+``rischio`` regola le misure della Fase 4.2 (livello del VaR, finestre, lambda EWMA);
+``stress`` le prove di stress della Fase 4.3 (shock ipotetici, crisi aggiuntive, soglie di
+concentrazione).
 
 Il benchmark e' a sua volta un insieme di pesi (es. 60% SPY + 40% EXSA), simulato con le
 stesse regole, costi e ribilanciamento del portafoglio.
@@ -25,6 +27,7 @@ from iip.engines.backtest.costs import CostModel
 from iip.engines.backtest.engine import Execution, Rebalance
 from iip.engines.backtest.study import ITALIAN_CAPITAL_GAINS_TAX
 from iip.engines.portfolio.risk import RiskSpec
+from iip.engines.portfolio.stress import StressSpec
 
 WEIGHT_TOLERANCE = 1e-6
 MAX_HOLDINGS = 100
@@ -63,6 +66,7 @@ class PortfolioSpec(BaseModel):
     soglia_minima_ordine: float = Field(0.01, ge=0, le=0.2)
     confidenza_minima: float = Field(0.5, ge=0, le=1)
     rischio: RiskSpec = Field(default_factory=RiskSpec)
+    stress: StressSpec = Field(default_factory=StressSpec)
 
     @field_validator("nome")
     @classmethod

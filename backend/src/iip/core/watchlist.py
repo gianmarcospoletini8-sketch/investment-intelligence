@@ -34,6 +34,18 @@ class WatchedInstrument(BaseModel):
     # CIK i cui dati SEC vengono salvati sotto 'subject' (stessa societa'), come seconda
     # fonte ufficiale del bilancio e per le azioni in circolazione della copertina (ADR 0018).
     sec_cik: str | None = None
+    # Fase 4.3: paese di esposizione (codice ISO a 2 lettere o testo libero per un ETF, es.
+    # "Europa"); vuoto = prime due lettere dell'ISIN, oppure US per un emittente SEC in USD.
+    country: str | None = None
+
+    def exposure_country(self) -> str | None:
+        if self.country:
+            return self.country
+        if self.isin:
+            return self.isin[:2]
+        if self.subject and self.subject.startswith("CIK") and self.currency == "USD":
+            return "US"
+        return None
 
     @field_validator("isin")
     @classmethod

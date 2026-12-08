@@ -38,5 +38,5 @@ VaR mai confrontato con le perdite reali non si sa se funziona.
 - Il VaR storico con 250 giorni tende a pochi superamenti in piu' del previsto anche
   quando i dati sono "buoni" (errore di stima del quantile): l'esito va letto insieme
   al p-value, non come verita' assoluta.
-- Stress test ed esposizioni ai fattori (4.3) useranno la stessa matrice dei
+- Stress test ed esposizioni ai fattori (4.3, ADR 0022) usano la stessa matrice dei
   rendimenti in euro.

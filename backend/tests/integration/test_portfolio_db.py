@@ -44,6 +44,12 @@ def test_portfolio_registered_with_exposures(loaded: tuple[Repository, Watchlist
     assert risk is not None, out["risk_reason"]
     assert {m["method"] for m in risk["measures"]} == {"storico", "normale", "ewma"}
     assert risk["backtest"] is not None and risk["backtest"]["days"] > 0
+    stress = out["stress"]
+    assert stress is not None, out["stress_reason"]
+    kinds = {s["kind"] for s in stress["scenarios"]}
+    assert {"storico", "mercato", "cambio"} <= kinds
+    assert stress["concentration"]["positions"] == 2
+    assert sum(out["exposures"]["paese"].values()) == pytest.approx(1.0, abs=1e-6)
     saved = repo.calc_run(out["calc_run_id"])
     assert saved is not None and saved.model_name == "portafoglio"
     assert saved.params["specifica"]["pesi"]["A"] == 0.3

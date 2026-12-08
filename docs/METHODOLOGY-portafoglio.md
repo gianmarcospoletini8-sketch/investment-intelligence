@@ -116,3 +116,57 @@ superamento se `-r_t > VaR_t`. Con n giorni e x superamenti, p = 1 - livello:
   presuppone rendimenti indipendenti.
 - Titoli con una sola fonte di prezzo (europei) pesano nelle misure come gli altri.
 
+
+## 3. Prove di stress ed esposizioni (Fase 4.3, ADR 0022)
+
+Tutto sui pesi di fine periodo `w_i` (portafoglio di oggi, liquidita' a rendimento zero)
+e sui livelli di rendimento totale in euro `L_i(t)` della sezione 2. Effetto in frazione
+del patrimonio; in euro = effetto x valore a fine periodo.
+
+### Crisi passate
+Per uno scenario (inizio s, fine e): `m_i = L_i(e') / L_i(s') - 1`, con s' ed e' le
+ultime sedute non oltre s ed e (al massimo 7 giorni prima). Effetto = `sum w_i m_i`
+sui titoli coperti; copertura = `sum_coperti w_i / sum w_i`. Il benchmark si calcola
+solo se tutti i suoi componenti sono coperti.
+
+| Scenario | Picco | Minimo |
+|---|---|---|
+| Crisi finanziaria 2008 | 2007-10-09 | 2009-03-09 |
+| Pandemia 2020 | 2020-02-19 | 2020-03-23 |
+| Inflazione e rialzo dei tassi 2022 | 2022-01-03 | 2022-10-12 |
+| Annuncio dei dazi USA 2025 | 2025-04-02 | 2025-04-08 |
+
+Date di chiusura del S&P 500. Altre crisi: `"stress": {"scenari": [{"nome": "...",
+"dal": "AAAA-MM-GG", "al": "AAAA-MM-GG"}]}`.
+
+### Scenari ipotetici
+- Rendimenti settimanali: composizione dei rendimenti giornalieri in euro per
+  settimana ISO, ultime 504 sedute comuni; servono almeno 52 settimane.
+- **Mercato** (`stress.mercato`, default -20%): `beta_i` = pendenza OLS dei rendimenti
+  settimanali del titolo su quelli del benchmark (pesi del benchmark, ribilanciato ogni
+  giorno). Effetto = `sum w_i beta_i shock`; si mostra anche `beta_p = sum w_i beta_i`.
+- **Cambio** (`stress.cambio`, default 10%): due scenari, euro +x e -x contro tutte le
+  valute. Movimento dei titoli non in euro = `1/(1 +- x) - 1`.
+- **Tassi** (`stress.tassi_pb`, default +100): `b_i` = pendenza OLS dei rendimenti
+  settimanali sulla variazione settimanale del decennale della valuta del titolo (punti
+  percentuali; ultimo valore entro 10 giorni dalla fine della settimana). Effetto =
+  `sum w_i b_i (pb / 100)`. I titoli con |t| < 2 sono elencati.
+- Errori standard di beta e sensibilita': robusti all'eteroschedasticita' (White,
+  Newey-West senza ritardi).
+
+### Esposizioni
+- Settore, valuta, paese: somma dei pesi; la liquidita' compare a parte.
+- Concentrazione: `HHI = sum (w_i / W)^2` con `W = sum w_i`; titoli effettivi = 1/HHI.
+  Soglie indicative `stress.limite_titolo` (10%) e `stress.limite_settore` (30%).
+- Fattori: rendimenti giornalieri del portafoglio di oggi (fino a 2520 sedute comuni)
+  composti per mese (solo mesi completi), convertiti in dollari con il cambio BCE di
+  fine mese, `r_USD = (1 + r_EUR) X_t / X_{t-1} - 1` (X = dollari per euro); regressione
+  FF5 + momentum con Newey-West (sezione 6 di METHODOLOGY-quant.md). Servono 24 mesi.
+
+### Limiti
+- Scenari lineari: beta e sensibilita' stimati in tempi normali; nelle crisi le
+  correlazioni salgono.
+- Le crisi passate usano i pesi di oggi, non il portafoglio di allora, e solo i titoli
+  con prezzi in quel periodo (con 10 anni di storia, il 2008 non e' coperto).
+- Il cambio e' solo traduzione: nessun effetto sui prezzi locali.
+- Non sono previsioni ne' consulenza finanziaria.
