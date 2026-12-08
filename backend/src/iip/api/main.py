@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from iip.ai.analyst import BudgetExceededError, month_start, run_analysis
 from iip.ai.client import AnthropicClient, LlmClient
-from iip.analysis import reports
+from iip.analysis import portfolio, reports
 from iip.analysis.backtest import MODEL, run_backtest, strategies_catalog
 from iip.analysis.screener import MODEL as SCREEN_MODEL
 from iip.analysis.screener import fields_catalog, run_screener
@@ -42,6 +42,7 @@ from iip.dal.contracts import ProviderInfo
 from iip.db.repository import Repository
 from iip.db.schema import AiAnalysisRow, CalcRun
 from iip.engines.backtest.study import StudySpec
+from iip.engines.portfolio.spec import PortfolioSpec
 from iip.engines.screener.spec import ScreenSpec
 
 DISCLAIMER = (
@@ -350,6 +351,61 @@ def screener_run(run_id: int, session: SessionDep) -> dict[str, Any]:
     r = Repository(session).calc_run(run_id)
     if r is None or r.model_name != SCREEN_MODEL:
         raise HTTPException(404, f"screen {run_id} inesistente")
+    return (r.output or {}) | {"calc_run_id": r.id, "specifica": (r.params or {}).get("specifica")}
+
+
+# --- portafogli (Fase 4) -------------------------------------------------------------------
+
+
+class PortfolioRequest(BaseModel):
+    specifica: dict[str, Any]
+
+
+@app.post("/api/v1/portfolio")
+def portfolio_run(
+    req: PortfolioRequest, session: SessionDep, wl: WatchlistDep, as_of: AsOf = None
+) -> dict[str, Any]:
+    """Ricostruisce e registra un portafoglio (lo stesso di ``iip portafoglio``)."""
+    try:
+        spec = PortfolioSpec.model_validate(req.specifica)
+    except ValidationError as exc:
+        raise HTTPException(422, f"portafoglio non valido: {exc}") from exc
+    try:
+        return portfolio.run(Repository(session), wl, spec, _as_of(as_of), now)
+    except ValueError as exc:
+        raise HTTPException(422, f"portafoglio non possibile: {exc}") from exc
+
+
+@app.get("/api/v1/portfolio")
+def portfolios(
+    session: SessionDep, limit: Annotated[int, Query(ge=1, le=200)] = 50
+) -> list[dict[str, Any]]:
+    """Portafogli registrati, dal piu' recente, con i numeri principali."""
+    out = []
+    for r in Repository(session).calc_runs(limit, portfolio.MODEL):
+        o = r.output or {}
+        s = o.get("summary") or {}
+        out.append(
+            {
+                "id": r.id,
+                "nome": (r.params or {}).get("nome"),
+                "eseguito_il": r.started_at.isoformat(),
+                "as_of": (r.params or {}).get("as_of"),
+                "dal": o.get("start"),
+                "al": o.get("end"),
+                "valore_finale_eur": s.get("final_value_eur"),
+                "rendimento_annuo": s.get("annual_return"),
+                "confidenza": o.get("confidence"),
+            }
+        )
+    return out
+
+
+@app.get("/api/v1/portfolio/{run_id}")
+def portfolio_saved(run_id: int, session: SessionDep) -> dict[str, Any]:
+    r = Repository(session).calc_run(run_id)
+    if r is None or r.model_name != portfolio.MODEL:
+        raise HTTPException(404, f"portafoglio {run_id} inesistente")
     return (r.output or {}) | {"calc_run_id": r.id, "specifica": (r.params or {}).get("specifica")}
 
 

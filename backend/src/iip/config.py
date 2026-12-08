@@ -37,7 +37,7 @@ class Settings(BaseSettings):
     # Tipo di rettifica dei prezzi Stooq: 'unknown' finche' `iip check-sources` non lo verifica.
     stooq_adjustment: str = "unknown"
     # Anni di storico scaricati la prima volta per prezzi, cambi e tassi (poi solo i giorni nuovi).
-    history_years: int = 5
+    history_years: int = 10
     watchlist_path: str = "config/watchlist.json"
     backup_dir: str = "/backups"
     # Cartella di pg_dump/pg_restore della stessa versione del server; vuoto = PATH.

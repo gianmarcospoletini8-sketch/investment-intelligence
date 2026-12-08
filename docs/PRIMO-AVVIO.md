@@ -135,9 +135,6 @@ docker compose run --rm worker iip restore /backups/<nome-file>
 | --- | --- |
 | `docker compose run --rm worker iip run-jobs` | esegue subito i job dovuti |
 | `docker compose run --rm worker iip run-jobs --forza` | li esegue anche se oggi sono gia' andati (es. dopo un aggiornamento) |
-
-La prima volta prezzi, cambi e tassi BCE vengono scaricati per gli ultimi 5 anni
-(`IIP_HISTORY_YEARS` nel file `.env`); dopo, ogni sera, solo i giorni nuovi.
 | `docker compose run --rm worker iip backup` | backup immediato |
 | `docker compose run --rm worker iip fondamentali CIK0000320193` | bilanci normalizzati e indici in JSON (aggiungere `--as-of AAAA-MM-GG` per vedere solo cio' che era noto a quella data) |
 | `docker compose run --rm worker iip valuta AAPL` | valutazione DCF Bear/Base/Bull con i dati salvati (servono bilanci, prezzi del titolo e dell'indice, tasso privo di rischio); il risultato resta registrato nel database |
@@ -148,6 +145,14 @@ La prima volta prezzi, cambi e tassi BCE vengono scaricati per gli ultimi 5 anni
 | `docker compose run --rm worker iip fattori` | punteggi di valore, qualita', momentum, bassa volatilita' e crescita dei titoli della watchlist (aggiungere `"sector"` ai titoli per confrontarli nel loro settore) |
 | `docker compose run --rm worker iip backtest /app/config/backtest_esempio.json` | prova una strategia sul passato con i soli dati noti a ogni data, costi e imposte; i risultati sono anche nella pagina "Backtest" (http://localhost:3000/backtest). Aggiungere `--apri-cassaforte` solo per la prova finale, una volta, a strategia decisa. Per i titoli europei aggiungere `"isin"` nella watchlist (imposte sulle transazioni e date di quotazione) |
 | `docker compose run --rm worker iip screener /app/config/screener_esempio.json` | filtra i titoli della watchlist con regole scritte (con unita', es. `"mld EUR"`, `"%"`); per ogni titolo dice se passa, perche' non passa o quale dato manca. Anche nella pagina "Screener" (http://localhost:3000/screener). Per lo sconto sul DCF serve aver eseguito prima `iip valuta` |
+| `docker compose run --rm worker iip portafoglio /app/config/portafoglio_esempio.json` | ricostruisce giorno per giorno un portafoglio modello in euro (pesi o quantita', ribilanciamento a soglia, costi e imposte, dividendi): valore, posizioni, esposizioni e confronto con il benchmark; anche nella pagina Portafogli |
 | `docker compose run --rm worker iip sotp /app/config/sotp_esempio.json` | somma delle parti da un file di segmenti (copiare e adattare l'esempio) |
 | `docker compose down` | ferma tutto (i dati restano) |
 | http://127.0.0.1:8000/docs | API locale |
+
+La prima volta prezzi, cambi e tassi BCE vengono scaricati per gli ultimi 10 anni
+(`IIP_HISTORY_YEARS` nel file `.env`); dopo, ogni sera, solo i giorni nuovi. Se il file
+`.env` e' stato creato prima della Fase 4 e contiene `IIP_HISTORY_YEARS=5`, cambiarlo in
+`IIP_HISTORY_YEARS=10` e lanciare `docker compose run --rm worker iip run-jobs --forza`:
+lo storico mancante viene scaricato una volta sola (servono 10 anni per gli stress test
+sul 2020 e, dove le fonti lo permettono, piu' indietro).

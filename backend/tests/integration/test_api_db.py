@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -16,10 +16,11 @@ from iip.ai.client import LlmReply
 from iip.ai.schema import AnalisiAI
 from iip.api import main
 from iip.config import Settings
+from iip.core.units import Unit, UnitKind
 from iip.core.watchlist import Watchlist
 from iip.db.repository import Repository
 from tests.integration.conftest import URL  # noqa: F401
-from tests.integration.test_valuation_db import AS_OF, loaded  # noqa: F401
+from tests.integration.test_valuation_db import AS_OF, _rate, loaded  # noqa: F401
 from tests.unit.engines_helpers import US
 
 pytestmark = [
@@ -170,3 +171,27 @@ def test_month_start_resets_spend() -> None:
     from iip.ai.analyst import month_start
 
     assert month_start(datetime(2026, 1, 31, 23, tzinfo=UTC)) == datetime(2026, 1, 1, tzinfo=UTC)
+
+
+def test_portfolio_endpoints(client: TestClient, loaded: Repository) -> None:  # noqa: F811
+    fx = Unit(kind=UnitKind.FX_RATE, currency="USD", label="USD per 1 EUR")
+    days = [date(2025, 1, 1) + timedelta(days=i) for i in range(365)]
+    loaded.add_facts(
+        [_rate("FX:EUR/USD", "ecb_reference_rate", "1.10", d, "ecb_exr", fx) for d in days]
+    )
+    spec = {"nome": "api", "dal": "2025-01-02", "pesi": {"EXMPL": 0.9}, "benchmark": {"BENCH": 1}}
+    r = client.post("/api/v1/portfolio", json={"specifica": spec})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["holdings"][0]["currency"] == "USD"
+    assert body["holdings"][0]["eur_per_unit"] == pytest.approx(1 / 1.10)
+    assert body["benchmark"] is not None
+    run_id = body["calc_run_id"]
+    listed = client.get("/api/v1/portfolio").json()
+    assert listed[0]["id"] == run_id and listed[0]["nome"] == "api"
+    assert client.get(f"/api/v1/portfolio/{run_id}").json()["specifica"]["nome"] == "api"
+    assert client.get("/api/v1/portfolio/999999").status_code == 404
+    bad = client.post("/api/v1/portfolio", json={"specifica": {"nome": "x", "dal": "2025-01-02"}})
+    assert bad.status_code == 422
+    unknown = {"nome": "x", "dal": "2025-01-02", "pesi": {"ZZZ": 1}}
+    assert client.post("/api/v1/portfolio", json={"specifica": unknown}).status_code == 422

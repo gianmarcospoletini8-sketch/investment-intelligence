@@ -149,9 +149,11 @@ def stationary_bootstrap_indices(
 
 def _ci(
     stat: Callable[[Arr, Arr], float], r: Arr, rf: Arr, idx: NDArray[np.int64]
-) -> tuple[float, float]:
+) -> tuple[float | None, float | None]:
     vals = np.array([stat(r[i], rf[i]) for i in idx])
     vals = vals[~np.isnan(vals)]
+    if len(vals) == 0:
+        return None, None  # statistica non definita in nessun campione (es. varianza zero)
     a = (1 - CONFIDENCE) / 2
     return float(np.quantile(vals, a)), float(np.quantile(vals, 1 - a))
 
