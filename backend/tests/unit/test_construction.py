@@ -138,18 +138,24 @@ def test_compute_construction_proposals() -> None:
     # tre settori: il 30% non basta per investire tutto, si usa un terzo
     assert rep.sector_limit == pytest.approx(1 / 3)
     assert any("settori" in n for n in rep.notes)
+    assert any("liquidita' di oggi" in n for n in rep.notes)
     for m in ("pesi_uguali", "varianza_minima", "parita_rischio"):
         p = by[m]
         w = {x.instrument: x.weight for x in p.weights}
-        assert sum(w.values()) == pytest.approx(1, abs=1e-6)
-        assert max(w.values()) <= 0.25 + 1e-6
+        # stessa liquidita' di oggi (10%): si divide solo il 90% investito
+        assert p.cash == pytest.approx(0.10)
+        assert sum(w.values()) == pytest.approx(0.9, abs=1e-6)
+        assert max(w.values()) <= 0.25 * 0.9 + 1e-6
         for s in "xyz":
-            assert sum(v for k, v in w.items() if sectors[k] == s) <= 1 / 3 + 1e-4
+            assert sum(v for k, v in w.items() if sectors[k] == s) <= 0.9 / 3 + 1e-4
         if m != "pesi_uguali":
             assert all(
                 x.low is not None and x.high is not None and x.low <= x.high for x in p.weights
             )
-        assert p.turnover is not None and p.trading_cost_eur is not None and p.trading_cost_eur > 0
+        assert p.turnover is not None and p.trading_cost_eur is not None
+    # i pesi attuali sono gia' uguali: nessun passaggio; la minima varianza invece opera
+    assert by["pesi_uguali"].turnover == pytest.approx(0, abs=1e-9)
+    assert (by["varianza_minima"].trading_cost_eur or 0) > 0
     assert by["varianza_minima"].volatility_annual <= by["pesi_uguali"].volatility_annual + 1e-9
     # la minima varianza pesa di piu' il titolo meno volatile
     mv = {x.instrument: x.weight for x in by["varianza_minima"].weights}

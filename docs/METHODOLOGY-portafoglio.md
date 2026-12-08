@@ -192,7 +192,10 @@ centrati. `S = X'X / T`, `m = tr(S) / N`, `F = m I`.
 ### Misure per ogni proposta
 - Volatilita' annua `sqrt(252 w' Sigma w)`; VaR ed ES storici di `X w` al livello del
   blocco `rischio`; titoli effettivi `1 / sum w_i^2`; quota di rischio massima (Euler).
-- Rotazione = `1/2 (sum |w_i - w_i^attuale| + liquidita' attuale)`.
+- Le proposte tengono la liquidita' di oggi `c`: pesi del metodo x `(1 - c)`; limiti per
+  titolo e settore applicati alla parte investita. Cosi' il confronto con il portafoglio
+  attuale riguarda solo come si divide l'investito.
+- Rotazione = `1/2 sum |w_i - w_i^attuale|`.
 - Costi: per ogni titolo, ordine di `|w_i - w_i^attuale| x patrimonio` con commissioni,
   spread per fascia di volume medio e imposta sulle transazioni (sezione 8 di
   METHODOLOGY-quant.md). Imposta: 26% x plusvalenza latente x quota venduta.

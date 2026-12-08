@@ -240,7 +240,7 @@ def _switch_cost(
 ) -> tuple[float, float, float | None]:
     """(rotazione, costi di negoziazione, imposta sulle vendite in guadagno)."""
     diffs = [float(w_new[i]) - current.get(k, 0.0) for i, k in enumerate(names)]
-    turnover = 0.5 * (sum(abs(d) for d in diffs) + abs(cash))
+    turnover = 0.5 * (sum(abs(d) for d in diffs) + abs(cash))  # cash = variazione liquidita'
     cost = 0.0
     tax = 0.0
     for k, d in zip(names, diffs, strict=True):
@@ -314,7 +314,7 @@ def compute_construction(
                 names,
                 w,
                 current,
-                cash_weight,
+                cash - cash_weight,
                 nav_eur,
                 cost_model,
                 view,
@@ -326,6 +326,7 @@ def compute_construction(
         exp_ret = sharpe = None
         if mu is not None and spec.rendimenti_attesi is not None:
             exp_ret = float(sum(w[i] * spec.rendimenti_attesi[k] for i, k in enumerate(names)))
+            exp_ret += cash * spec.tasso_privo_di_rischio
             sharpe = (exp_ret - spec.tasso_privo_di_rischio) / vol if vol > 0 else None
         return Proposal(
             method=method,
@@ -383,10 +384,18 @@ def compute_construction(
             if len(ws) >= max(10, spec.campioni // 2):
                 arr = np.vstack(ws)
                 bands[method] = (np.quantile(arr, 0.05, axis=0), np.quantile(arr, 0.95, axis=0))
+    # Le proposte tengono la liquidita' di oggi: cambia solo come si divide l'investito,
+    # cosi' volatilita', VaR e rotazione si confrontano alla pari con il portafoglio attuale.
+    invested = 1 - cash_weight if cur.sum() > 0 else 1.0
+    if cash_weight > 0:
+        notes.append(
+            f"le proposte tengono la liquidita' di oggi ({_pc(cash_weight)}) e dividono solo "
+            f"la parte investita ({_pc(invested)}); limiti applicati alla parte investita"
+        )
     for method, w in found.items():
-        p = describe(method, METHODS[method], w, 0.0, True)
+        p = describe(method, METHODS[method], w * invested, cash_weight, True)
         if method in bands:
-            lo, hi = bands[method]
+            lo, hi = (b * invested for b in bands[method])
             p = p.model_copy(
                 update={
                     "weights": [
