@@ -153,6 +153,24 @@ I backup cifrati finiscono nella cartella `backups/` del progetto: gli ultimi 14
 il primo di ogni mese per 12 mesi. Copia periodicamente quella cartella su un disco esterno
 o su un servizio cloud: un backup sullo stesso disco non protegge da un guasto del disco.
 
+### Copia automatica fuori dal disco
+
+Il worker puo' copiare ogni backup, subito dopo averlo creato, in una seconda cartella (per
+esempio una cartella di OneDrive, che finisce nel cloud). I file sono gia' cifrati: senza la
+passphrase nessuno puo' leggerli.
+
+1. Crea la cartella, ad esempio `C:\Users\<tuo-nome>\OneDrive\Backup-IIP`.
+2. Nel file `.env` aggiungi la riga `IIP_BACKUP_COPIA=` seguita dal percorso, ad esempio
+   `IIP_BACKUP_COPIA=C:\Users\<tuo-nome>\OneDrive\Backup-IIP`.
+3. Doppio clic su `aggiorna.bat` (oppure `docker compose up -d`).
+4. Prova: `docker compose run --rm worker iip run-jobs --forza`, poi controlla che nella
+   cartella compaia un file `iip-....dump.gpg`.
+
+Nella copia vale la stessa rotazione (14 giorni + 12 mensili). Se la copia non riesce, il
+controllo di salute lo segnala e la sera dopo si ritenta. Conserva la passphrase
+(`secrets/backup_passphrase`) anche in un posto diverso dalla cartella dei backup, per
+esempio un gestore di password.
+
 Se la cartella del progetto e' sincronizzata (OneDrive, Dropbox...) e preferisci tenere i
 backup fuori da li', crea accanto a `docker-compose.yml` un file
 `docker-compose.override.yml` che li sposta in un volume Docker:

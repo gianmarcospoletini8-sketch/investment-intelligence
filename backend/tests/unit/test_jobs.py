@@ -256,3 +256,20 @@ def test_sec_links_and_relabel_keep_only_ifrs_and_cover() -> None:
     ]
     assert {x.subject for x in out.facts} == {"LEI:529900S21EQ1BO4ESM68"}
     assert out.facts[0].provenance.source_ref == "20-F 0001104659-26-000001"
+
+
+class TestBackupCopy:
+    def test_copy(self, tmp_path: Path) -> None:
+        src = tmp_path / "a" / "iip-20261208-230000.dump.gpg"
+        src.parent.mkdir()
+        src.write_bytes(b"cifrato")
+        dest = tmp_path / "b"
+        dest.mkdir()
+        out = backup.copy_backup(src, dest)
+        assert out.read_bytes() == b"cifrato" and not list(dest.glob("*.part"))
+
+    def test_missing_folder(self, tmp_path: Path) -> None:
+        src = tmp_path / "iip-20261208-230000.dump.gpg"
+        src.write_bytes(b"x")
+        with pytest.raises(backup.BackupError, match="cartella"):
+            backup.copy_backup(src, tmp_path / "manca")

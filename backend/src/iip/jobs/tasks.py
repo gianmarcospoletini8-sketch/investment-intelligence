@@ -444,7 +444,19 @@ def build_jobs(
                 settings.pg_bin_dir,
             )
             removed = backup.rotate(Path(settings.backup_dir))
-            return {"file": path.name, "size": path.stat().st_size, "removed": len(removed)}
+            out: dict[str, Any] = {
+                "file": path.name,
+                "size": path.stat().st_size,
+                "removed": len(removed),
+            }
+            if settings.backup_copy_dir:
+                # Seconda copia fuori dal disco (ADR 0020). Se non riesce il job risulta
+                # fallito: il controllo di salute lo segnala e la sera dopo si ritenta.
+                copy_dir = Path(settings.backup_copy_dir)
+                backup.copy_backup(path, copy_dir)
+                out["copy_removed"] = len(backup.rotate(copy_dir))
+                out["copied"] = True
+            return out
 
         jobs.append(JobSpec("backup", Mode.LATEST, backup_job, weekdays_only=False))
     else:

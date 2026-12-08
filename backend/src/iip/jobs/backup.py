@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess  # noqa: S404 - comandi fissi, senza shell
 from collections.abc import Sequence
 from datetime import date, datetime
@@ -155,3 +156,18 @@ def rotate(target_dir: Path, keep_daily: int = 14, keep_monthly: int = 12) -> li
     for p in victims:
         p.unlink()
     return victims
+
+
+def copy_backup(path: Path, copy_dir: Path) -> Path:
+    """Copia un backup (gia' cifrato) in una seconda cartella, ad esempio una cartella di
+    OneDrive su un altro disco o nel cloud. Il file compare solo quando la copia e' completa."""
+    if not copy_dir.is_dir():
+        raise BackupError(f"cartella della copia non trovata: {copy_dir}")
+    out = copy_dir / path.name
+    tmp = out.with_suffix(out.suffix + ".part")
+    shutil.copyfile(path, tmp)
+    if tmp.stat().st_size != path.stat().st_size:
+        tmp.unlink()
+        raise BackupError("copia del backup incompleta")
+    os.replace(tmp, out)
+    return out

@@ -28,6 +28,13 @@ che la piattaforma lavori in autonomia, senza spese.
 - `aggiorna.bat` nella cartella del progetto esegue con un doppio clic pull, build,
   migrazioni, riavvio e controllo di salute.
 
+## Aggiunta: copia dei backup fuori dal disco
+- `IIP_BACKUP_COPIA` nel `.env` (cartella del computer, es. OneDrive) viene montata nel
+  worker come `/backups-copia`; dopo ogni backup il file cifrato viene copiato li' (prima in
+  un file `.part`, poi rinominato) con la stessa rotazione. Una copia non riuscita fa
+  risultare fallito il job di backup, cosi' il controllo di salute la segnala; il controllo
+  verifica anche che la copia piu' recente abbia al massimo 2 giorni.
+
 ## Alternative scartate
 - Email: serve un server SMTP con password; su Gmail una "password per le app". Telegram
   e' gratuito, senza password e arriva sul telefono.

@@ -46,6 +46,9 @@ services:
     environment:
       IIP_WATCHLIST_PATH: /app/config/watchlist.json
       IIP_BACKUP_DIR: /backups
+      # Copia dei backup fuori dal disco: si attiva scrivendo IIP_BACKUP_COPIA nel file .env
+      # (una cartella del computer, es. di OneDrive). Vedi docs/PRIMO-AVVIO.md.
+      IIP_BACKUP_COPY_DIR: ${IIP_BACKUP_COPIA:+/backups-copia}
       IIP_BACKUP_PASSPHRASE_FILE: /run/secrets/backup_passphrase
     command: ["iip", "worker"]
     depends_on:
@@ -54,6 +57,7 @@ services:
     volumes:
       - ./config:/app/config:ro
       - ./backups:/backups
+      - ${IIP_BACKUP_COPIA:-./backups-copia}:/backups-copia
     secrets:
       - backup_passphrase
 

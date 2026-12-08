@@ -75,6 +75,10 @@ class TestRules:
         ]
         old = check_health(AT, TUE, [], backup_names=["iip-20261201-230000.dump.gpg", "x.txt"])
         assert old.problems == ["backup: l'ultimo e' del 01/12/2026"]
+        copy = check_health(
+            AT, TUE, [], backup_names=["iip-20261208-230000.dump.gpg"], copy_names=[]
+        )
+        assert copy.problems == ["copia dei backup: nessun backup trovato"]
         # Backup non attivo: gia' tra i job non attivi, nessun doppio problema.
         assert check_health(AT, TUE, [], backup_names=None).ok
 

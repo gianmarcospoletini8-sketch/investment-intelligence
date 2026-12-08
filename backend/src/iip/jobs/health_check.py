@@ -24,6 +24,10 @@ log = logging.getLogger("iip")
 RECENT = timedelta(hours=26)
 
 
+def _names(folder: Path) -> list[str]:
+    return [p.name for p in folder.glob(f"{PREFIX}*{SUFFIX}")] if folder.is_dir() else []
+
+
 def collect(
     settings: Settings,
     session_factory: Callable[[], Session],
@@ -46,10 +50,10 @@ def collect(
             )
         )
     backup_active = any(s.name == "backup" for s in specs)
-    names = None
-    if backup_active:
-        folder = Path(settings.backup_dir)
-        names = [p.name for p in folder.glob(f"{PREFIX}*{SUFFIX}")] if folder.is_dir() else []
+    names = _names(Path(settings.backup_dir)) if backup_active else None
+    copies = None
+    if backup_active and settings.backup_copy_dir:
+        copies = _names(Path(settings.backup_copy_dir))
     since = now - RECENT
     local = now.astimezone(ROME)
     return check_health(
@@ -60,6 +64,7 @@ def collect(
         backup_names=names,
         disputed_prices=store.disputed_since(since),
         new_quarantine=store.quarantined_since(since),
+        copy_names=copies,
     )
 
 

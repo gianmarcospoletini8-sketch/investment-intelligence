@@ -40,6 +40,8 @@ class Settings(BaseSettings):
     history_years: int = 10
     watchlist_path: str = "config/watchlist.json"
     backup_dir: str = "/backups"
+    # Seconda cartella per una copia dei backup cifrati (es. OneDrive); vuoto = nessuna copia.
+    backup_copy_dir: str = ""
     # Cartella di pg_dump/pg_restore della stessa versione del server; vuoto = PATH.
     pg_bin_dir: str = ""
     backup_passphrase_file: str = "/run/secrets/backup_passphrase"  # noqa: S105 - percorso

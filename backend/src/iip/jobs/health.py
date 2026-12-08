@@ -79,9 +79,10 @@ def check_health(
     backup_names: Iterable[str] | None = None,
     disputed_prices: int = 0,
     new_quarantine: int = 0,
+    copy_names: Iterable[str] | None = None,
 ) -> HealthReport:
     """``today`` e' la data italiana del controllo. ``backup_names`` None = job di backup non
-    attivo (gia' riportato tra i ``disabled``)."""
+    attivo (gia' riportato tra i ``disabled``); ``copy_names`` None = copia non configurata."""
     rep = HealthReport(at=at)
     for js in jobs:
         # Un job e' in regola se l'ultimo giorno riuscito e' oggi o l'ultimo giorno utile prima.
@@ -108,12 +109,14 @@ def check_health(
         else:
             rep.ok_jobs.append(js.job)
     rep.inactive = list(disabled)
-    if backup_names is not None:
-        dates = [d for n in backup_names if (d := backup_date(n))]
+    for label, names in (("backup", backup_names), ("copia dei backup", copy_names)):
+        if names is None:
+            continue
+        dates = [d for n in names if (d := backup_date(n))]
         if not dates:
-            rep.problems.append("backup: nessun backup trovato")
+            rep.problems.append(f"{label}: nessun backup trovato")
         elif (today - max(dates)).days > MAX_BACKUP_AGE_DAYS:
-            rep.problems.append(f"backup: l'ultimo e' del {max(dates):%d/%m/%Y}")
+            rep.problems.append(f"{label}: l'ultimo e' del {max(dates):%d/%m/%Y}")
     if disputed_prices:
         rep.warnings.append(
             f"{disputed_prices} prezzi smentiti da una seconda fonte: "
