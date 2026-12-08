@@ -3,6 +3,7 @@
 import type { Data } from "plotly.js";
 import Chart, { AXIS, SERIES_1 } from "@/components/Plot";
 import RiskView from "@/components/RiskView";
+import StressView from "@/components/StressView";
 import { Tile, Warnings } from "@/components/bits";
 import type { Estimate, Holding, Portfolio } from "@/lib/api";
 import { num, pct } from "@/lib/format";
@@ -179,9 +180,12 @@ export default function PortfolioView({ p }: { p: Portfolio }) {
       <div className="grid2">
         <Exposure title="Esposizione per settore" items={p.exposures.settore} />
         <Exposure title="Esposizione per valuta" items={p.exposures.valuta} />
+        {p.exposures.paese ? <Exposure title="Esposizione per paese" items={p.exposures.paese} /> : null}
       </div>
       <h2 style={{ marginTop: 24 }}>Rischio</h2>
       <RiskView r={p.risk} reason={p.risk_reason} />
+      <h2 style={{ marginTop: 24 }}>Prove di stress ed esposizioni</h2>
+      <StressView s={p.stress} reason={p.stress_reason} />
       <h3>Costi e flussi</h3>
       <div className="tiles">
         <Tile k="Costi di negoziazione" v={eur(costs, 2)} sub={`commissioni ${eur(p.commission_eur, 2)}, spread ${eur(p.spread_eur, 2)}, imposta transazioni ${eur(p.ftt_eur, 2)}`} />

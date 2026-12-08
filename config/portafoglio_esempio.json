@@ -1,5 +1,5 @@
 {
-  "_nota": "Esempio per 'iip portafoglio config/portafoglio_esempio.json' e per la pagina Portafogli. 'pesi' = quota del patrimonio per titolo (somma al massimo 1, il resto resta in liquidita'). In alternativa 'quantita' = azioni comprate alla prima seduta e tenute. Ogni trimestre si ribilancia solo se un peso si discosta di oltre 'soglia_scostamento' (5 punti). Il benchmark e' 60% SPY + 40% EXSA, in euro, con le stesse regole. Costi e imposte: docs/METHODOLOGY-quant.md, sezione 8.",
+  "_nota": "Esempio per 'iip portafoglio config/portafoglio_esempio.json' e per la pagina Portafogli. 'pesi' = quota del patrimonio per titolo (somma al massimo 1, il resto resta in liquidita'). In alternativa 'quantita' = azioni comprate alla prima seduta e tenute. Ogni trimestre si ribilancia solo se un peso si discosta di oltre 'soglia_scostamento' (5 punti). Il benchmark e' 60% SPY + 40% EXSA, in euro, con le stesse regole. Costi e imposte: docs/METHODOLOGY-quant.md, sezione 8. Facoltativo il blocco 'stress' (shock ipotetici, crisi aggiuntive, soglie di concentrazione): docs/METHODOLOGY-portafoglio.md, sezione 3.",
   "nome": "bilanciato-tre-settori",
   "dal": "2022-01-03",
   "capitale_iniziale_eur": 10000,

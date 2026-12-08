@@ -10,19 +10,41 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import replace
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from iip.analysis.backtest import load_data
-from iip.analysis.quant import daily_risk_free
+from iip.analysis.quant import FACTOR_NAMES, daily_risk_free
 from iip.core.watchlist import Watchlist
+from iip.dal.adapters.french import subject_for
 from iip.db.repository import Repository
+from iip.engines.backtest.data import BacktestData
 from iip.engines.portfolio.build import run_portfolio
 from iip.engines.portfolio.spec import PortfolioSpec
+from iip.engines.portfolio.stress import compute_stress
 
 MODEL = "portafoglio"
-MODEL_VERSION = "1.0"
+MODEL_VERSION = "1.1"  # 1.1: prove di stress ed esposizioni (ADR 0022)
 NO_SECTOR = "senza settore"
+NO_COUNTRY = "paese non indicato"
+STRESS_HISTORY_DAYS = 3700  # ~10 anni di storia per crisi passate e fattori
+# Tasso a 10 anni per lo scenario sui tassi (punti percentuali), per valuta del titolo.
+TEN_YEAR = {
+    "USD": ("FRED:DGS10", "DGS10", "Treasury 10 anni (FRED DGS10)"),
+    "EUR": ("ECB:YC_AAA", "spot_10Y", "curva BCE AAA 10 anni"),
+}
+COUNTRY_NAMES = {
+    "US": "Stati Uniti",
+    "DE": "Germania",
+    "FR": "Francia",
+    "IT": "Italia",
+    "NL": "Paesi Bassi",
+    "ES": "Spagna",
+    "GB": "Regno Unito",
+    "CH": "Svizzera",
+    "IE": "Irlanda",
+    "BE": "Belgio",
+}
 DISCLAIMER = (
     "Portafoglio simulato su dati storici: non garantisce risultati futuri. Strumento di "
     "ricerca, non consulenza finanziaria."
@@ -33,11 +55,49 @@ def _exposures(holdings: list[dict[str, Any]], cash_weight: float, key: str) -> 
     out: dict[str, float] = {}
     for h in holdings:
         if h["weight"] > 0:
-            k = h.get(key) or NO_SECTOR
+            k = h.get(key) or (NO_COUNTRY if key == "country" else NO_SECTOR)
             out[k] = out.get(k, 0.0) + h["weight"]
     if cash_weight:
         out["liquidita' (EUR)" if key == "currency" else "liquidita'"] = cash_weight
     return dict(sorted(out.items(), key=lambda kv: -kv[1]))
+
+
+def _series(
+    repo: Repository, subject: str, metric: str, as_of: datetime
+) -> list[tuple[date, float]]:
+    facts = repo.subject_facts_as_of(subject, [metric], as_of)
+    return sorted((f.period.end, float(f.value)) for f in facts)
+
+
+def stress_inputs(
+    repo: Repository, wl: Watchlist, spec: PortfolioSpec, ids: list[str], end: date, as_of: datetime
+) -> tuple[BacktestData, dict[str, Any]]:
+    """Dati con storia lunga (fino a ~10 anni e alle crisi indicate) e serie esterne."""
+    starts = [s for _, s, _ in spec.stress.historical()]
+    earliest = min([*starts, end - timedelta(STRESS_HISTORY_DAYS)])
+    data, _ = load_data(repo, wl, ids, min(earliest, spec.dal), as_of)
+    yields: dict[str, list[tuple[date, float]]] = {}
+    labels: dict[str, str] = {}
+    for ccy in sorted({i.currency for i in data.instruments.values()}):
+        if ccy in TEN_YEAR:
+            subject, metric, label = TEN_YEAR[ccy]
+            series = _series(repo, subject, metric, as_of)
+            if series:
+                yields[ccy], labels[ccy] = series, label
+    factors: dict[str, dict[date, dict[str, float]]] = {}
+    for region in ("US", "Europe"):
+        table: dict[date, dict[str, float]] = {}
+        for f in repo.subject_facts_as_of(subject_for(region), FACTOR_NAMES, as_of):
+            table.setdefault(f.period.end, {})[f.metric] = float(f.value) / 100
+        if table:
+            factors[region] = table
+    extra = {
+        "yields": yields,
+        "yield_labels": labels,
+        "usd_per_eur": _series(repo, "FX:EUR/USD", "ecb_reference_rate", as_of),
+        "factors": factors,
+    }
+    return data, extra
 
 
 def run(
@@ -67,11 +127,40 @@ def run(
     for h in out["holdings"]:
         item = wl.instrument(h["instrument"])
         h["sector"] = item.sector if item else None
+        code = item.exposure_country() if item else None
+        h["country"] = COUNTRY_NAMES.get(code, code) if code else None
         h["source"] = sources.get(h["instrument"], {}).get("fonte")
     out["exposures"] = {
         "settore": _exposures(out["holdings"], out["cash_weight"], "sector"),
         "valuta": _exposures(out["holdings"], out["cash_weight"], "currency"),
+        "paese": _exposures(out["holdings"], out["cash_weight"], "country"),
     }
+    weights = {h["instrument"]: h["weight"] for h in out["holdings"] if h["weight"] > 0}
+    try:
+        s_data, extra = stress_inputs(repo, wl, spec, ids, result.end, as_of)
+        stress, stress_reason = compute_stress(
+            s_data,
+            weights,
+            result.summary.final_value_eur,
+            result.end,
+            spec.stress,
+            bench_weights=spec.benchmark,
+            **extra,
+        )
+    except ValueError as e:
+        stress, stress_reason = None, str(e)
+    out["stress"] = stress.model_dump(mode="json") if stress else None
+    out["stress_reason"] = stress_reason
+    over = {
+        k: v
+        for k, v in out["exposures"]["settore"].items()
+        if k not in (NO_SECTOR, "liquidita'") and v > spec.stress.limite_settore + 1e-9
+    }
+    if over:
+        warnings.append(
+            f"settori oltre la soglia indicativa del {spec.stress.limite_settore:.0%}: "
+            + ", ".join(f"{k} {v:.1%}" for k, v in over.items())
+        )
     out["avvisi"] = warnings + out.pop("warnings")
     out["fonti"] = sources
     out["avvertenza"] = DISCLAIMER
