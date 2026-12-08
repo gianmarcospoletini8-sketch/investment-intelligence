@@ -5,7 +5,7 @@ import type { ConstructionProposal, ConstructionReport } from "@/lib/api";
 import { num, pct } from "@/lib/format";
 
 const HELP: Record<string, string> = {
-  attuale: "i pesi di oggi, liquidita' compresa",
+  attuale: "i pesi di oggi",
   pesi_uguali: "1/N: il riferimento minimo da battere",
   inverso_volatilita: "piu' peso ai titoli che oscillano meno",
   varianza_minima: "la combinazione che oscillava meno, con la covarianza ridotta",
@@ -45,7 +45,7 @@ export default function ConstructionView({
   return (
     <>
       <p className="small muted">
-        Stessi titoli, pesi diversi. Covarianza dei rendimenti in euro di {num(c.observations, 0)} sedute (dal {c.start} al{" "}
+        Stessi titoli e stessa liquidita&apos; di oggi, pesi diversi per la parte investita. Covarianza dei rendimenti in euro di {num(c.observations, 0)} sedute (dal {c.start} al{" "}
         {c.end}), ridotta con Ledoit-Wolf (intensita&apos; {num(c.shrinkage, 2)}). Limiti: {pct(c.title_limit, 0)} per titolo,{" "}
         {pct(c.sector_limit, 0)} per settore, niente vendite allo scoperto. Sono proposte da confrontare, mai ordini.
       </p>

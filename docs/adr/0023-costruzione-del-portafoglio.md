@@ -23,7 +23,8 @@ robusti, con i loro costi e la loro incertezza, senza mai produrre ordini.
   (`costruzione.rendimenti_attesi`), mai stimati dai prezzi.
 - `engines.portfolio.construction`: proposte per gli stessi titoli del portafoglio
   (esclusi quelli senza prezzi recenti), sulla matrice dei rendimenti giornalieri in
-  euro dell'ADR 0021 (ultime 504 sedute). Per ogni metodo e per il portafoglio attuale:
+  euro dell'ADR 0021 (ultime 504 sedute), con la stessa liquidita' del portafoglio
+  attuale (il metodo divide solo la parte investita). Per ogni metodo e per il portafoglio attuale:
   volatilita' attesa, VaR ed ES storici, numero effettivo di titoli, quota di rischio
   del titolo piu' rischioso, rotazione, costi di negoziazione stimati (modello dei
   costi del portafoglio) e imposta sulle vendite in guadagno se attiva.
