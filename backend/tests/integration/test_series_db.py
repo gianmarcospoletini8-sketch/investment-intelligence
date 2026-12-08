@@ -11,7 +11,7 @@ from iip.analysis.series import series_report
 from iip.core.periods import Period, PeriodType
 from iip.core.provenance import Nature, Provenance, SourceTier
 from iip.core.units import Unit, UnitKind
-from iip.dal.adapters import ecb_fx, stooq
+from iip.dal.adapters import ecb_fx, stooq, yahoo
 from iip.dal.models import CorporateAction, CorporateActionKind, Fact, PriceAdjustment, PriceBar
 from iip.db.repository import Repository
 from tests.integration.conftest import URL  # noqa: F401
@@ -47,10 +47,15 @@ def _bar(d: date, close: float, source: str, adj: PriceAdjustment) -> PriceBar:
     )
 
 
+def loaded_actions(repo: Repository, instrument: str) -> list[CorporateAction]:
+    return repo.actions_as_of(instrument, AS_OF)
+
+
 @pytest.fixture
 def loaded(repo: Repository) -> Repository:
     repo.upsert_source(stooq.INFO)
     repo.upsert_source(ecb_fx.INFO)
+    repo.upsert_source(yahoo.INFO)
     split_day = date(2026, 2, 2)
     closes = [(d, 100.0 + i if d < split_day else (100.0 + i) / 2) for i, d in enumerate(DAYS)]
     repo.add_bars([_bar(d, c, "tiingo", PriceAdjustment.RAW) for d, c in closes], "agreed")
@@ -84,6 +89,17 @@ def loaded(repo: Repository) -> Repository:
                     }
                 ),
             ),
+        ]
+    )
+    # gli stessi eventi riportati da yfinance con lo stesso istante di conoscenza (come
+    # lo split Nvidia del 10/6/2024): la serie di Tiingo deve continuare a vederli
+    tiingo_events = [a for a in loaded_actions(repo, "EXMPL") if a.provenance.source_id == "tiingo"]
+    repo.add_actions(
+        [
+            a.model_copy(
+                update={"provenance": a.provenance.model_copy(update={"source_id": "yfinance"})}
+            )
+            for a in tiingo_events
         ]
     )
     filed = datetime(2026, 1, 25, tzinfo=UTC)
@@ -132,6 +148,13 @@ def test_series_as_of_before_split_is_not_adjusted(loaded: Repository) -> None:
 def test_repository_helpers(loaded: Repository) -> None:
     assert loaded.source_tier("tiingo") is SourceTier.THIRD_PARTY
     assert loaded.source_tier("nessuna") is None
+    acts = loaded.actions_as_of("EXMPL", AS_OF)
+    assert sorted((a.kind.value, a.provenance.source_id) for a in acts) == [
+        ("cash_dividend", "tiingo"),
+        ("cash_dividend", "yfinance"),
+        ("split", "tiingo"),
+        ("split", "yfinance"),
+    ]
     counts = loaded.bar_reconciliation("EXMPL", "tiingo", DAYS[0], DAYS[-1], AS_OF)
     assert counts == {"agreed": len(DAYS)}
 

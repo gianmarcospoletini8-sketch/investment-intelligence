@@ -10,7 +10,14 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from iip.core.provenance import Nature, Provenance
-from iip.dal.models import CorporateAction, CorporateActionKind, PriceAdjustment, PriceBar
+from iip.dal.models import (
+    CorporateAction,
+    CorporateActionKind,
+    PriceAdjustment,
+    PriceBar,
+    unique_splits,
+)
+from iip.engines.market import split_adjusted_closes
 from iip.engines.series.returns import (
     ReturnKind,
     build_return_series,
@@ -270,3 +277,32 @@ class TestGapsAndChecks:
         assert s.quality.score == pytest.approx(0.9 * 0.85)  # natura observed x terza parte
         stale = build_return_series(bars, [], _ts(date(2027, 1, 30)), agreeing_sources=2)
         assert stale.quality.factors["aggiornamento"] == 0.8
+
+
+class TestSameEventFromTwoSources:
+    """Lo split Nvidia del 10/6/2024 e' riportato da Tiingo e da yfinance con lo stesso
+    istante di conoscenza: l'archivio ora restituisce entrambe le righe (ADR 0013)."""
+
+    def test_raw_series_uses_its_own_split(self) -> None:
+        # Chiusure grezze NVDA: 7/6/2024 1208,88 USD; 10/6/2024 121,79 USD (split 10:1).
+        s = build_return_series(
+            [bar(date(2024, 6, 7), 1208.88), bar(date(2024, 6, 10), 121.79)],
+            [
+                action(date(2024, 6, 10), SPLIT, 10, source="yfinance"),
+                action(date(2024, 6, 10), SPLIT, 10, source="tiingo"),
+            ],
+            NOW,
+        )
+        assert s.points[1].total_return == pytest.approx(121.79 * 10 / 1208.88 - 1)
+        assert s.points[1].split == 10  # non 100
+
+    def test_split_users_count_each_event_once(self) -> None:
+        both = [
+            action(date(2024, 6, 10), SPLIT, 10, source="yfinance"),
+            action(date(2024, 6, 10), SPLIT, 10, source="tiingo"),
+        ]
+        closes = split_adjusted_closes(
+            [bar(date(2024, 6, 7), 1208.88), bar(date(2024, 6, 10), 121.79)], both
+        )
+        assert closes[0][1] == pytest.approx(120.888)
+        assert len(unique_splits(both)) == 1

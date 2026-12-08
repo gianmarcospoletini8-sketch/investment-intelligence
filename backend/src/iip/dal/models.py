@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
@@ -96,6 +97,15 @@ class CorporateAction(BaseModel):
     value: Decimal  # dividendo per azione, oppure rapporto di split (2 = 2 per 1)
     currency: str | None
     provenance: Provenance
+
+
+def unique_splits(actions: Iterable[CorporateAction]) -> list[CorporateAction]:
+    """Uno split per data di stacco: piu' fonti riportano lo stesso evento (ADR 0013)."""
+    out: dict[date, CorporateAction] = {}
+    for a in sorted(actions, key=lambda a: (a.ex_date, a.provenance.known_at)):
+        if a.kind is CorporateActionKind.SPLIT and a.value > 0:
+            out.setdefault(a.ex_date, a)
+    return [out[d] for d in sorted(out)]
 
 
 class Quarantined(BaseModel):

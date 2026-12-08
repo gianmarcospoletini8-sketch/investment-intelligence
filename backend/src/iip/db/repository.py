@@ -426,14 +426,18 @@ class Repository:
         return {r.reconciliation: int(r.n) for r in self.s.execute(sql, params)}
 
     def actions_as_of(self, instrument: str, as_of: datetime) -> list[CorporateAction]:
-        """Dividendi e split noti a ``as_of`` (una riga per evento, la prima versione nota)."""
+        """Dividendi e split noti a ``as_of``: per ogni fonte una riga per evento, la prima
+        versione nota. Lo stesso evento riportato da due fonti compare due volte: le serie
+        dei rendimenti usano solo gli eventi della fonte dei prezzi, chi usa gli split di
+        tutte le fonti li deduplica (``unique_splits``). Prima una riga sola per evento
+        poteva togliere a una fonte il suo split (Nvidia, 10 giugno 2024)."""
         sql = text(
             """
-            SELECT DISTINCT ON (ex_date, kind, value)
+            SELECT DISTINCT ON (ex_date, kind, value, source_id)
                    instrument, ex_date, kind, value, currency, source_id, known_at, retrieved_at
               FROM corporate_action
              WHERE instrument = :instrument AND known_at <= :as_of
-             ORDER BY ex_date, kind, value, known_at
+             ORDER BY ex_date, kind, value, source_id, known_at
             """
         )
         return [
