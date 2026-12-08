@@ -39,13 +39,43 @@ def test_run_store(engine: Engine) -> None:
     store.record("prova", date(2026, 11, 27), RunStatus.OK, t, t, {"n": 1})
     store.record("prova", date(2026, 11, 30), RunStatus.FAILED, t, t, {"error": "x"})
     assert store.last_ok("prova") == date(2026, 11, 27)
-    status, details = store.latest("prova") or ("", {})
+    status, details, run_date = store.latest("prova") or ("", {}, None)
     assert status == "failed" and details == {"error": "x"}
+    assert run_date == date(2026, 11, 30)
     assert store.latest("mai-eseguito") is None
     # Dopo una data futura non c'e' nulla di nuovo da segnalare.
     future = datetime(2100, 1, 1, tzinfo=UTC)
     assert store.disputed_since(future) == 0
-    assert store.quarantined_since(future) == 0
+    assert store.quarantined_since(future) == {}
+
+
+def test_quarantine_counts_only_new_items(engine: Engine) -> None:
+    from iip.dal.models import Quarantined
+
+    store = DbRunStore(sessionmaker(engine))
+    old = datetime(2026, 12, 1, tzinfo=UTC)
+    new = datetime(2026, 12, 8, 20, 0, tzinfo=UTC)
+    since = datetime(2026, 12, 8, tzinfo=UTC)
+
+    def q(entity: str, at: datetime) -> Quarantined:
+        return Quarantined(
+            source_id=stooq.INFO.source_id,
+            entity=entity,
+            reason="valore",
+            payload={},
+            detected_at=at,
+        )
+
+    with Session(engine) as s, s.begin():
+        repo = Repository(s)
+        repo.upsert_source(stooq.INFO)
+        # Lo stesso valore rimesso in quarantena ogni giorno non e' nuovo; l'altro si'.
+        repo.quarantine([q("ripetuto", old), q("ripetuto", new), q("nuovo", new), q("nuovo", new)])
+    try:
+        assert store.quarantined_since(since) == {stooq.INFO.source_id: 1}
+    finally:
+        with Session(engine) as s, s.begin():
+            s.execute(text("DELETE FROM quarantine WHERE entity IN ('ripetuto', 'nuovo')"))
 
 
 class FakePrices:

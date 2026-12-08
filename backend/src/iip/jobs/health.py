@@ -34,6 +34,7 @@ class JobState:
     last_ok: date | None
     last_error: str | None = None
     weekdays_only: bool = True
+    last_run_date: date | None = None  # giorno a cui si riferisce l'ultima esecuzione
 
 
 @dataclass
@@ -78,10 +79,11 @@ def check_health(
     disabled: Iterable[str] = (),
     backup_names: Iterable[str] | None = None,
     disputed_prices: int = 0,
-    new_quarantine: int = 0,
+    new_quarantine: dict[str, int] | None = None,
+    copy_names: Iterable[str] | None = None,
 ) -> HealthReport:
     """``today`` e' la data italiana del controllo. ``backup_names`` None = job di backup non
-    attivo (gia' riportato tra i ``disabled``)."""
+    attivo (gia' riportato tra i ``disabled``); ``copy_names`` None = copia non configurata."""
     rep = HealthReport(at=at)
     for js in jobs:
         # Un job e' in regola se l'ultimo giorno riuscito e' oggi o l'ultimo giorno utile prima.
@@ -97,7 +99,12 @@ def check_health(
             else:
                 rep.problems.append(f"{js.job}: mai eseguito")
             continue
-        if js.last_status == "failed":
+        # Un errore seguito (o preceduto, per lo stesso giorno) da un'esecuzione riuscita
+        # non e' un problema: il dato di quel giorno c'e'.
+        failed_open = js.last_status == "failed" and (
+            js.last_run_date is None or js.last_ok < js.last_run_date
+        )
+        if failed_open:
             rep.problems.append(
                 f"{js.job}: ultima esecuzione fallita ({_short(js.last_error or '')})"
             )
@@ -108,20 +115,26 @@ def check_health(
         else:
             rep.ok_jobs.append(js.job)
     rep.inactive = list(disabled)
-    if backup_names is not None:
-        dates = [d for n in backup_names if (d := backup_date(n))]
+    for label, names in (("backup", backup_names), ("copia dei backup", copy_names)):
+        if names is None:
+            continue
+        dates = [d for n in names if (d := backup_date(n))]
         if not dates:
-            rep.problems.append("backup: nessun backup trovato")
+            rep.problems.append(f"{label}: nessun backup trovato")
         elif (today - max(dates)).days > MAX_BACKUP_AGE_DAYS:
-            rep.problems.append(f"backup: l'ultimo e' del {max(dates):%d/%m/%Y}")
+            rep.problems.append(f"{label}: l'ultimo e' del {max(dates):%d/%m/%Y}")
     if disputed_prices:
         rep.warnings.append(
             f"{disputed_prices} prezzi smentiti da una seconda fonte: "
             "esclusi dai calcoli, da guardare"
         )
     if new_quarantine:
+        total = sum(new_quarantine.values())
+        by_source = ", ".join(
+            f"{src} {n}" for src, n in sorted(new_quarantine.items(), key=lambda x: -x[1])
+        )
         rep.warnings.append(
-            f"{new_quarantine} dati nuovi in quarantena (formato o valore sospetto)"
+            f"{total} dati nuovi in quarantena (formato o valore sospetto): {by_source}"
         )
     return rep
 

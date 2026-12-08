@@ -7,7 +7,7 @@ from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from iip.db.schema import JobRunRow, PriceBarRow, QuarantineRow
 
@@ -44,17 +44,17 @@ class DbRunStore:
                 )
             )
 
-    def latest(self, job: str) -> tuple[str, dict[str, Any]] | None:
+    def latest(self, job: str) -> tuple[str, dict[str, Any], date] | None:
         """Stato e dettagli dell'ultima esecuzione registrata (per il controllo di salute)."""
         with self._sf() as s:
             q = (
-                select(JobRunRow.status, JobRunRow.details)
+                select(JobRunRow.status, JobRunRow.details, JobRunRow.run_date)
                 .where(JobRunRow.job == job)
                 .order_by(JobRunRow.finished_at.desc(), JobRunRow.id.desc())
                 .limit(1)
             )
             row = s.execute(q).first()
-            return (row[0], row[1]) if row else None
+            return (row[0], row[1], row[2]) if row else None
 
     def disputed_since(self, since: datetime) -> int:
         """Prezzi smentiti a posteriori da una seconda fonte, salvati dopo ``since``."""
@@ -64,10 +64,36 @@ class DbRunStore:
             )
             return int(s.execute(q).scalar_one())
 
-    def quarantined_since(self, since: datetime) -> int:
-        """Dati messi in quarantena dopo ``since`` e non ancora risolti."""
-        with self._sf() as s:
-            q = select(func.count()).where(
-                QuarantineRow.detected_at >= since, QuarantineRow.resolved_at.is_(None)
+    def quarantined_since(self, since: datetime) -> dict[str, int]:
+        """Dati messi in quarantena dopo ``since``, non risolti e davvero nuovi, per fonte.
+
+        Le fonti scaricate per intero a ogni esecuzione (bilanci, serie macro) rimettono in
+        quarantena ogni volta gli stessi valori: si contano solo le coppie entita'/motivo che
+        prima di ``since`` non erano gia' state segnalate."""
+        older = aliased(QuarantineRow)
+        seen_before = (
+            select(older.id)
+            .where(
+                older.source_id == QuarantineRow.source_id,
+                older.entity == QuarantineRow.entity,
+                older.reason == QuarantineRow.reason,
+                older.detected_at < since,
             )
-            return int(s.execute(q).scalar_one())
+            .exists()
+        )
+        with self._sf() as s:
+            q = (
+                select(
+                    QuarantineRow.source_id,
+                    func.count(
+                        func.distinct(func.concat(QuarantineRow.entity, "|", QuarantineRow.reason))
+                    ),
+                )
+                .where(
+                    QuarantineRow.detected_at >= since,
+                    QuarantineRow.resolved_at.is_(None),
+                    ~seen_before,
+                )
+                .group_by(QuarantineRow.source_id)
+            )
+            return {src: int(n) for src, n in s.execute(q).all()}

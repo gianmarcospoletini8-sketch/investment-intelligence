@@ -61,6 +61,13 @@ class TestRules:
         assert len(rep.problems) == 1 and rep.problems[0].startswith("macro: ultima esecuzione")
         assert len(rep.problems[0]) < 220
 
+    def test_failure_already_covered_by_success_is_fine(self) -> None:
+        # Curva BCE scaricata alle 9, poi un 503 alle 17 sullo stesso giorno: il dato c'e'.
+        same_day = JobState("curva", "failed", TUE, last_error="503", last_run_date=TUE)
+        assert check_health(AT, TUE, [same_day]).ok
+        newer = JobState("curva", "failed", MON, last_error="503", last_run_date=TUE)
+        assert not check_health(AT, TUE, [newer]).ok
+
     def test_never_ran_and_never_succeeded(self) -> None:
         rep = check_health(
             AT,
@@ -75,6 +82,10 @@ class TestRules:
         ]
         old = check_health(AT, TUE, [], backup_names=["iip-20261201-230000.dump.gpg", "x.txt"])
         assert old.problems == ["backup: l'ultimo e' del 01/12/2026"]
+        copy = check_health(
+            AT, TUE, [], backup_names=["iip-20261208-230000.dump.gpg"], copy_names=[]
+        )
+        assert copy.problems == ["copia dei backup: nessun backup trovato"]
         # Backup non attivo: gia' tra i job non attivi, nessun doppio problema.
         assert check_health(AT, TUE, [], backup_names=None).ok
 
@@ -85,7 +96,10 @@ class TestRules:
             [ok("p")],
             disabled=["eodhd: chiave assente"],
             disputed_prices=3,
-            new_quarantine=2,
+            new_quarantine={"fred": 2, "sec_edgar": 5},
+        )
+        assert rep.warnings[1] == (
+            "7 dati nuovi in quarantena (formato o valore sospetto): sec_edgar 5, fred 2"
         )
         assert rep.ok and len(rep.warnings) == 2 and rep.inactive == ["eodhd: chiave assente"]
         assert "eodhd" in format_message(rep)

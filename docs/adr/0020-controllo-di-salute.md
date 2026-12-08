@@ -28,6 +28,21 @@ che la piattaforma lavori in autonomia, senza spese.
 - `aggiorna.bat` nella cartella del progetto esegue con un doppio clic pull, build,
   migrazioni, riavvio e controllo di salute.
 
+## Aggiunta: copia dei backup fuori dal disco
+- `IIP_BACKUP_COPIA` nel `.env` (cartella del computer, es. OneDrive) viene montata nel
+  worker come `/backups-copia`; dopo ogni backup il file cifrato viene copiato li' (prima in
+  un file `.part`, poi rinominato) con la stessa rotazione. Una copia non riuscita fa
+  risultare fallito il job di backup, cosi' il controllo di salute la segnala; il controllo
+  verifica anche che la copia piu' recente abbia al massimo 2 giorni.
+
+## Correzioni dopo la prima prova reale (8 dicembre 2026)
+- Un'esecuzione fallita non e' un problema se per quel giorno esiste gia' un'esecuzione
+  riuscita (es. curva BCE scaricata al mattino, 503 su un aggiornamento forzato del
+  pomeriggio): il dato c'e'.
+- Quarantena: si contano solo le coppie entita'/motivo mai segnalate prima della finestra,
+  divise per fonte. Le fonti scaricate per intero a ogni esecuzione rimettono in quarantena
+  gli stessi valori ogni giorno, che non sono una novita'.
+
 ## Alternative scartate
 - Email: serve un server SMTP con password; su Gmail una "password per le app". Telegram
   e' gratuito, senza password e arriva sul telefono.
