@@ -146,6 +146,14 @@ def ingest_prices(
     # la preferita; le barre piu' vecchie (scaricate solo perche' una fonte recupera il suo
     # storico) servono alla conferma a posteriori.
     fresh = [(sid, [b for b in r.bars if b.trade_date >= start]) for sid, r in fetched]
+    # Giorni gia' salvati per la fonte preferita (es. lo storico riscaricato quando
+    # IIP_HISTORY_YEARS cresce): la stessa barra con la stessa known_at verrebbe ignorata
+    # dal database, quindi passano dalla conferma a posteriori invece che da qui.
+    stored_days = set(
+        repo.latest_bars_with_status(item.id, fetched[0][0], [b.trade_date for b in fresh[0][1]])
+    )
+    if stored_days:
+        fresh = [(sid, [b for b in bars if b.trade_date not in stored_days]) for sid, bars in fresh]
     lead = next((i for i, (_, bars) in enumerate(fresh) if bars), None)
     fresh_days: set[date] = set()
     if lead is not None:
