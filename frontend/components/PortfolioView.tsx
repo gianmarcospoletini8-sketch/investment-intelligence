@@ -2,6 +2,7 @@
 
 import type { Data } from "plotly.js";
 import Chart, { AXIS, SERIES_1 } from "@/components/Plot";
+import AttributionView from "@/components/AttributionView";
 import ConstructionView from "@/components/ConstructionView";
 import RiskView from "@/components/RiskView";
 import StressView from "@/components/StressView";
@@ -183,6 +184,8 @@ export default function PortfolioView({ p }: { p: Portfolio }) {
         <Exposure title="Esposizione per valuta" items={p.exposures.valuta} />
         {p.exposures.paese ? <Exposure title="Esposizione per paese" items={p.exposures.paese} /> : null}
       </div>
+      <h2 style={{ marginTop: 24 }}>Rendimento e attribuzione</h2>
+      <AttributionView a={p.attribuzione} reason={p.attribuzione_reason} />
       <h2 style={{ marginTop: 24 }}>Rischio</h2>
       <RiskView r={p.risk} reason={p.risk_reason} />
       <h2 style={{ marginTop: 24 }}>Prove di stress ed esposizioni</h2>

@@ -213,3 +213,43 @@ serve), titoli con almeno l'80% della finestra.
 - Nessun limite di rotazione per ribilanciamento: la rotazione e i costi sono mostrati
   per decidere.
 - Non e' consulenza finanziaria.
+
+## 5. Rendimento e attribuzione (Fase 4.5, ADR 0024)
+
+### Versamenti e prelievi
+Nel file: `"versamenti": {"2025-03-15": 2000, "2026-01-10": -1000}` (euro; positivo =
+versamento, negativo = prelievo; solo con `pesi`). Il movimento entra in liquidita'
+all'inizio della prima seduta dalla data in poi e il portafoglio torna ai pesi
+obiettivo (ordini eseguiti come sempre alla seduta dopo). Il benchmark riceve gli stessi
+movimenti.
+
+### Rendimento della strategia e dell'investitore
+- Ponderato nel tempo (TWR): prodotto di (1 + r_t), con r_t = (V_t - F_t) / V_{t-1} - 1
+  e F_t il movimento del giorno. Non dipende da quando arrivano i soldi.
+- Ponderato per il denaro (MWR): tasso r che azzera
+  -V_0 - sum F_i / (1+r)^(t_i) + V_T / (1+r)^T, con tempi in anni di 365,25 giorni.
+
+### Brinson-Fachler
+Ogni giorno t, con pesi w (portafoglio) e b (benchmark) della chiusura t-1 per
+segmento s, rendimenti di segmento R_s e B_s e rendimento del benchmark B:
+- allocazione (w_s - b_s)(B_s - B); selezione b_s(R_s - B_s); interazione
+  (w_s - b_s)(R_s - B_s).
+- Collegamento: effetto di periodo = somma_t (k_t / K) x effetto_t con
+  k_t = (ln(1+R_t) - ln(1+B_t)) / (R_t - B_t) e K uguale sul periodo (Carino).
+- Segmenti: settore se tutti i titoli ne hanno uno, altrimenti valuta; liquidita' a
+  parte. "Costi, imposte, uscite" = differenza TWR effettiva - somma degli effetti.
+
+### Effetto cambio
+Per un titolo in valuta: (1 + r_euro) = (1 + r_locale)(1 + r_cambio); parte dovuta al
+cambio = peso x (r_euro - r_locale), collegata con lo stesso metodo.
+
+### Fattori
+Regressione dei rendimenti mensili realizzati (in dollari) su Fama-French 5 + momentum
+(Newey-West, come nella sezione 3); contributo = beta x premio medio annuo del fattore
+nel periodo; alfa = intercetta x 12.
+
+### Limiti
+- Settori solo dalla watchlist; gli ETF non ne hanno, quindi con un benchmark di ETF
+  l'attribuzione e' per valuta.
+- Un titolo senza prezzo in un giorno (festivo) conta rendimento zero quel giorno.
+- Non e' consulenza finanziaria.

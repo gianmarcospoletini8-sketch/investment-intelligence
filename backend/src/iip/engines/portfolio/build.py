@@ -17,6 +17,7 @@ qualita' delle serie, ADR 0013) e il confronto con il benchmark.
 
 from __future__ import annotations
 
+from bisect import bisect_left
 from collections.abc import Sequence
 from datetime import date
 
@@ -32,7 +33,7 @@ from iip.engines.backtest.engine import (
     simulate,
 )
 from iip.engines.backtest.strategies import Strategy, Weights
-from iip.engines.backtest.study import RunSummary, nav_index, period_stats, summarize
+from iip.engines.backtest.study import RunSummary, period_stats, summarize
 from iip.engines.portfolio.risk import RiskReport, compute_risk
 from iip.engines.portfolio.spec import PortfolioSpec
 from iip.engines.quant.stats import ReturnStats
@@ -219,7 +220,28 @@ def _skipped_note(skipped: Sequence[tuple[date, str]]) -> list[str]:
     ]
 
 
+def session_flows(spec: PortfolioSpec, calendar: Sequence[date]) -> dict[date, float]:
+    """Versamenti spostati alla prima seduta dalla loro data in poi (sommati se cadono
+    nella stessa); quelli dopo l'ultima seduta sono un errore."""
+    out: dict[date, float] = {}
+    for d, v in sorted((spec.versamenti or {}).items()):
+        j = bisect_left(calendar, d)
+        if j >= len(calendar):
+            raise ValueError(f"versamento del {d} dopo l'ultima seduta con prezzi ({calendar[-1]})")
+        day = calendar[max(j, 1)]
+        out[day] = out.get(day, 0.0) + v
+    return out
+
+
 def run_portfolio(data: BacktestData, spec: PortfolioSpec) -> PortfolioResult:
+    return simulate_portfolio(data, spec)[0]
+
+
+def simulate_portfolio(
+    data: BacktestData, spec: PortfolioSpec
+) -> tuple[PortfolioResult, SimResult, SimResult | None]:
+    """Come ``run_portfolio``, restituendo anche le simulazioni di portafoglio e benchmark
+    (con le posizioni di ogni seduta, per l'attribuzione della Fase 4.5)."""
     end = spec.al or data.data_as_of.date()
     calendar = data.calendar(spec.dal, end)
     if len(calendar) < MIN_SESSIONS:
@@ -254,6 +276,8 @@ def run_portfolio(data: BacktestData, spec: PortfolioSpec) -> PortfolioResult:
         exit_return=spec.rendimento_uscita,
         min_trade_share=spec.soglia_minima_ordine,
         drift_threshold=spec.soglia_scostamento if spec.pesi is not None else None,
+        flows=session_flows(spec, calendar),
+        record_positions=True,
     )
     skipped: list[tuple[date, str]] = []
     sim = simulate(
@@ -269,6 +293,7 @@ def run_portfolio(data: BacktestData, spec: PortfolioSpec) -> PortfolioResult:
     stats, reason = period_stats(data, sim.returns())
 
     b_summary, b_nav = None, []
+    b_kept: SimResult | None = None
     if bench_w:
         b_skipped: list[tuple[date, str]] = []
         b_sim = simulate(
@@ -282,7 +307,9 @@ def run_portfolio(data: BacktestData, spec: PortfolioSpec) -> PortfolioResult:
         )
         if any(r.turnover > 0 for r in b_sim.rebalances):
             b_summary = summarize({}, b_sim, spec.rebalance)
-            b_nav = [(d, v * capital) for d, v in nav_index(b_sim)]
+            # stesso capitale e stessi versamenti del portafoglio
+            b_nav = list(zip(b_sim.dates, b_sim.nav, strict=True))
+            b_kept = b_sim
             warnings += [f"benchmark, {w}" for w in _skipped_note(b_skipped)]
         else:
             warnings.append(
@@ -318,7 +345,12 @@ def run_portfolio(data: BacktestData, spec: PortfolioSpec) -> PortfolioResult:
         )
     except ValueError as e:
         risk, risk_reason = None, str(e)
-    return PortfolioResult(
+    if sim.flows:
+        warnings.append(
+            f"{len(sim.flows)} versamenti o prelievi (totale {sum(sim.flows.values()):+,.2f} EUR): "
+            "rendimenti e statistiche sono ponderati nel tempo, cioe' al netto dei movimenti"
+        )
+    result = PortfolioResult(
         name=spec.nome,
         mode="quantita" if spec.quantita is not None else "pesi",
         start=calendar[0],
@@ -350,6 +382,14 @@ def run_portfolio(data: BacktestData, spec: PortfolioSpec) -> PortfolioResult:
         risk_reason=risk_reason,
         warnings=warnings,
     )
+    return result, sim, b_kept
 
 
-__all__ = ["Holding", "PortfolioResult", "Rebalance", "fixed_weights", "run_portfolio"]
+__all__ = [
+    "Holding",
+    "PortfolioResult",
+    "Rebalance",
+    "fixed_weights",
+    "run_portfolio",
+    "simulate_portfolio",
+]

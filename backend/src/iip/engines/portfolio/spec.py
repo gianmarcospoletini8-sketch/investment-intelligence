@@ -11,7 +11,10 @@ Un portafoglio si descrive in uno di due modi:
 ``rischio`` regola le misure della Fase 4.2 (livello del VaR, finestre, lambda EWMA);
 ``stress`` le prove di stress della Fase 4.3 (shock ipotetici, crisi aggiuntive, soglie di
 concentrazione); ``costruzione`` le proposte di pesi della Fase 4.4 (metodi, limiti,
-rendimenti attesi dichiarati, ricampionamenti).
+rendimenti attesi dichiarati, ricampionamenti). ``versamenti`` (Fase 4.5) elenca
+versamenti (positivi) e prelievi (negativi) in euro per data: il giorno del movimento il
+portafoglio torna ai pesi obiettivo; servono a distinguere il rendimento della strategia
+(ponderato nel tempo) da quello dell'investitore (ponderato per il denaro).
 
 Il benchmark e' a sua volta un insieme di pesi (es. 60% SPY + 40% EXSA), simulato con le
 stesse regole, costi e ribilanciamento del portafoglio.
@@ -33,6 +36,7 @@ from iip.engines.portfolio.stress import StressSpec
 
 WEIGHT_TOLERANCE = 1e-6
 MAX_HOLDINGS = 100
+MAX_FLOWS = 600
 
 
 def _check_weights(name: str, w: dict[str, float]) -> None:
@@ -70,6 +74,7 @@ class PortfolioSpec(BaseModel):
     rischio: RiskSpec = Field(default_factory=RiskSpec)
     stress: StressSpec = Field(default_factory=StressSpec)
     costruzione: ConstructionSpec = Field(default_factory=ConstructionSpec)
+    versamenti: dict[date, float] | None = None
 
     @field_validator("nome")
     @classmethod
@@ -94,6 +99,21 @@ class PortfolioSpec(BaseModel):
             _check_weights("benchmark", self.benchmark)
         if self.al is not None and self.al <= self.dal:
             raise ValueError("'al' deve essere successiva a 'dal'")
+        if self.versamenti:
+            if self.quantita is not None:
+                raise ValueError(
+                    "versamenti: solo con 'pesi' (con 'quantita' non c'e' un peso a cui "
+                    "investire i soldi nuovi)"
+                )
+            if len(self.versamenti) > MAX_FLOWS:
+                raise ValueError(f"versamenti: al massimo {MAX_FLOWS} movimenti")
+            bad_days = [d for d in self.versamenti if d <= self.dal or (self.al and d > self.al)]
+            if bad_days:
+                raise ValueError(
+                    f"versamenti: date fuori dal periodo (dopo 'dal', entro 'al'): {bad_days}"
+                )
+            if any(v == 0 for v in self.versamenti.values()):
+                raise ValueError("versamenti: importi diversi da zero")
         return self
 
     @property
