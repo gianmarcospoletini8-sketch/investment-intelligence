@@ -153,3 +153,13 @@ def test_fx_effect_isolates_currency_move() -> None:
     assert rep.performance.twr_total == pytest.approx(expected, rel=1e-6)
     assert rep.fx.total == pytest.approx(expected, rel=1e-6)
     assert set(rep.fx.by_currency) == {"USD"}
+
+
+def test_without_flows_money_weighted_equals_time_weighted() -> None:
+    up = [50.0 * (1 + 0.001) ** i for i in range(len(DAYS))]
+    data = BacktestData(instruments={"A": inst("A", DAYS, up)}, data_as_of=NOW)
+    res, sim, _ = simulate_portfolio(data, spec(pesi={"A": 1.0}))
+    perf = compute_attribution(data, sim, None, {}).performance
+    assert perf.mwr_annual == pytest.approx(perf.twr_annual, rel=1e-6)
+    assert res.summary.annual_return == pytest.approx(perf.twr_annual, rel=1e-9)
+    assert perf.years == pytest.approx((DAYS[-1] - DAYS[0]).days / 365.25)

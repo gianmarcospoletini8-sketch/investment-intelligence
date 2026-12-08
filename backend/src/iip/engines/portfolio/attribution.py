@@ -32,7 +32,8 @@ from scipy.optimize import brentq
 
 from iip.engines.backtest.data import BacktestData
 from iip.engines.backtest.engine import SimResult, _cash_rate
-from iip.engines.portfolio.risk import TRADING_DAYS, eur_levels
+from iip.engines.backtest.study import calendar_years
+from iip.engines.portfolio.risk import eur_levels
 from iip.engines.portfolio.stress import FactorExposure, factor_exposure, monthly_from_daily
 from iip.engines.series.returns import ReturnKind, build_return_series
 
@@ -141,7 +142,7 @@ def xirr(flows: Sequence[tuple[date, float]]) -> float | None:
 
 def performance(sim: SimResult, bench: SimResult | None) -> Performance:
     r = np.array([x for _, x in sim.returns()])
-    years = len(r) / TRADING_DAYS
+    years = calendar_years(sim.dates[0], sim.dates[-1])
     total = float(np.prod(1 + r) - 1)
     annual = (1 + total) ** (1 / years) - 1 if years > 0 and total > -1 else None
     flows = sorted(sim.flows.items())

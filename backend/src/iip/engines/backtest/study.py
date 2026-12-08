@@ -218,12 +218,19 @@ class StudyResult(BaseModel):
     warnings: list[str]
 
 
+def calendar_years(start: date, end: date) -> float:
+    """Anni di calendario tra due date (365,25 giorni). I rendimenti annui si annualizzano
+    sul tempo trascorso, non sul numero di sedute: con titoli di piu' borse il calendario
+    comune ha piu' di 252 sedute l'anno (festivi diversi)."""
+    return (end - start).days / 365.25
+
+
 def summarize(params: dict[str, float], sim: SimResult, freq: Rebalance) -> RunSummary:
     """Numeri principali di una simulazione (usato anche dai portafogli, Fase 4)."""
     rets = sim.returns()
     r = np.array([x for _, x in rets])
     ok = len(r) >= 2
-    years = len(r) / TRADING_DAYS
+    years = calendar_years(sim.dates[0], sim.dates[-1])
     total = float(np.prod(1 + r)) if ok else sim.nav[-1] / sim.nav[0]  # al netto dei versamenti
     sd = float(np.std(np.log1p(r), ddof=1)) if ok else 0.0
     return RunSummary(
@@ -430,7 +437,8 @@ def run_study(
         nav = [(d, float(v)) for (d, _), v in zip(oos, levels, strict=True)]
         st, reason = period_stats(data, oos)
         r = np.array([x for _, x in oos])
-        years = len(r) / TRADING_DAYS
+        # la base e' la seduta prima del primo rendimento: si aggiunge un intervallo medio
+        years = calendar_years(oos[0][0], oos[-1][0]) * len(r) / max(len(r) - 1, 1)
         wf_period = Period(
             summary=RunSummary(
                 params={},

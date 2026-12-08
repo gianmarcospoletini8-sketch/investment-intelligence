@@ -63,9 +63,13 @@ function Waterfall({ b }: { b: NonNullable<AttributionReport["brinson"]> }) {
 export default function AttributionView({
   a,
   reason,
+  costsEur,
+  taxesEur,
 }: {
   a: AttributionReport | null | undefined;
   reason?: string | null;
+  costsEur?: number;
+  taxesEur?: number;
 }) {
   if (a === undefined)
     return <p className="muted small">Portafoglio calcolato prima dell&apos;attribuzione: premi Ricostruisci.</p>;
@@ -150,7 +154,15 @@ export default function AttributionView({
                 </tr>
               ))}
               <tr>
-                <td>Costi, imposte, uscite dal listino, esecuzione</td>
+                <td>
+                  Costi, imposte, uscite dal listino, esecuzione
+                  {costsEur !== undefined && taxesEur !== undefined ? (
+                    <div className="muted">
+                      nel periodo: imposte {eur(taxesEur)}, costi di negoziazione {eur(costsEur)} (quelli del benchmark
+                      sono gia&apos; nel suo rendimento)
+                    </div>
+                  ) : null}
+                </td>
                 <td colSpan={7} />
                 <td className="num">
                   <strong>{pct(b.other, 2)}</strong>
