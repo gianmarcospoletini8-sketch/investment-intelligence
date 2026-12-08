@@ -253,6 +253,40 @@ def test_redownloaded_history_is_confirmed(repo: Repository) -> None:
     assert recon == {"agreed": 3}
 
 
+def test_archive_of_second_source_confirms_without_redownload(repo: Repository) -> None:
+    """Lo storico EODHD gia' in archivio conferma i prezzi senza nuove richieste."""
+    from iip.dal.adapters import eodhd
+
+    repo.upsert_source(yahoo.INFO)
+    repo.upsert_source(eodhd.INFO)
+    yahoo_bars = FakePrices(yahoo.INFO, {1: "80.00", 2: "81.00"}, PriceAdjustment.SPLIT)
+    eod_bars = FakePrices(eodhd.INFO, {1: "80.00", 2: "81.00"}, PriceAdjustment.RAW)
+    kw = {"instrument": "EXSA"}
+    repo.add_bars(
+        yahoo_bars.daily_bars("", date(2026, 12, 1), date(2026, 12, 2), **kw).bars, "single_source"
+    )
+    repo.add_bars(
+        eod_bars.daily_bars("", date(2026, 12, 1), date(2026, 12, 2), **kw).bars, "unchecked"
+    )
+    item = WatchedInstrument(
+        id="EXSA", currency="EUR", sources={"yfinance": "EXSA.DE", "eodhd": "EXSA.XETRA"}
+    )
+    new_day = {3: "82.00"}
+    out = ingest_prices(
+        repo,
+        item,
+        {
+            "yfinance": FakePrices(yahoo.INFO, new_day, PriceAdjustment.SPLIT),
+            "eodhd": FakePrices(eodhd.INFO, new_day, PriceAdjustment.RAW),
+        },  # type: ignore[dict-item]
+        date(2026, 12, 3),
+        date(2026, 12, 3),
+        lambda: FIXED_NOW,
+    )
+    assert out["agreed"] == 1
+    assert out["confirmed_later"]["agreed"] == 2
+
+
 def test_ingest_prices_survives_source_failure(repo: Repository) -> None:
     repo.upsert_source(stooq.INFO)
     repo.upsert_source(yahoo.INFO)

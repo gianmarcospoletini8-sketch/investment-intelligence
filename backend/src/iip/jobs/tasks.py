@@ -85,6 +85,10 @@ def fetch_start(stored: tuple[date | None, date | None], day: date, history_year
 SEC_LINK_TAXONOMIES = ("ifrs-full:", "dei:")
 
 
+# Finestra in cui l'archivio della seconda fonte conferma i prezzi gia' salvati.
+CONFIRM_WINDOW = timedelta(days=400)
+
+
 def relabel_subject(res: FetchResult, subject: str) -> FetchResult:
     """Salva i fatti di un deposito SEC sotto un altro identificativo della stessa societa'
     (es. il LEI di TotalEnergies per i dati del suo 20-F). La fonte resta 'sec_edgar' e il
@@ -184,7 +188,16 @@ def ingest_prices(
         details["new_days"] = 0
     preferred_id = fetched[0][0]
     if len(fetched) > 1:
-        older = [b for b in fetched[1][1].bars if b.trade_date not in fresh_days]
+        # La seconda fonte conferma i giorni della preferita ancora a fonte singola, con
+        # quello che ha appena scaricato e con il suo archivio gia' salvato (cosi' lo storico
+        # recuperato una volta non va riscaricato: EODHD gratuito ha 20 richieste al giorno).
+        second_id = fetched[1][0]
+        archive = {
+            b.trade_date: b
+            for b in repo.source_bars_since(item.id, second_id, end - CONFIRM_WINDOW)
+        }
+        archive.update({b.trade_date: b for b in fetched[1][1].bars})
+        older = [b for d, b in sorted(archive.items()) if d not in fresh_days]
         if older:
             details["confirmed_later"] = _confirm_stored(
                 repo, item.id, preferred_id, older, all_actions, now
