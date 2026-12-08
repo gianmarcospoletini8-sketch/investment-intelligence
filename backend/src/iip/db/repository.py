@@ -94,6 +94,22 @@ class Repository:
         first, last = self.s.execute(stmt).one()
         return first, last
 
+    def source_bars_since(self, instrument: str, source_id: str, start: date) -> list[PriceBar]:
+        """Ultima versione salvata di ogni giorno della fonte da ``start`` in poi, archivio
+        'unchecked' compreso: serve a confermare i prezzi senza riscaricarli (ADR 0018)."""
+        sql = text(
+            """
+            SELECT DISTINCT ON (trade_date)
+                   instrument, trade_date, open, high, low, close, volume, currency, nature,
+                   source_id, source_ref, known_at, retrieved_at, adjustment
+              FROM price_bar
+             WHERE instrument = :instrument AND source_id = :source AND trade_date >= :start
+             ORDER BY trade_date, known_at DESC
+            """
+        )
+        params = {"instrument": instrument, "source": source_id, "start": start}
+        return [_bar(r) for r in self.s.execute(sql, params)]
+
     def latest_bars_with_status(
         self, instrument: str, source_id: str, days: Iterable[date]
     ) -> dict[date, tuple[PriceBar, str]]:
