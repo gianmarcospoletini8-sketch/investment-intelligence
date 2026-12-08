@@ -44,7 +44,8 @@ costi e imposte, provare molte varianti e mostrare solo la migliore.
   prove dello studio, comprese quelle delle esecuzioni precedenti con lo stesso `nome`;
   probabilita' di sovradattamento con CSCV a 16 blocchi (Bailey e altri 2017).
 - Strategie su soli prezzi: `pesi_uguali`, `compra_e_tieni` (anche per il benchmark),
-  `momentum`, `bassa_volatilita`, `trend_sma`. Specifica in JSON validata (campi e
+  `momentum`, `bassa_volatilita`, `trend_sma` (dalla Fase 4.4 anche `inverso_volatilita`,
+  `varianza_minima`, `parita_rischio`, ADR 0023). Specifica in JSON validata (campi e
   parametri sconosciuti o fuori intervallo bloccano), massimo 200 configurazioni.
 - `iip backtest FILE [--apri-cassaforte]`, API `/api/v1/backtest`, pagina "Backtest".
 

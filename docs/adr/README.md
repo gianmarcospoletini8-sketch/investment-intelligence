@@ -24,3 +24,4 @@
 | 0020 | [Controllo di salute e avvisi su Telegram](0020-controllo-di-salute.md) | accettata |
 | 0021 | [Misure di rischio del portafoglio e verifica del VaR](0021-misure-di-rischio.md) | accettata, Fase 4 |
 | 0022 | [Prove di stress, sensibilita' ed esposizioni del portafoglio](0022-prove-di-stress.md) | accettata, Fase 4 |
+| 0023 | [Costruzione del portafoglio senza previsioni di rendimento](0023-costruzione-del-portafoglio.md) | accettata, Fase 4 |

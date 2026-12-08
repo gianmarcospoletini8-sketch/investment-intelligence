@@ -19,6 +19,13 @@ import numpy as np
 
 from iip.dal.models import PriceAdjustment
 from iip.engines.backtest.data import MarketView
+from iip.engines.construction.covariance import ledoit_wolf
+from iip.engines.construction.optimize import (
+    Constraints,
+    inverse_volatility,
+    min_variance,
+    risk_parity,
+)
 from iip.engines.series.returns import ReturnKind
 from iip.engines.technical.indicators import sma
 
@@ -154,6 +161,73 @@ def trend_sma(view: MarketView, p: dict[str, float]) -> Weights | None:
     return out
 
 
+def _eur_returns(view: MarketView, n: int) -> tuple[list[str], np.ndarray]:
+    """Rendimenti totali giornalieri in euro delle ultime ``n`` sedute comuni dei titoli
+    negoziabili (cambio BCE del giorno noto a T; festivita' = rendimento zero). Restano
+    solo i titoli con almeno ``MIN_WINDOW_COVERAGE`` della finestra."""
+    levels: dict[str, dict[Any, float]] = {}
+    for inst in _tradable(view):
+        ccy = view.currency(inst)
+        lv: dict[Any, float] = {}
+        for d, v in _levels(view, inst):
+            if (view.date - d).days > n * 1.6 + 10:
+                continue
+            k = view.eur_per_unit_on(ccy, d)
+            if k is not None:
+                lv[d] = v * k
+        if len(lv) >= MIN_WINDOW_COVERAGE * n:
+            levels[inst] = lv
+    if len(levels) < 2:
+        return list(levels), np.zeros((0, len(levels)))
+    start = max(min(lv) for lv in levels.values())
+    cal = sorted({d for lv in levels.values() for d in lv if d >= start})[-(n + 1) :]
+    names = sorted(levels)
+    cols = []
+    for inst in names:
+        lv = levels[inst]
+        last = None
+        filled = []
+        for d in cal:
+            last = lv.get(d, last)
+            if last is None:
+                last = max((v for dd, v in lv.items() if dd <= d), default=next(iter(lv.values())))
+            filled.append(last)
+        a = np.array(filled)
+        cols.append(a[1:] / a[:-1] - 1)
+    return names, np.column_stack(cols)
+
+
+def _optimized(method: str) -> Callable[[MarketView, dict[str, float]], Weights | None]:
+    """Pesatura con covarianza Ledoit-Wolf sulle ultime ``giorni`` sedute in euro e peso
+    massimo per titolo ``peso_massimo`` (alzato a 1/N se serve; ADR 0023)."""
+
+    def fn(view: MarketView, p: dict[str, float]) -> Weights | None:
+        names, m = _eur_returns(view, int(p["giorni"]))
+        if len(names) < 2 or len(m) < MIN_WINDOW_COVERAGE * p["giorni"]:
+            return _equal(names)
+        cov, _ = ledoit_wolf(m)
+        cap = max(p["peso_massimo"], 1 / len(names))
+        cons = Constraints(caps=np.full(len(names), cap))
+        solver = {
+            "inverso_volatilita": inverse_volatility,
+            "varianza_minima": min_variance,
+            "parita_rischio": risk_parity,
+        }[method]
+        try:
+            w = solver(cov, cons)
+        except ValueError:
+            return None  # nessuna operazione se l'ottimizzazione non riesce
+        return {k: float(x) for k, x in zip(names, w, strict=True) if x > 0}
+
+    return fn
+
+
+_COV_PARAMS = {
+    "giorni": Param(504, 120, 756, description="sedute per la covarianza"),
+    "peso_massimo": Param(0.10, 0.02, 1.0, integer=False, description="peso massimo per titolo"),
+}
+
+
 def _months(p: dict[str, float]) -> int:
     return int(p["lookback_mesi"] * 31 + 15)
 
@@ -202,6 +276,27 @@ STRATEGIES: dict[str, Strategy] = {
             {"giorni": Param(200, 20, 400, description="sedute della media mobile")},
             trend_sma,
             lambda p: int(p["giorni"] * 1.5 + 15),
+        ),
+        Strategy(
+            "inverso_volatilita",
+            "Peso proporzionale a 1 / volatilita' in euro, con un peso massimo per titolo.",
+            dict(_COV_PARAMS),
+            _optimized("inverso_volatilita"),
+            lambda p: int(p["giorni"] * 1.6 + 15),
+        ),
+        Strategy(
+            "varianza_minima",
+            "Pesi che minimizzano la volatilita' (covarianza Ledoit-Wolf), con limiti.",
+            dict(_COV_PARAMS),
+            _optimized("varianza_minima"),
+            lambda p: int(p["giorni"] * 1.6 + 15),
+        ),
+        Strategy(
+            "parita_rischio",
+            "Ogni titolo contribuisce la stessa quota di rischio (covarianza Ledoit-Wolf).",
+            dict(_COV_PARAMS),
+            _optimized("parita_rischio"),
+            lambda p: int(p["giorni"] * 1.6 + 15),
         ),
     )
 }

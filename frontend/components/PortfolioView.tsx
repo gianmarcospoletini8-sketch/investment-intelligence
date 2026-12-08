@@ -2,6 +2,7 @@
 
 import type { Data } from "plotly.js";
 import Chart, { AXIS, SERIES_1 } from "@/components/Plot";
+import ConstructionView from "@/components/ConstructionView";
 import RiskView from "@/components/RiskView";
 import StressView from "@/components/StressView";
 import { Tile, Warnings } from "@/components/bits";
@@ -186,6 +187,8 @@ export default function PortfolioView({ p }: { p: Portfolio }) {
       <RiskView r={p.risk} reason={p.risk_reason} />
       <h2 style={{ marginTop: 24 }}>Prove di stress ed esposizioni</h2>
       <StressView s={p.stress} reason={p.stress_reason} />
+      <h2 style={{ marginTop: 24 }}>Altri modi di pesare gli stessi titoli</h2>
+      <ConstructionView c={p.costruzione} reason={p.costruzione_reason} />
       <h3>Costi e flussi</h3>
       <div className="tiles">
         <Tile k="Costi di negoziazione" v={eur(costs, 2)} sub={`commissioni ${eur(p.commission_eur, 2)}, spread ${eur(p.spread_eur, 2)}, imposta transazioni ${eur(p.ftt_eur, 2)}`} />

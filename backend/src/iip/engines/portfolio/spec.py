@@ -10,7 +10,8 @@ Un portafoglio si descrive in uno di due modi:
 
 ``rischio`` regola le misure della Fase 4.2 (livello del VaR, finestre, lambda EWMA);
 ``stress`` le prove di stress della Fase 4.3 (shock ipotetici, crisi aggiuntive, soglie di
-concentrazione).
+concentrazione); ``costruzione`` le proposte di pesi della Fase 4.4 (metodi, limiti,
+rendimenti attesi dichiarati, ricampionamenti).
 
 Il benchmark e' a sua volta un insieme di pesi (es. 60% SPY + 40% EXSA), simulato con le
 stesse regole, costi e ribilanciamento del portafoglio.
@@ -26,6 +27,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from iip.engines.backtest.costs import CostModel
 from iip.engines.backtest.engine import Execution, Rebalance
 from iip.engines.backtest.study import ITALIAN_CAPITAL_GAINS_TAX
+from iip.engines.portfolio.construction import ConstructionSpec
 from iip.engines.portfolio.risk import RiskSpec
 from iip.engines.portfolio.stress import StressSpec
 
@@ -67,6 +69,7 @@ class PortfolioSpec(BaseModel):
     confidenza_minima: float = Field(0.5, ge=0, le=1)
     rischio: RiskSpec = Field(default_factory=RiskSpec)
     stress: StressSpec = Field(default_factory=StressSpec)
+    costruzione: ConstructionSpec = Field(default_factory=ConstructionSpec)
 
     @field_validator("nome")
     @classmethod
