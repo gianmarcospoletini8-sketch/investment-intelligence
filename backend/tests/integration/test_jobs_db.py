@@ -39,6 +39,13 @@ def test_run_store(engine: Engine) -> None:
     store.record("prova", date(2026, 11, 27), RunStatus.OK, t, t, {"n": 1})
     store.record("prova", date(2026, 11, 30), RunStatus.FAILED, t, t, {"error": "x"})
     assert store.last_ok("prova") == date(2026, 11, 27)
+    status, details = store.latest("prova") or ("", {})
+    assert status == "failed" and details == {"error": "x"}
+    assert store.latest("mai-eseguito") is None
+    # Dopo una data futura non c'e' nulla di nuovo da segnalare.
+    future = datetime(2100, 1, 1, tzinfo=UTC)
+    assert store.disputed_since(future) == 0
+    assert store.quarantined_since(future) == 0
 
 
 class FakePrices:

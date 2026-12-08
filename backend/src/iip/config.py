@@ -43,6 +43,11 @@ class Settings(BaseSettings):
     # Cartella di pg_dump/pg_restore della stessa versione del server; vuoto = PATH.
     pg_bin_dir: str = ""
     backup_passphrase_file: str = "/run/secrets/backup_passphrase"  # noqa: S105 - percorso
+    # Messaggio di salute dopo ogni aggiornamento (ADR 0020): bot Telegram personale.
+    telegram_bot_token: str = ""
+    telegram_chat_id: str = ""
+    # 'sempre' = un messaggio dopo ogni aggiornamento; 'problemi' = solo se qualcosa non va.
+    notify_mode: str = "sempre"
     # Premio per il rischio azionario usato nel WACC: e' un'ipotesi, modificabile.
     equity_risk_premium: float = 0.05
     # AI Research Analyst (Fase 2). La chiave sta solo nel file .env, mai nel codice.

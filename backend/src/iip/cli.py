@@ -2,7 +2,10 @@
 
 - ``check-sources``: verifica le fonti reali (primo avvio).
 - ``run-jobs [--forza]``: esegue una volta i job dovuti, recuperando i giorni persi.
-- ``worker``: esegue i job all'avvio e poi ogni sera alle 23:00 (ora italiana).
+- ``worker``: esegue i job all'avvio e poi ogni sera alle 23:00 (ora italiana); dopo ogni
+  esecuzione fa il controllo di salute e, se configurato, lo invia su Telegram (ADR 0020).
+- ``salute [--invia]``: controllo di salute degli aggiornamenti automatici, subito.
+- ``telegram-chat-id``: mostra l'id della chat da mettere in ``IIP_TELEGRAM_CHAT_ID``.
 - ``backup`` / ``restore FILE``: backup cifrato e ripristino.
 - ``fondamentali SOGGETTO [--as-of AAAA-MM-GG]``: bilanci normalizzati, indici e valori
   storici di riferimento in JSON, con i soli dati noti alla data indicata.
@@ -41,22 +44,24 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import Session, sessionmaker
 
 from iip.analysis import portfolio, reports
 from iip.analysis.backtest import compact, run_backtest
 from iip.analysis.screener import run_screener
 from iip.config import Settings
 from iip.core.watchlist import load_watchlist
+from iip.dal import notify
 from iip.db.repository import Repository
 from iip.db.runs import DbRunStore
 from iip.engines.backtest.study import StudySpec
 from iip.engines.portfolio.spec import PortfolioSpec
 from iip.engines.screener.spec import ScreenSpec
 from iip.engines.valuation.sotp import SotpInput, run_sotp
-from iip.jobs import backup
+from iip.jobs import backup, health_check
 from iip.jobs.check_sources import check_all
-from iip.jobs.scheduler import next_run_at, run_due
+from iip.jobs.health import format_message
+from iip.jobs.scheduler import JobSpec, next_run_at, run_due
 from iip.jobs.tasks import build_jobs
 
 log = logging.getLogger("iip")
@@ -66,7 +71,7 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-def _run_once(settings: Settings, force: bool = False) -> int:
+def _run_once(settings: Settings, force: bool = False, report_health: bool = False) -> int:
     engine = create_engine(settings.database_url, pool_pre_ping=True)
     sf = sessionmaker(engine)
     jobs, disabled = build_jobs(settings, load_watchlist(Path(settings.watchlist_path)), sf)
@@ -82,19 +87,40 @@ def _run_once(settings: Settings, force: bool = False) -> int:
             [d.isoformat() for d in rep.unrecoverable],
         )
         failures += len(rep.failed)
+    if report_health:
+        _health(settings, sf, jobs, disabled)
     engine.dispose()
     return 1 if failures else 0
 
 
+def _health(
+    settings: Settings,
+    sf: sessionmaker[Session],
+    jobs: list[JobSpec],
+    disabled: list[str],
+    send: bool = True,
+    force: bool = False,
+) -> bool:
+    """Controllo di salute; un errore qui non deve mai fermare il worker."""
+    try:
+        report = health_check.collect(settings, sf, jobs, disabled, _now())
+    except Exception as exc:  # noqa: BLE001
+        log.warning("controllo di salute non riuscito: %s", exc)
+        return False
+    if send:
+        log.info(health_check.deliver(settings, report, force=force))
+    return report.ok
+
+
 def _worker(settings: Settings) -> None:
-    _run_once(settings)  # recupero all'avvio del computer
+    _run_once(settings, report_health=True)  # recupero all'avvio del computer
     while True:
         target = next_run_at(_now())
         log.info("prossima esecuzione: %s", target.isoformat())
         # Attese brevi: se il computer va in sospensione, al risveglio si recupera subito.
         while _now() < target:
             time.sleep(60)
-        _run_once(settings)
+        _run_once(settings, report_health=True)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -110,6 +136,9 @@ def main(argv: list[str] | None = None) -> int:
         "--forza", action="store_true", help="esegue tutti i job anche se oggi sono gia' andati"
     )
     sub.add_parser("worker")
+    sa = sub.add_parser("salute")
+    sa.add_argument("--invia", action="store_true", help="invia il messaggio anche su Telegram")
+    sub.add_parser("telegram-chat-id")
     sub.add_parser("backup")
     r = sub.add_parser("restore")
     r.add_argument("file", type=Path)
@@ -336,6 +365,31 @@ def main(argv: list[str] | None = None) -> int:
         return _run_once(settings, force=args.forza)
     if args.cmd == "worker":
         _worker(settings)
+        return 0
+    if args.cmd == "salute":
+        engine = create_engine(settings.database_url, pool_pre_ping=True)
+        sf = sessionmaker(engine)
+        jobs, disabled = build_jobs(settings, load_watchlist(Path(settings.watchlist_path)), sf)
+        health = health_check.collect(settings, sf, jobs, disabled, _now())
+        engine.dispose()
+        print(format_message(health))  # noqa: T201
+        if args.invia:
+            print(health_check.deliver(settings, health, force=True))  # noqa: T201
+        return 0 if health.ok else 1
+    if args.cmd == "telegram-chat-id":
+        if not settings.telegram_bot_token:
+            print("Manca IIP_TELEGRAM_BOT_TOKEN nel file .env", file=sys.stderr)  # noqa: T201
+            return 1
+        try:
+            ids = notify.telegram_updates_chat_ids(settings.telegram_bot_token)
+        except notify.NotifyError as exc:
+            print(exc, file=sys.stderr)  # noqa: T201
+            return 1
+        if not ids:
+            print("Nessun messaggio trovato: scrivi 'ciao' al tuo bot su Telegram e riprova.")  # noqa: T201
+            return 1
+        for i in ids:
+            print(f"IIP_TELEGRAM_CHAT_ID={i}")  # noqa: T201
         return 0
     pf = Path(settings.backup_passphrase_file)
     if args.cmd == "backup":
