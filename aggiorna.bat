@@ -16,7 +16,14 @@ if errorlevel 1 (
 
 echo.
 echo === 2/5 Scarico la nuova versione ===
-git pull
+set "GIT=git"
+where git >nul 2>&1
+if errorlevel 1 set "GIT=C:\Program Files\Git\cmd\git.exe"
+if not "%GIT%"=="git" if not exist "%GIT%" (
+  echo Git non trovato. Installalo da https://git-scm.com/download/win e riprova.
+  goto errore
+)
+"%GIT%" pull
 if errorlevel 1 goto errore
 
 echo.
