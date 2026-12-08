@@ -396,6 +396,14 @@ def portfolios(
                 "valore_finale_eur": s.get("final_value_eur"),
                 "rendimento_annuo": s.get("annual_return"),
                 "confidenza": o.get("confidence"),
+                "var_storico": next(
+                    (
+                        m.get("var")
+                        for m in ((o.get("risk") or {}).get("measures") or [])
+                        if m.get("method") == "storico"
+                    ),
+                    None,
+                ),
             }
         )
     return out

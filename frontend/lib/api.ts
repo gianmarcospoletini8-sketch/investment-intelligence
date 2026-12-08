@@ -448,6 +448,42 @@ export interface Holding {
   source: string | null;
 }
 
+export interface RiskMeasure {
+  method: "storico" | "normale" | "ewma";
+  var: number;
+  es: number;
+  var_eur: number;
+  es_eur: number;
+}
+
+export interface RiskReport {
+  level: number;
+  start: string;
+  end: string;
+  observations: number;
+  nav_eur: number;
+  volatility_annual: number;
+  measures: RiskMeasure[];
+  worst_day: [string, number];
+  contributions: { instrument: string; weight: number; volatility_annual: number; contribution: number }[];
+  backtest: {
+    window: number;
+    days: number;
+    exceedances: number;
+    expected: number;
+    kupiec_lr: number;
+    kupiec_p: number;
+    independence_lr: number;
+    independence_p: number;
+    conditional_lr: number;
+    conditional_p: number;
+    verdict: string;
+    series: [string, number, number][];
+  } | null;
+  backtest_reason: string | null;
+  notes: string[];
+}
+
 export interface Portfolio {
   calc_run_id: number;
   name: string;
@@ -476,6 +512,8 @@ export interface Portfolio {
   skipped_within_band: number;
   exits: Record<string, unknown>[];
   exposures: { settore: Record<string, number>; valuta: Record<string, number> };
+  risk: RiskReport | null;
+  risk_reason: string | null;
   avvisi: string[];
   avvertenza: string;
   specifica?: unknown;
@@ -491,6 +529,7 @@ export interface PortfolioListItem {
   valore_finale_eur: number | null;
   rendimento_annuo: number | null;
   confidenza: number | null;
+  var_storico: number | null;
 }
 
 export class ApiError extends Error {
