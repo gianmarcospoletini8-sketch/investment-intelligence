@@ -255,8 +255,7 @@
       "currency": "EUR",
       "sources": {
         "stooq": "eni.it",
-        "yfinance": "ENI.MI",
-        "eodhd": "ENI.MI"
+        "yfinance": "ENI.MI"
       },
       "subject": "LEI:BUCRF72VH5RBN7X3VL35",
       "benchmark": "EXSA",

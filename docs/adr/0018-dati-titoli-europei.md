@@ -18,7 +18,7 @@ Con le sole fonti gratuite i titoli europei avevano dati piu' deboli di quelli U
 ## Decisione
 **Prezzi**
 - EODHD e' la seconda fonte dei titoli europei (`IIP_EODHD_API_KEY`; simboli
-  `SAP.XETRA`, `ASML.AS`, `ENI.MI`, `TTE.PA`, `EXSA.XETRA`). Si usa il `close` come
+  `SAP.XETRA`, `ASML.AS`, `TTE.PA`, `EXSA.XETRA`). Si usa il `close` come
   scambiato (prezzo grezzo); il confronto con Yahoo (rettificato per split) passa per gli
   split noti (`reconcile.split_multipliers`).
 - Ogni fonte recupera il proprio storico (`fetch_start` per fonte): una fonte aggiunta
@@ -63,6 +63,11 @@ Con le sole fonti gratuite i titoli europei avevano dati piu' deboli di quelli U
   averle viste sui depositi reali.
 - Il backtest legge solo le versioni `agreed` e `single_source`: un giorno smentito a
   posteriori resta visibile li' con la versione di allora (raro; da rivedere se capita).
+
+- ENI: EODHD non copre Borsa Italiana (`ENI.MI` risponde 404; la ricerca del 8/12/2026
+  elenca ENI solo su borse tedesche, con pochi scambi e chiusure in orari diversi, non
+  confrontabili con Milano alla tolleranza dello 0,5%). I prezzi di ENI restano da Yahoo
+  soltanto.
 
 ## Alternative scartate
 - Promuovere tutto lo storico di Yahoo a "confermato" se l'ultimo anno concorda: sarebbe

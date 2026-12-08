@@ -1,10 +1,10 @@
 """EODHD: prezzi di fine giornata delle borse europee (piano gratuito, solo uso personale).
 
 Endpoint: https://eodhd.com/api/eod/{SIMBOLO}.{BORSA}?api_token=...&fmt=json&from=&to=
-(es. SAP.XETRA, ASML.AS, ENI.MI, TTE.PA). Ogni riga ha date, open, high, low, close,
-adjusted_close, volume. 'close' e' il prezzo come scambiato, NON rettificato: lo salviamo
-come prezzo grezzo. 'adjusted_close' (split e dividendi) non si usa. Il volume e'
-rettificato per gli split (dichiarato dalla fonte).
+(es. SAP.XETRA, ASML.AS, TTE.PA; Borsa Italiana non e' coperta). Ogni riga ha date,
+open, high, low, close, adjusted_close, volume. 'close' e' il prezzo come scambiato,
+NON rettificato: lo salviamo come prezzo grezzo. 'adjusted_close' (split e dividendi)
+non si usa. Il volume e' rettificato per gli split (dichiarato dalla fonte).
 
 Limiti del piano gratuito: 20 richieste al giorno e solo l'ultimo anno di storico. Si usa
 come seconda fonte per confermare i prezzi di Yahoo: le richieste partono al massimo da un
