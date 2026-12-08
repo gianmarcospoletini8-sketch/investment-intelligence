@@ -170,6 +170,51 @@ def test_second_source_confirms_stored_history(repo: Repository) -> None:
     assert again["confirmed_later"]["already_checked"] == 3
 
 
+def test_backfill_when_preferred_source_has_no_new_day(repo: Repository) -> None:
+    """Caso reale (PC, 8/12): Yahoo non ha ancora la seduta di oggi. La fonte preferita
+    resta Yahoo e lo storico di EODHD conferma comunque i prezzi gia' salvati."""
+    from iip.dal.adapters import eodhd
+
+    repo.upsert_source(yahoo.INFO)
+    repo.upsert_source(eodhd.INFO)
+    yahoo_fake = FakePrices(yahoo.INFO, {1: "50.00", 2: "51.00"}, PriceAdjustment.SPLIT)
+    only_yahoo = WatchedInstrument(id="TTE", currency="EUR", sources={"yfinance": "TTE.PA"})
+    ingest_prices(
+        repo,
+        only_yahoo,
+        {"yfinance": yahoo_fake},
+        date(2026, 12, 1),
+        date(2026, 12, 2),
+        lambda: datetime(2026, 12, 3, tzinfo=UTC),
+    )  # type: ignore[dict-item]
+    both = WatchedInstrument(
+        id="TTE", currency="EUR", sources={"yfinance": "TTE.PA", "eodhd": "TTE.PA"}
+    )
+    eod_fake = FakePrices(eodhd.INFO, {1: "50.00", 2: "51.10"}, PriceAdjustment.RAW)
+    out = ingest_prices(
+        repo,
+        both,
+        {"yfinance": yahoo_fake, "eodhd": eod_fake},  # type: ignore[dict-item]
+        date(2026, 12, 5),
+        date(2026, 12, 5),
+        lambda: FIXED_NOW,
+        {"eodhd": date(2026, 12, 1)},
+    )
+    assert "primary" not in out and out["new_days"] == 0
+    assert out["confirmed_later"] == {"agreed": 2, "disputed": 0, "already_checked": 0}
+    rows = repo.s.execute(
+        text(
+            "SELECT source_id, reconciliation, count(*) FROM price_bar WHERE instrument = 'TTE'"
+            " GROUP BY 1, 2 ORDER BY 1, 2"
+        )
+    ).all()
+    assert [tuple(r) for r in rows] == [
+        ("eodhd", "unchecked", 2),
+        ("yfinance", "agreed", 2),
+        ("yfinance", "single_source", 2),
+    ]
+
+
 def test_ingest_prices_survives_source_failure(repo: Repository) -> None:
     repo.upsert_source(stooq.INFO)
     repo.upsert_source(yahoo.INFO)

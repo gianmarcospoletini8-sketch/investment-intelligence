@@ -131,53 +131,63 @@ def ingest_prices(
         except ProviderError as exc:
             errors[source_id] = str(exc)
             continue
-        if res.bars:
-            fetched.append((source_id, res))
+        # Anche una risposta vuota conta: la fonte preferita resta la prima raggiungibile
+        # (es. Yahoo senza la seduta di oggi non deve cedere il posto a EODHD).
+        fetched.append((source_id, res))
     details: dict[str, Any] = {"instrument": item.id, "errors": errors}
-    if not fetched:
+    if not any(r.bars for _, r in fetched):
         details["bars"] = 0
         return details
     all_actions = [a for _, r in fetched for a in r.actions]
     for _, r in fetched:
         repo.add_actions(r.actions)
         repo.quarantine(r.quarantined)
-    primary_id, primary = fetched[0]
-    # La primaria si valida solo sul periodo richiesto per lei: le barre piu' vecchie
-    # (scaricate solo perche' una fonte ne recupera di piu') sono gia' nel database.
-    primary_bars = [b for b in primary.bars if b.trade_date >= start]
-    checked = validate_price_series(primary_bars, all_actions, now())
-    repo.quarantine(checked.quarantined)
-    details["primary"] = primary_id
+    # Giorni nuovi (dal giorno richiesto in poi): li da' la prima fonte che ne ha, di solito
+    # la preferita; le barre piu' vecchie (scaricate solo perche' una fonte recupera il suo
+    # storico) servono alla conferma a posteriori.
+    fresh = [(sid, [b for b in r.bars if b.trade_date >= start]) for sid, r in fetched]
+    lead = next((i for i, (_, bars) in enumerate(fresh) if bars), None)
+    fresh_days: set[date] = set()
+    if lead is not None:
+        lead_id, lead_bars = fresh[lead]
+        checked = validate_price_series(lead_bars, all_actions, now())
+        repo.quarantine(checked.quarantined)
+        details["primary"] = lead_id
+        fresh_days = {b.trade_date for b in lead_bars}
+        others = [(sid, bars) for i, (sid, bars) in enumerate(fresh) if i != lead]
+        if others:
+            secondary_id, secondary_bars = others[0]
+            rep = reconcile_closes(checked.accepted, secondary_bars, now(), splits=all_actions)
+            prim_single = [b for b in rep.single_source if b.provenance.source_id == lead_id]
+            repo.add_bars(rep.agreed, "agreed")
+            repo.add_bars(prim_single, "single_source")
+            repo.quarantine(rep.quarantined)
+            details |= {
+                "secondary": secondary_id,
+                "agreed": len(rep.agreed),
+                "single_source": len(prim_single),
+                "not_comparable": rep.not_comparable,
+                "disagreements": len(rep.quarantined),
+            }
+        else:
+            repo.add_bars(checked.accepted, "single_source")
+            details["single_source"] = len(checked.accepted)
+    else:
+        details["new_days"] = 0
+    preferred_id = fetched[0][0]
     if len(fetched) > 1:
-        secondary_id, secondary = fetched[1]
-        fresh_days = {b.trade_date for b in primary_bars}
-        rep = reconcile_closes(
-            checked.accepted,
-            [b for b in secondary.bars if b.trade_date in fresh_days],
-            now(),
-            splits=all_actions,
-        )
-        prim_single = [b for b in rep.single_source if b.provenance.source_id == primary_id]
-        repo.add_bars(rep.agreed, "agreed")
-        repo.add_bars(prim_single, "single_source")
-        repo.quarantine(rep.quarantined)
-        details |= {
-            "secondary": secondary_id,
-            "agreed": len(rep.agreed),
-            "single_source": len(prim_single),
-            "not_comparable": rep.not_comparable,
-            "disagreements": len(rep.quarantined),
-        }
-        older = [b for b in secondary.bars if b.trade_date not in fresh_days]
+        older = [b for b in fetched[1][1].bars if b.trade_date not in fresh_days]
         if older:
             details["confirmed_later"] = _confirm_stored(
-                repo, item.id, primary_id, older, all_actions, now
+                repo, item.id, preferred_id, older, all_actions, now
             )
-    else:
-        repo.add_bars(checked.accepted, "single_source")
-        details["single_source"] = len(checked.accepted)
-    for _, r in fetched[1:]:
-        repo.add_bars(r.bars, "unchecked")  # archivio: niente di scaricato va perso
+    for i, (_sid, r) in enumerate(fetched):
+        if lead is not None and i == lead:
+            if i != 0:  # fonte di ripiego: anche il suo storico resta in archivio
+                repo.add_bars([b for b in r.bars if b.trade_date < start], "unchecked")
+            continue
+        if i != 0:
+            repo.add_bars(r.bars, "unchecked")  # archivio: niente di scaricato va perso
     return details
 
 
