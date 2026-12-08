@@ -224,7 +224,7 @@ def summarize(params: dict[str, float], sim: SimResult, freq: Rebalance) -> RunS
     r = np.array([x for _, x in rets])
     ok = len(r) >= 2
     years = len(r) / TRADING_DAYS
-    total = sim.nav[-1] / sim.nav[0]
+    total = float(np.prod(1 + r)) if ok else sim.nav[-1] / sim.nav[0]  # al netto dei versamenti
     sd = float(np.std(np.log1p(r), ddof=1)) if ok else 0.0
     return RunSummary(
         params={k: v for k, v in params.items() if not k.startswith("_")},
@@ -271,8 +271,14 @@ def period_stats(
 
 
 def nav_index(sim: SimResult) -> list[tuple[date, float]]:
-    base = sim.nav[0]
-    return [(d, v / base) for d, v in zip(sim.dates, sim.nav, strict=True)]
+    """Indice di valore ponderato nel tempo (base 1): senza versamenti coincide con
+    patrimonio / patrimonio iniziale."""
+    out = [(sim.dates[0], 1.0)]
+    level = 1.0
+    for d, r in sim.returns():
+        level *= 1 + r
+        out.append((d, level))
+    return out
 
 
 def _add_months(d: date, months: int) -> date:

@@ -28,6 +28,7 @@ def test_portfolio_registered_with_exposures(loaded: tuple[Repository, Watchlist
             "pesi": {"A": 0.3, "B": 0.3, "D": 0.3},
             "benchmark": {"C": 1.0},
             "tasse_plusvalenze": True,
+            "versamenti": {"2024-06-15": 2000, "2025-01-10": -1000},
         }
     )
     out = portfolio.run(repo, wl, spec, AS_OF, _now)
@@ -54,6 +55,14 @@ def test_portfolio_registered_with_exposures(loaded: tuple[Repository, Watchlist
     assert cons is not None, out["costruzione_reason"]
     methods = {p["method"] for p in cons["proposals"]}
     assert {"attuale", "pesi_uguali", "varianza_minima", "parita_rischio"} <= methods
+    attr = out["attribuzione"]
+    assert attr is not None, out["attribuzione_reason"]
+    assert len(attr["performance"]["flows"]) == 2
+    assert attr["performance"]["mwr_annual"] is not None
+    b = attr["brinson"]
+    assert b is not None
+    active = b["portfolio_return"] - b["benchmark_return"]
+    assert b["allocation"] + b["selection"] + b["interaction"] == pytest.approx(active, abs=1e-9)
     saved = repo.calc_run(out["calc_run_id"])
     assert saved is not None and saved.model_name == "portafoglio"
     assert saved.params["specifica"]["pesi"]["A"] == 0.3

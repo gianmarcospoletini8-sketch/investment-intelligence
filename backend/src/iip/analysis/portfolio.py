@@ -19,13 +19,16 @@ from iip.core.watchlist import Watchlist
 from iip.dal.adapters.french import subject_for
 from iip.db.repository import Repository
 from iip.engines.backtest.data import BacktestData, ViewFactory
-from iip.engines.portfolio.build import run_portfolio
+from iip.engines.portfolio.attribution import compute_attribution
+from iip.engines.portfolio.build import simulate_portfolio
 from iip.engines.portfolio.construction import compute_construction
 from iip.engines.portfolio.spec import PortfolioSpec
 from iip.engines.portfolio.stress import compute_stress
 
 MODEL = "portafoglio"
-MODEL_VERSION = "1.2"  # 1.1: prove di stress (ADR 0022); 1.2: proposte di pesi (ADR 0023)
+# 1.1: prove di stress (ADR 0022); 1.2: proposte di pesi (ADR 0023); 1.3: versamenti,
+# rendimento e attribuzione (ADR 0024)
+MODEL_VERSION = "1.3"
 NO_SECTOR = "senza settore"
 NO_COUNTRY = "paese non indicato"
 VIEW_DAYS = 30  # finestra della vista per il volume medio (costi)
@@ -129,7 +132,7 @@ def run(
             data = replace(data, cash_rate=tuple(zip(calendar, rf, strict=True)))
         else:
             warnings += [f"liquidita' senza interessi: {w}" for w in rf_warn]
-    result = run_portfolio(data, spec)
+    result, sim, b_sim = simulate_portfolio(data, spec)
     out = result.model_dump(mode="json")
     for h in out["holdings"]:
         item = wl.instrument(h["instrument"])
@@ -143,6 +146,7 @@ def run(
         "paese": _exposures(out["holdings"], out["cash_weight"], "country"),
     }
     weights = {h["instrument"]: h["weight"] for h in out["holdings"] if h["weight"] > 0}
+    extra: dict[str, Any] = {}
     try:
         s_data, extra = stress_inputs(repo, wl, spec, ids, result.end, as_of)
         stress, stress_reason = compute_stress(
@@ -176,6 +180,24 @@ def run(
     except ValueError as e:
         construction, construction_reason = None, str(e)
     out["costruzione"] = construction.model_dump(mode="json") if construction else None
+    try:
+        usd = sum(v for k, v in weights.items() if data.instruments[k].currency == "USD")
+        region = spec.stress.regione_fattori or (
+            "US" if usd >= sum(weights.values()) / 2 else "Europe"
+        )
+        attribution = compute_attribution(
+            data,
+            sim,
+            b_sim,
+            {k: _sector(wl, k) for k in ids},
+            usd_per_eur=extra.get("usd_per_eur", ()),
+            factors=extra.get("factors"),
+            region=region,
+        )
+        out["attribuzione"] = attribution.model_dump(mode="json")
+        out["attribuzione_reason"] = None
+    except ValueError as e:
+        out["attribuzione"], out["attribuzione_reason"] = None, str(e)
     out["costruzione_reason"] = construction_reason
     over = {
         k: v

@@ -76,6 +76,13 @@ class SimConfig:
     # solo se almeno un peso si discosta dall'obiettivo di piu' di questa quota (punti di
     # peso); None = si opera sempre. La prima data opera comunque.
     drift_threshold: float | None = None
+    # Versamenti (positivi) e prelievi (negativi) in euro per data (Fase 4.5, ADR 0024):
+    # entrano in liquidita' all'inizio della seduta, che diventa data di ribilanciamento
+    # (anche dentro la soglia); un prelievo oltre la liquidita' la rende negativa fino
+    # all'esecuzione delle vendite alla seduta successiva.
+    flows: dict[date, float] = field(default_factory=dict)
+    # Registra valore (valuta del titolo) e cambio di ogni posizione a ogni seduta.
+    record_positions: bool = False
 
 
 @dataclass(frozen=True)
@@ -191,10 +198,16 @@ class SimResult:
     final_positions: dict[str, Position] = field(default_factory=dict)
     final_cash: float = 0.0
     final_eur: dict[str, float] = field(default_factory=dict)
+    # Con ``SimConfig.flows``: importi applicati per data. Con ``record_positions``: per
+    # ogni seduta {titolo: (valore in valuta, euro per unita')} e liquidita' in euro.
+    flows: dict[date, float] = field(default_factory=dict)
+    positions: list[dict[str, tuple[float, float]]] = field(default_factory=list)
+    cash: list[float] = field(default_factory=list)
 
     def returns(self) -> list[tuple[date, float]]:
+        """Rendimenti giornalieri al netto di versamenti e prelievi (ponderati nel tempo)."""
         return [
-            (d, v / p - 1)
+            (d, (v - self.flows.get(d, 0.0)) / p - 1)
             for d, v, p in zip(self.dates[1:], self.nav[1:], self.nav[:-1], strict=True)
         ]
 
@@ -235,6 +248,10 @@ def simulate(
         raise ValueError("periodo senza sedute sufficienti")
     rebal = set(rebalance_dates(days + [d for d in calendar if d > cfg.end][:1], cfg.rebalance))
     rebal.add(days[0])
+    flow_days = {d for d in cfg.flows if days[0] < d <= days[-1]}
+    if len(flow_days) != len(cfg.flows):
+        raise ValueError("versamenti e prelievi devono cadere tra la seconda e l'ultima seduta")
+    rebal |= {d for d in flow_days if d != days[-1]}
     costs = cfg.costs
     ledger = (
         TaxLedger(costs.capital_gains_tax, costs.loss_carry_years)
@@ -272,6 +289,9 @@ def simulate(
     for i, d in enumerate(days):
         if i > 0:
             cash *= 1 + _cash_rate(rates, d)
+            if d in flow_days:
+                cash += cfg.flows[d]
+                res.flows[d] = cfg.flows[d]
             fx_today = {c: eur(c, d) for c in {inputs[k].currency for k in set(pos) | set(orders)}}
             # 1. movimento fino al momento dell'esecuzione e dividendi
             exec_factor: dict[str, float] = {}
@@ -376,8 +396,15 @@ def simulate(
                     orders.pop(inst, None)
             pos = {k: v for k, v in pos.items() if v.value > 0 or k in orders}
         nav = cash + sum(p.value * eur(inputs[k].currency, d) for k, p in pos.items() if p.value)
+        if d in flow_days and nav <= 0:
+            raise ValueError(f"prelievo del {d} superiore al patrimonio")
         res.dates.append(d)
         res.nav.append(nav)
+        if cfg.record_positions:
+            res.positions.append(
+                {k: (p.value, eur(inputs[k].currency, d)) for k, p in pos.items() if p.value}
+            )
+            res.cash.append(cash)
         if d in rebal and d != days[-1]:
             view = factory.view(d)
             call = dict(params)
@@ -389,6 +416,7 @@ def simulate(
             if (
                 cfg.drift_threshold is not None
                 and not first_decision
+                and d not in flow_days
                 and _max_drift(weights, pos, view, inputs, nav) <= cfg.drift_threshold
             ):
                 res.skipped_within_band += 1

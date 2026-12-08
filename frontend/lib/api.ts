@@ -588,6 +588,49 @@ export interface ConstructionReport {
   notes: string[];
 }
 
+export interface SegmentEffect {
+  segment: string;
+  portfolio_weight: number;
+  benchmark_weight: number;
+  portfolio_return: number | null;
+  benchmark_return: number | null;
+  allocation: number;
+  selection: number;
+  interaction: number;
+}
+
+export interface AttributionReport {
+  performance: {
+    twr_total: number;
+    twr_annual: number | null;
+    mwr_annual: number | null;
+    benchmark_twr_total: number | null;
+    benchmark_twr_annual: number | null;
+    flows: [string, number][];
+    years: number;
+  };
+  brinson: {
+    by: string;
+    portfolio_return: number;
+    benchmark_return: number;
+    allocation: number;
+    selection: number;
+    interaction: number;
+    other: number;
+    segments: SegmentEffect[];
+  } | null;
+  brinson_reason: string | null;
+  fx: { total: number; by_currency: Record<string, number>; benchmark_total: number | null };
+  factors: {
+    exposure: NonNullable<StressReport["factors"]>;
+    risk_free_annual: number;
+    contributions: { factor: string; beta: number; t_stat: number; premium_annual: number; contribution_annual: number }[];
+    alpha_annual: number;
+  } | null;
+  factors_reason: string | null;
+  notes: string[];
+}
+
 export interface Portfolio {
   calc_run_id: number;
   name: string;
@@ -623,6 +666,9 @@ export interface Portfolio {
   stress_reason?: string | null;
   costruzione?: ConstructionReport | null;
   costruzione_reason?: string | null;
+  // assente nei portafogli calcolati prima della Fase 4.5
+  attribuzione?: AttributionReport | null;
+  attribuzione_reason?: string | null;
   avvisi: string[];
   avvertenza: string;
   specifica?: unknown;
