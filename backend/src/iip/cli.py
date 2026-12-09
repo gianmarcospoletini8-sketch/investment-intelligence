@@ -35,6 +35,10 @@
   confidenza; ADR 0025), salvata nello storico se qualcosa e' cambiato.
 - ``storico-decisioni TITOLO``: schede salvate del titolo e perche' il valore Base e'
   cambiato (crescita, margini, WACC, ...).
+- ``operativa [--as-of AAAA-MM-GG]``: watchlist operativa (ADR 0026): prezzo di ingresso
+  tuo o calcolato, distanza dal prezzo attuale e quanto comprare (peso, euro, azioni).
+- ``ingresso TITOLO PREZZO [--nota TESTO]`` / ``ingresso TITOLO --togli``: scrive o toglie
+  il tuo prezzo di ingresso, nella valuta di quotazione.
 - ``sotp FILE``: somma delle parti da un file JSON di segmenti (vedi config/sotp_esempio.json).
 """
 
@@ -51,7 +55,7 @@ from pathlib import Path
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from iip.analysis import decision, portfolio, reports
+from iip.analysis import decision, operational, portfolio, reports
 from iip.analysis.backtest import compact, run_backtest
 from iip.analysis.screener import run_screener
 from iip.config import Settings
@@ -194,6 +198,13 @@ def main(argv: list[str] | None = None) -> int:
     de.add_argument("instruments", nargs="*", help="titoli (vuoto = tutta la watchlist)")
     de.add_argument("--as-of", type=date.fromisoformat, default=None)
     de.add_argument("--completo", action="store_true", help="schede complete in JSON")
+    op_ = sub.add_parser("operativa")
+    op_.add_argument("--as-of", type=date.fromisoformat, default=None)
+    ing = sub.add_parser("ingresso")
+    ing.add_argument("instrument", help="id del titolo nella watchlist")
+    ing.add_argument("price", nargs="?", type=float, default=None, help="prezzo di ingresso")
+    ing.add_argument("--nota", default="")
+    ing.add_argument("--togli", action="store_true", help="togli il tuo prezzo di ingresso")
     sd = sub.add_parser("storico-decisioni")
     sd.add_argument("instrument", help="id del titolo nella watchlist")
     so = sub.add_parser("sotp")
@@ -238,6 +249,34 @@ def main(argv: list[str] | None = None) -> int:
             engine.dispose()
         sc_report.pop("dettaglio", None)
         print(json.dumps(sc_report, indent=2, ensure_ascii=False))  # noqa: T201
+        return 0
+    if args.cmd in ("operativa", "ingresso"):
+        if args.cmd == "ingresso" and (args.price is None) == (not args.togli):
+            print("indica un prezzo oppure --togli", file=sys.stderr)  # noqa: T201
+            return 2
+        engine = create_engine(settings.database_url, pool_pre_ping=True)
+        try:
+            with sessionmaker(engine)() as session, session.begin():
+                repo = Repository(session)
+                wl = load_watchlist(Path(settings.watchlist_path))
+                if args.cmd == "ingresso":
+                    res = operational.set_entry_price(
+                        repo, wl, args.instrument, args.price, args.nota, _now
+                    )
+                    print(json.dumps(res, indent=2, ensure_ascii=False))  # noqa: T201
+                    return 0
+                table = operational.operational_watchlist(
+                    repo,
+                    wl,
+                    reports.end_of_day(args.as_of, _now),
+                    operational.rules_from(settings),
+                )
+        except ValueError as exc:
+            print(f"non possibile: {exc}", file=sys.stderr)  # noqa: T201
+            return 1
+        finally:
+            engine.dispose()
+        print(operational.format_table(table))  # noqa: T201
         return 0
     if args.cmd in ("decisione", "storico-decisioni"):
         engine = create_engine(settings.database_url, pool_pre_ping=True)

@@ -28,10 +28,12 @@ from iip.dal.models import (
 from iip.dal.universe import ListingEvent, ListingEventType
 from iip.db.schema import (
     AiAnalysisRow,
+    BuyCheckRow,
     CalcRun,
     CorporateActionRow,
     DataSource,
     DecisionSnapshotRow,
+    EntryTargetRow,
     FactRow,
     ListingEventRow,
     PriceBarRow,
@@ -577,6 +579,43 @@ class Repository:
             .limit(limit)
         )
         return list(reversed(list(self.s.scalars(q))))
+
+    # --- watchlist operativa (ADR 0026) ---
+
+    def save_entry_target(self, row: EntryTargetRow) -> int:
+        """Nuovo prezzo di ingresso tuo (sola aggiunta; prezzo None = tolto)."""
+        self.s.add(row)
+        self.s.flush()
+        return row.id
+
+    def entry_targets(self) -> dict[str, EntryTargetRow]:
+        """Ultimo prezzo di ingresso tuo di ogni titolo (esclusi quelli tolti)."""
+        rank = (
+            func.row_number()
+            .over(
+                partition_by=EntryTargetRow.instrument,
+                order_by=(EntryTargetRow.created_at.desc(), EntryTargetRow.id.desc()),
+            )
+            .label("rk")
+        )
+        sub = select(EntryTargetRow.id, rank).subquery()
+        q = select(EntryTargetRow).join(sub, sub.c.id == EntryTargetRow.id).where(sub.c.rk == 1)
+        return {r.instrument: r for r in self.s.scalars(q) if r.price is not None}
+
+    def save_buy_check(self, row: BuyCheckRow) -> int:
+        self.s.add(row)
+        self.s.flush()
+        return row.id
+
+    def buy_checks(self, instrument: str, limit: int = 50) -> list[BuyCheckRow]:
+        """Checklist salvate del titolo, dalla piu' recente."""
+        q = (
+            select(BuyCheckRow)
+            .where(BuyCheckRow.instrument == instrument)
+            .order_by(BuyCheckRow.created_at.desc(), BuyCheckRow.id.desc())
+            .limit(limit)
+        )
+        return list(self.s.scalars(q))
 
 
 def _bar(r: Any) -> PriceBar:

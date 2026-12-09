@@ -52,6 +52,12 @@ class Settings(BaseSettings):
     notify_mode: str = "sempre"
     # Premio per il rischio azionario usato nel WACC: e' un'ipotesi, modificabile.
     equity_risk_premium: float = 0.05
+    # Watchlist operativa (ADR 0026): capitale di riferimento, rischio accettato per
+    # posizione (perdita in un anno brutto) e tetti di portafoglio.
+    decision_capital_eur: float = 10_000.0
+    decision_risk_per_position: float = 0.02
+    decision_max_stock: float = 0.10
+    decision_max_sector: float = 0.30
     # AI Research Analyst (Fase 2). La chiave sta solo nel file .env, mai nel codice.
     anthropic_api_key: str = ""
     ai_model: str = "claude-opus-5-5"

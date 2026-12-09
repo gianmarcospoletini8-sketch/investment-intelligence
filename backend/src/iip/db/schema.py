@@ -179,3 +179,32 @@ class DecisionSnapshotRow(Base):
     entry_price: Mapped[Decimal | None] = mapped_column(Numeric)
     card: Mapped[dict[str, Any]] = mapped_column(JSONB)
     valuation: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+
+
+class EntryTargetRow(Base):
+    """Prezzo di ingresso scritto da te (ADR 0026); ``price`` None = tolto."""
+
+    __tablename__ = "entry_target"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    instrument: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    price: Mapped[Decimal | None] = mapped_column(Numeric)
+    currency: Mapped[str] = mapped_column(String(3))
+    note: Mapped[str] = mapped_column(Text, default="")
+
+
+class BuyCheckRow(Base):
+    """Checklist prima di un acquisto, salvata com'era (ADR 0026)."""
+
+    __tablename__ = "buy_check"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    instrument: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    as_of: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    decision_snapshot_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("decision_snapshot.id")
+    )
+    model_version: Mapped[str] = mapped_column(Text)
+    outcome: Mapped[str] = mapped_column(String(16))
+    amount_eur: Mapped[Decimal] = mapped_column(Numeric)
+    result: Mapped[dict[str, Any]] = mapped_column(JSONB)

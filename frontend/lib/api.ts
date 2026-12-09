@@ -819,6 +819,111 @@ export interface DecisionHistory {
   cambiamenti_valore: ValueChange[];
 }
 
+// --- watchlist operativa (Fase 5.2, ADR 0026) ---
+
+export interface Sizing {
+  plausible_drop: number;
+  drop_source: string;
+  risk_weight: number;
+  weight: number;
+  amount_eur: number;
+  risk_amount_eur: number;
+  price_eur: number | null;
+  shares: number | null;
+  limited_by: string[];
+  notes: string[];
+}
+
+export interface SizingRules {
+  capital_eur: number;
+  risk_per_position: number;
+  max_stock: number;
+  max_sector: number;
+}
+
+export interface OperationalRow {
+  id: string;
+  sector: string | null;
+  judgment: string;
+  zone: string | null;
+  zone_label: string | null;
+  quality: string | null;
+  confidence_level: string | null;
+  currency: string;
+  price: number | null;
+  price_date: string | null;
+  price_eur: number | null;
+  base_value: number | null;
+  computed_entry: number | null;
+  personal_entry: number | null;
+  personal_note: string | null;
+  personal_since: string | null;
+  entry: number | null;
+  entry_source: "tuo" | "calcolato" | null;
+  distance_to_entry: number | null;
+  momentum_12_1: number | null;
+  sizing: Sizing;
+  snapshot_id: number | null;
+  scheda_del: string | null;
+}
+
+export interface Operational {
+  as_of: string;
+  regole: SizingRules;
+  avvertenza: string;
+  titoli: OperationalRow[];
+  versione_modello: string;
+}
+
+export interface BuyAnswers {
+  tesi: string;
+  uscita: string;
+  capisco_azienda: boolean;
+  reggo_calo: boolean;
+  non_fretta: boolean;
+  letto_contro: boolean;
+}
+
+export interface CheckItem {
+  key: string;
+  label: string;
+  state: "ok" | "attenzione" | "no" | "da_fare";
+  detail: string;
+  automatic: boolean;
+}
+
+export interface BuyCheck {
+  id: string;
+  as_of: string;
+  avvertenza: string;
+  esito: "pronto" | "con_riserve" | "non_pronto";
+  esito_testo: string;
+  voci: CheckItem[];
+  prezzo: number | null;
+  valuta: string;
+  prezzo_eur: number | null;
+  ingresso: number | null;
+  ingresso_fonte: "tuo" | "calcolato" | null;
+  importo_eur: number;
+  azioni: number | null;
+  gia_nel_titolo_eur: number;
+  gia_nel_settore_eur: number;
+  dimensione: Sizing;
+  risposte: BuyAnswers;
+  scheda_del: string | null;
+  giudizio: string;
+  salvata_id: number | null;
+  salvata_il?: string;
+}
+
+export interface BuyCheckRequest {
+  importo_eur: number | null;
+  gia_nel_titolo_eur: number;
+  gia_nel_settore_eur: number;
+  risposte: BuyAnswers;
+  salva: boolean;
+}
+
 export const api = {
   watchlist: () => call<WatchItem[]>("/watchlist"),
   prices: (id: string, days = 730, asOf?: string) =>
@@ -857,6 +962,15 @@ export const api = {
   runDecisions: (titoli?: string[]) =>
     call<Decisions>("/decisions", { method: "POST", body: JSON.stringify({ titoli: titoli ?? null }) }),
   decisionHistory: (id: string) => call<DecisionHistory>(`/instruments/${encodeURIComponent(id)}/decision-history`),
+  operational: (asOf?: string) => call<Operational>(`/operational${q({ as_of: asOf })}`),
+  setEntryPrice: (id: string, prezzo: number | null, nota = "") =>
+    call<{ id: string; prezzo: number | null }>(`/instruments/${encodeURIComponent(id)}/entry-price`, {
+      method: "PUT",
+      body: JSON.stringify({ prezzo, nota }),
+    }),
+  buyCheck: (id: string, body: BuyCheckRequest) =>
+    call<BuyCheck>(`/instruments/${encodeURIComponent(id)}/buy-check`, { method: "POST", body: JSON.stringify(body) }),
+  buyChecks: (id: string) => call<BuyCheck[]>(`/instruments/${encodeURIComponent(id)}/buy-checks`),
   analyses: (calcRunId?: number) => call<Analysis[]>(`/analyst${q({ calc_run_id: calcRunId })}`),
   analysis: (id: number) => call<Analysis>(`/analyst/${id}`),
   analyze: (calcRunId: number, comparablesRunId?: number | null) =>

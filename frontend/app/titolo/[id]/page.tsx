@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import AnalystPanel from "@/components/AnalystPanel";
 import { DecisionDetail, DecisionHistoryView } from "@/components/DecisionView";
+import { BuyChecklist } from "@/components/OperationalView";
 import StatsView from "@/components/StatsView";
 import TechnicalView from "@/components/TechnicalView";
 import ValuationView from "@/components/ValuationView";
@@ -98,6 +99,13 @@ export default function Titolo() {
           <p className="muted small">Nessuna scheda salvata per {id}{asOf ? " a questa data" : ""}.</p>
         ) : null}
       </section>
+
+      {card && !asOf ? (
+        <section className="card" id="prima-di-comprare">
+          <h2>Prima di comprare</h2>
+          <BuyChecklist id={id} />
+        </section>
+      ) : null}
 
       <section className="card">
         <h2>Analisi tecnica</h2>
