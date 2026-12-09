@@ -98,3 +98,8 @@ input.num { width: 110px; text-align: right; }
 .field input.num { text-align: left; }
 .field select { display: block; font: inherit; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; margin-top: 4px; background: var(--surface-1); }
 .actions .field { margin-bottom: 6px; }
+
+/* Prova alla cieca dei modelli (Fase 5.5) */
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+.trial-text { border: 1px solid var(--border, #e3e3e3); border-radius: 8px; padding: 10px 12px; }
+.trial-text h4 { margin-top: 0; }

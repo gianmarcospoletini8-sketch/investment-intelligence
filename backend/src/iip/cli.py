@@ -45,6 +45,13 @@
 - ``simulato``: portafoglio simulato in avanti (ADR 0028): valore, posizioni, ordini,
   confronto con il benchmark e rischio. Gli ordini si scrivono dalla pagina o dal diario.
 - ``diario``: decisioni registrate con le revisioni a 3, 6 e 12 mesi.
+- ``commento TITOLO [--forza]``: commento di Claude alla scheda (Sonnet; ADR 0029). Se i
+  dati non sono cambiati dall'ultimo commento, lo riusa senza chiamare Claude.
+- ``avvocato TITOLO [--opus]``: avvocato del diavolo con pre-mortem sulla scheda.
+- ``prova-modelli [--titoli N]``: prova alla cieca Haiku/Sonnet/Opus su N titoli (10); i
+  voti si danno nella pagina "Prova modelli".
+- ``commenti-settimanali [--invia]``: registra gli esiti degli invii in blocco; con
+  ``--invia`` manda subito in blocco le schede cambiate, anche se non e' venerdi'.
 - ``sotp FILE``: somma delle parti da un file JSON di segmenti (vedi config/sotp_esempio.json).
 """
 
@@ -57,10 +64,14 @@ import sys
 import time
 from datetime import UTC, date, datetime
 from pathlib import Path
+from typing import Any
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
+from iip.ai import decision_ai
+from iip.ai.analyst import BudgetExceededError
+from iip.ai.llm import AnthropicStructured
 from iip.analysis import alerts, decision, operational, paper, portfolio, reports
 from iip.analysis.backtest import compact, run_backtest
 from iip.analysis.screener import run_screener
@@ -138,6 +149,48 @@ def _worker(settings: Settings) -> None:
         _run_once(settings, report_health=True)
 
 
+def _ai_command(args: argparse.Namespace, settings: Settings) -> int:
+    """Comandi dell'AI per le decisioni (Fase 5.5, ADR 0029)."""
+    if not settings.anthropic_api_key:
+        print("AI non configurata: inserire IIP_ANTHROPIC_API_KEY nel file .env", file=sys.stderr)  # noqa: T201
+        return 1
+    client = AnthropicStructured(settings.anthropic_api_key)
+    engine = create_engine(settings.database_url, pool_pre_ping=True)
+    out: Any
+    try:
+        with sessionmaker(engine)() as session, session.begin():
+            repo = Repository(session)
+            if args.cmd == "commento":
+                row, reused = decision_ai.comment_card(
+                    repo, client, settings, args.instrument.upper(), _now, args.forza
+                )
+                out = {**decision_ai.comment_json(row), "riusato": reused}
+            elif args.cmd == "avvocato":
+                row = decision_ai.devil_advocate(
+                    repo, client, settings, args.instrument.upper(), _now, args.opus
+                )
+                out = decision_ai.comment_json(row)
+            elif args.cmd == "prova-modelli":
+                trial = decision_ai.run_trial(repo, client, settings, _now, args.titoli)
+                view = decision_ai.trial_view(repo, trial)
+                out = {
+                    "prova": trial,
+                    "titoli": [t["titolo"] for t in view["titoli"]],
+                    "prossimo_passo": "dare i voti nella pagina Prova modelli",
+                }
+            else:
+                out = {"esiti": decision_ai.collect_batches(repo, client, settings, _now)}
+                if args.invia:
+                    out["invio"] = decision_ai.submit_weekly(repo, client, settings, _now, True)
+    except (BudgetExceededError, LookupError, ValueError) as exc:
+        print(f"non possibile: {exc}", file=sys.stderr)  # noqa: T201
+        return 1
+    finally:
+        engine.dispose()
+    print(json.dumps(out, indent=2, ensure_ascii=False))  # noqa: T201
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     # httpx scrive ogni URL a livello INFO, chiavi API comprese: nei log solo gli avvisi.
@@ -206,6 +259,16 @@ def main(argv: list[str] | None = None) -> int:
     de.add_argument("--completo", action="store_true", help="schede complete in JSON")
     sub.add_parser("simulato")
     sub.add_parser("diario")
+    cm = sub.add_parser("commento")
+    cm.add_argument("instrument")
+    cm.add_argument("--forza", action="store_true")
+    adv = sub.add_parser("avvocato")
+    adv.add_argument("instrument")
+    adv.add_argument("--opus", action="store_true")
+    pm = sub.add_parser("prova-modelli")
+    pm.add_argument("--titoli", type=int, default=10)
+    cs = sub.add_parser("commenti-settimanali")
+    cs.add_argument("--invia", action="store_true")
     av = sub.add_parser("avvisi")
     av.add_argument("--invia", action="store_true", help="invia su Telegram e registra")
     op_ = sub.add_parser("operativa")
@@ -278,6 +341,8 @@ def main(argv: list[str] | None = None) -> int:
             rep.pop("curve", None)
         print(json.dumps(rep, indent=2, ensure_ascii=False))  # noqa: T201
         return 0
+    if args.cmd in ("commento", "avvocato", "prova-modelli", "commenti-settimanali"):
+        return _ai_command(args, settings)
     if args.cmd == "avvisi":
         send = None
         if args.invia and settings.telegram_bot_token and settings.telegram_chat_id:

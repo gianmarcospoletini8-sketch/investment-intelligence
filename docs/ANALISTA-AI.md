@@ -40,3 +40,20 @@ Ci sono due protezioni, e conviene usarle entrambe:
    ```
 
 Per spegnerlo basta svuotare la riga della chiave e ripetere il passo 6.
+
+## AI per le decisioni (Fase 5.5)
+
+Con la stessa chiave si accendono anche:
+- **Commento alla scheda** (sezione "Commento AI e avvocato del diavolo" nella pagina del
+  titolo): Sonnet 5.5 spiega la scheda in poche frasi. Ogni venerdi' notte i titoli con la
+  scheda cambiata vengono commentati in blocco, a meta' prezzo. Se i dati non sono cambiati
+  il commento precedente viene riusato senza spendere nulla.
+- **Avvocato del diavolo**: il caso contro il giudizio della scheda e un pre-mortem. Con
+  "approfondito" lo scrive Opus 5.5 (circa 0,20 $).
+- **Prova AI** (menu in alto): fai scrivere a Haiku, Sonnet e Opus il commento degli stessi
+  10 titoli, dai un voto senza sapere chi ha scritto cosa e guarda costi e frasi scartate.
+  Costa una volta circa 1-3 $.
+
+Il limite di spesa della piattaforma e' 16 $ al mese (`IIP_AI_MONTHLY_BUDGET_USD`). Le chiavi
+nuove della Console possono avere una scadenza: quando scade, crea una nuova chiave,
+sostituiscila nel `.env` e lancia `aggiorna.bat`.

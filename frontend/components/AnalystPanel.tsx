@@ -55,7 +55,7 @@ function EvidenceChip({ id, ev }: { id: string; ev?: Evidence }) {
   );
 }
 
-function Statement({ a, ev }: { a: Affermazione; ev: Map<string, Evidence> }) {
+export function Statement({ a, ev }: { a: Affermazione; ev: Map<string, Evidence> }) {
   return (
     <li className="statement">
       <CategoryBadge category={a.natura} /> {a.testo}

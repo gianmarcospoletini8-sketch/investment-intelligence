@@ -28,6 +28,10 @@ from iip.dal.models import (
 from iip.dal.universe import ListingEvent, ListingEventType
 from iip.db.schema import (
     AiAnalysisRow,
+    AiBatchRow,
+    AiCommentRow,
+    AiRatingRow,
+    AiTrialRow,
     AlertLogRow,
     BuyCheckRow,
     CalcRun,
@@ -525,13 +529,109 @@ class Repository:
         return list(self.s.scalars(q))
 
     def ai_spend_since(self, start: datetime) -> Decimal:
-        """Spesa per l'API di Claude registrata da ``start`` (per il limite mensile)."""
-        total = self.s.scalar(
+        """Spesa per l'API di Claude registrata da ``start`` (per il limite mensile):
+        analisi della Fase 2 piu' testi della Fase 5."""
+        a = self.s.scalar(
             select(func.coalesce(func.sum(AiAnalysisRow.cost_usd), 0)).where(
                 AiAnalysisRow.created_at >= start
             )
         )
-        return Decimal(total or 0)
+        c = self.s.scalar(
+            select(func.coalesce(func.sum(AiCommentRow.cost_usd), 0)).where(
+                AiCommentRow.created_at >= start
+            )
+        )
+        return Decimal(a or 0) + Decimal(c or 0)
+
+    def ai_spend_by_kind(self, start: datetime) -> dict[str, Decimal]:
+        q = (
+            select(AiCommentRow.kind, func.sum(AiCommentRow.cost_usd))
+            .where(AiCommentRow.created_at >= start)
+            .group_by(AiCommentRow.kind)
+        )
+        out = {k: Decimal(v or 0) for k, v in self.s.execute(q)}
+        a = self.s.scalar(
+            select(func.coalesce(func.sum(AiAnalysisRow.cost_usd), 0)).where(
+                AiAnalysisRow.created_at >= start
+            )
+        )
+        out["analisi"] = Decimal(a or 0)
+        return out
+
+    # --- testi dell'AI per le decisioni (ADR 0029) -------------------------------------
+
+    def save_ai_comment(self, row: AiCommentRow) -> int:
+        self.s.add(row)
+        self.s.flush()
+        return row.id
+
+    def ai_comment(self, comment_id: int) -> AiCommentRow | None:
+        return self.s.get(AiCommentRow, comment_id)
+
+    def ai_comments(
+        self,
+        instrument: str | None = None,
+        kind: str | None = None,
+        limit: int = 50,
+        statuses: tuple[str, ...] | None = None,
+    ) -> list[AiCommentRow]:
+        """Testi piu' recenti prima."""
+        q = select(AiCommentRow).order_by(AiCommentRow.created_at.desc(), AiCommentRow.id.desc())
+        if instrument is not None:
+            q = q.where(AiCommentRow.instrument == instrument)
+        if kind is not None:
+            q = q.where(AiCommentRow.kind == kind)
+        if statuses is not None:
+            q = q.where(AiCommentRow.status.in_(statuses))
+        return list(self.s.scalars(q.limit(limit)))
+
+    def save_ai_batch(self, row: AiBatchRow) -> int:
+        self.s.add(row)
+        self.s.flush()
+        return row.id
+
+    def ai_batches_since(self, kind: str, since: datetime) -> list[AiBatchRow]:
+        q = select(AiBatchRow).where(AiBatchRow.kind == kind, AiBatchRow.created_at >= since)
+        return list(self.s.scalars(q))
+
+    def ai_batches_without_results(self) -> list[AiBatchRow]:
+        """Invii in blocco di cui non e' ancora registrato nessun esito."""
+        done = select(AiCommentRow.batch_id).where(AiCommentRow.batch_id.is_not(None))
+        q = select(AiBatchRow).where(AiBatchRow.id.not_in(done)).order_by(AiBatchRow.id)
+        return list(self.s.scalars(q))
+
+    def save_ai_trial(self, row: AiTrialRow) -> int:
+        self.s.add(row)
+        self.s.flush()
+        return row.id
+
+    def ai_trial(self, trial_id: int | None = None) -> AiTrialRow | None:
+        if trial_id is not None:
+            return self.s.get(AiTrialRow, trial_id)
+        return self.s.scalars(select(AiTrialRow).order_by(AiTrialRow.id.desc()).limit(1)).first()
+
+    def trial_comments(self, trial_id: int) -> list[AiCommentRow]:
+        q = select(AiCommentRow).where(AiCommentRow.trial_id == trial_id).order_by(AiCommentRow.id)
+        return list(self.s.scalars(q))
+
+    def save_ai_rating(self, row: AiRatingRow) -> int:
+        self.s.add(row)
+        self.s.flush()
+        return row.id
+
+    def latest_ratings(self, comment_ids: list[int]) -> dict[int, AiRatingRow]:
+        """Ultimo voto di ogni testo (un voto si cambia aggiungendone uno nuovo)."""
+        if not comment_ids:
+            return {}
+        q = (
+            select(AiRatingRow)
+            .where(AiRatingRow.comment_id.in_(comment_ids))
+            .order_by(AiRatingRow.created_at, AiRatingRow.id)
+        )
+        return {r.comment_id: r for r in self.s.scalars(q)}
+
+    def decision_snapshot(self, snapshot_id: int) -> DecisionSnapshotRow | None:
+        return self.s.get(DecisionSnapshotRow, snapshot_id)
 
     # --- schede decisionali (ADR 0025) ---------------------------------------------------
 

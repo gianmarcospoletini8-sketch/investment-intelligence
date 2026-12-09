@@ -42,6 +42,7 @@ Analista AI (chiave, costi, limite di spesa): [`docs/ANALISTA-AI.md`](docs/ANALI
 | Watchlist operativa: prezzo di ingresso tuo o calcolato, distanza, quanto comprare (rischio 2% / calo plausibile, tetti 10% titolo e 30% settore), checklist prima di comprare salvata nello storico; comandi `iip operativa`, `iip ingresso`, pagina "Operativa" (ADR 0026) | fatto, Fase 5.2 |
 | Avvisi notturni su Telegram (un messaggio, solo se c'e' qualcosa, senza ripetizioni per 7 giorni): zona di ingresso, il tuo prezzo di ingresso, giudizio, valore Base oltre il 10%, correlazioni 60 giorni contro 2 anni (test di Fisher); comando `iip avvisi`, sezione "Avvisi recenti" (ADR 0027) | fatto, Fase 5.3 |
 | Diario delle decisioni (anche "non compro") con revisioni a 3/6/12 mesi contro il benchmark, e portafoglio simulato da 10.000 EUR con ordini eseguiti all'apertura successiva e costi reali; avviso se il VaR supera il 2%; pagine Diario e Simulato, comandi `iip diario` e `iip simulato` (ADR 0028) | fatto, Fase 5.4 |
+| AI per le decisioni: commento di Claude alla scheda (Sonnet, incrementale, saltato se i dati non cambiano, in blocco il venerdi' notte), avvocato del diavolo con pre-mortem (Opus se lo chiedi), prova alla cieca Haiku/Sonnet/Opus con voti e costi; prompt caching e Batch API, limite 16 $ al mese (ADR 0029) | fatto, Fase 5.5 |
 
 ## Avvio sul computer personale
 
