@@ -819,6 +819,108 @@ export interface DecisionHistory {
   cambiamenti_valore: ValueChange[];
 }
 
+// --- portafoglio simulato e diario (Fase 5.4, ADR 0028) ---
+
+export interface PaperTrade {
+  order_id: number;
+  instrument: string;
+  side: "compra" | "vendi" | "annulla";
+  decided: string;
+  status: "eseguito" | "in_attesa" | "annullato" | "non_eseguito";
+  executed: string | null;
+  price: number | null;
+  amount_eur: number | null;
+  costs_eur: number | null;
+  realized_eur: number | null;
+  note: string;
+  nota_ordine: string;
+}
+
+export interface PaperPosition {
+  instrument: string;
+  currency: string;
+  units: number;
+  shares: number;
+  price: number;
+  value_eur: number;
+  weight: number;
+  cost_eur: number;
+  unrealized_eur: number;
+}
+
+export interface Paper {
+  as_of: string;
+  start: string | null;
+  end: string;
+  capital: number;
+  cash: number;
+  nav: number;
+  total_return: number | null;
+  benchmark_return: number | null;
+  max_drawdown: number | null;
+  costs_eur: number;
+  realized_eur: number;
+  positions: PaperPosition[];
+  trades: PaperTrade[];
+  curve: { day: string; nav: number; benchmark: number | null }[];
+  notes: string[];
+  benchmark_pesi: Record<string, number>;
+  rischio: { var: number; es: number; days: number; level: number } | null;
+  soglia_var: number;
+  settori: Record<string, number>;
+  avvertenza: string;
+}
+
+export interface JournalReview {
+  months: number;
+  due: string;
+  reached: boolean;
+  stock_return: number | null;
+  benchmark_return: number | null;
+  excess: number | null;
+  outcome: string | null;
+  outcome_label: string | null;
+  nota: string | null;
+  da_rivedere: boolean;
+}
+
+export interface JournalDecision {
+  id: number;
+  creata: string;
+  giorno: string;
+  titolo: string;
+  azione: string;
+  azione_testo: string;
+  prezzo: number | null;
+  valuta: string | null;
+  checklist_id: number | null;
+  ordine_simulato: number | null;
+  tesi: string;
+  uscita: string;
+  nota: string;
+  correzioni: { il: string; tesi: string; uscita: string; nota: string }[];
+  revisioni: JournalReview[];
+}
+
+export interface Journal {
+  as_of: string;
+  decisioni: JournalDecision[];
+  da_rivedere: { id: number; titolo: string; mesi: number }[];
+  benchmark_pesi: Record<string, number>;
+  avvertenza: string;
+}
+
+export interface JournalRequest {
+  titolo: string;
+  azione: string;
+  tesi: string;
+  uscita: string;
+  nota: string;
+  checklist_id?: number | null;
+  ordine_simulato_eur?: number | null;
+  vendi_simulato?: boolean;
+}
+
 // --- avvisi (Fase 5.3, ADR 0027) ---
 
 export interface AlertEntry {
@@ -936,8 +1038,8 @@ export interface BuyCheck {
 
 export interface BuyCheckRequest {
   importo_eur: number | null;
-  gia_nel_titolo_eur: number;
-  gia_nel_settore_eur: number;
+  gia_nel_titolo_eur: number | null;
+  gia_nel_settore_eur: number | null;
   risposte: BuyAnswers;
   salva: boolean;
 }
@@ -980,6 +1082,17 @@ export const api = {
   runDecisions: (titoli?: string[]) =>
     call<Decisions>("/decisions", { method: "POST", body: JSON.stringify({ titoli: titoli ?? null }) }),
   decisionHistory: (id: string) => call<DecisionHistory>(`/instruments/${encodeURIComponent(id)}/decision-history`),
+  paper: () => call<Paper>("/paper"),
+  paperOrder: (body: { titolo: string; lato: string; importo_eur: number | null; tutto: boolean; nota: string }) =>
+    call<{ id: number }>("/paper/orders", { method: "POST", body: JSON.stringify(body) }),
+  paperCancel: (id: number) => call<{ id: number }>(`/paper/orders/${id}/cancel`, { method: "POST" }),
+  journal: () => call<Journal>("/journal"),
+  journalAdd: (body: JournalRequest) =>
+    call<{ id: number; ordine_simulato: number | null }>("/journal", { method: "POST", body: JSON.stringify(body) }),
+  journalReview: (id: number, mesi: number, nota: string) =>
+    call<{ id: number }>(`/journal/${id}/review`, { method: "POST", body: JSON.stringify({ mesi, nota }) }),
+  journalCorrection: (id: number, body: { tesi?: string; uscita?: string; nota: string }) =>
+    call<{ id: number }>(`/journal/${id}/correction`, { method: "POST", body: JSON.stringify(body) }),
   alerts: (giorni = 30) => call<Alerts>(`/alerts${q({ giorni })}`),
   operational: (asOf?: string) => call<Operational>(`/operational${q({ as_of: asOf })}`),
   setEntryPrice: (id: string, prezzo: number | null, nota = "") =>

@@ -129,11 +129,33 @@ Si confrontano solo schede consecutive calcolate con la stessa versione del mode
 salvate da meno di 3 giorni. Lo stesso evento non si invia mai due volte; lo stesso tipo
 di avviso sullo stesso titolo non si ripete per 7 giorni. Il test di Fisher confronta
 atanh(r60) e atanh(r504) con errore sqrt(1/57 + 1/501): le finestre si sovrappongono,
-quindi e' prudente. L'avviso sul rischio del portafoglio arriva con la 5.4.
+quindi e' prudente. Con la 5.4 si aggiungono il rischio del portafoglio simulato e le
+revisioni del diario scadute (sezione 10).
 
-## 10. Limiti
+## 10. Diario e portafoglio simulato (Fase 5.4, ADR 0028)
+**Portafoglio simulato.** Parte da 10.000 EUR (`IIP_PAPER_CAPITAL_EUR`) e da oggi. Un
+ordine scritto il giorno D si esegue all'apertura della prima seduta dopo D, con i costi
+del backtest (commissione 0,10%, minimo 2,50 EUR, mezzo spread, imposta IT/FR/ES). Le
+posizioni sono tenute in livelli di rendimento totale, quindi frazionamenti e dividendi
+reinvestiti sono gia' compresi. Il confronto e' con 60% SPY + 40% EXSA in EUR comprati con
+lo stesso capitale alla stessa seduta. Il rischio e' il VaR storico 97,5% a 1 giorno con i
+pesi di oggi sugli ultimi 504 giorni; sopra il 2% arriva un avviso.
+
+**Diario.** Ogni decisione (compro, non compro, aspetto, vendo) salva tesi, condizione di
+uscita, prezzo e scheda del giorno. A 3, 6 e 12 mesi si confronta il rendimento totale del
+titolo con il benchmark nello stesso periodo:
+
+| Decisione | A favore se il titolo... | Contro se... |
+|---|---|---|
+| Compro | batte il benchmark di oltre 2 punti | fa peggio di oltre 2 punti |
+| Non compro, aspetto, vendo | fa peggio di oltre 2 punti | batte il benchmark di oltre 2 punti |
+
+Entro 2 punti l'esito e' neutro. Nulla si modifica: le correzioni sono nuove righe.
+
+## 11. Limiti
 - I punteggi sono relativi alla watchlist: con pochi titoli per settore il confronto e'
   fragile e la scheda dice con chi e' stato fatto.
 - Il valore dipende dalle ipotesi degli scenari: e' un punto di partenza, non un prezzo
   obiettivo.
 - Banche e assicurazioni non hanno un DCF sui ricavi adatto: si usano i multipli.
+- Poche revisioni non dicono se si decide bene: un esito a 3 mesi e' quasi tutto rumore.

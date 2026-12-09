@@ -224,3 +224,40 @@ class AlertLogRow(Base):
     data: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     sent: Mapped[bool] = mapped_column(Boolean)
     send_note: Mapped[str] = mapped_column(Text, default="")
+
+
+class PaperOrderRow(Base):
+    """Ordine del portafoglio simulato (ADR 0028), eseguito alla seduta successiva."""
+
+    __tablename__ = "paper_order"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    decided: Mapped[date] = mapped_column(Date)
+    instrument: Mapped[str] = mapped_column(Text)
+    side: Mapped[str] = mapped_column(String(8))
+    amount_eur: Mapped[Decimal | None] = mapped_column(Numeric)
+    sell_all: Mapped[bool] = mapped_column(Boolean, default=False)
+    target_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("paper_order.id"))
+    note: Mapped[str] = mapped_column(Text, default="")
+
+
+class JournalEntryRow(Base):
+    """Voce del diario: decisione, revisione o correzione (ADR 0028)."""
+
+    __tablename__ = "journal_entry"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    decided: Mapped[date] = mapped_column(Date)
+    instrument: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(String(12))
+    action: Mapped[str | None] = mapped_column(String(12))
+    parent_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("journal_entry.id"))
+    horizon_months: Mapped[int | None] = mapped_column(Integer)
+    price: Mapped[Decimal | None] = mapped_column(Numeric)
+    currency: Mapped[str | None] = mapped_column(String(3))
+    snapshot_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("decision_snapshot.id"))
+    buy_check_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("buy_check.id"))
+    paper_order_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("paper_order.id"))
+    thesis: Mapped[str] = mapped_column(Text, default="")
+    exit_condition: Mapped[str] = mapped_column(Text, default="")
+    note: Mapped[str] = mapped_column(Text, default="")

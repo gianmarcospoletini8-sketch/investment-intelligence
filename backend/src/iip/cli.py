@@ -42,6 +42,9 @@
 - ``avvisi [--invia]``: avvisi della notte (zona di ingresso, il tuo prezzo di ingresso,
   giudizio, valore Base, correlazioni; ADR 0027). Senza ``--invia`` li mostra soltanto;
   con ``--invia`` li manda su Telegram e li registra, come il job notturno.
+- ``simulato``: portafoglio simulato in avanti (ADR 0028): valore, posizioni, ordini,
+  confronto con il benchmark e rischio. Gli ordini si scrivono dalla pagina o dal diario.
+- ``diario``: decisioni registrate con le revisioni a 3, 6 e 12 mesi.
 - ``sotp FILE``: somma delle parti da un file JSON di segmenti (vedi config/sotp_esempio.json).
 """
 
@@ -58,7 +61,7 @@ from pathlib import Path
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from iip.analysis import alerts, decision, operational, portfolio, reports
+from iip.analysis import alerts, decision, operational, paper, portfolio, reports
 from iip.analysis.backtest import compact, run_backtest
 from iip.analysis.screener import run_screener
 from iip.config import Settings
@@ -201,6 +204,8 @@ def main(argv: list[str] | None = None) -> int:
     de.add_argument("instruments", nargs="*", help="titoli (vuoto = tutta la watchlist)")
     de.add_argument("--as-of", type=date.fromisoformat, default=None)
     de.add_argument("--completo", action="store_true", help="schede complete in JSON")
+    sub.add_parser("simulato")
+    sub.add_parser("diario")
     av = sub.add_parser("avvisi")
     av.add_argument("--invia", action="store_true", help="invia su Telegram e registra")
     op_ = sub.add_parser("operativa")
@@ -255,6 +260,24 @@ def main(argv: list[str] | None = None) -> int:
         sc_report.pop("dettaglio", None)
         print(json.dumps(sc_report, indent=2, ensure_ascii=False))  # noqa: T201
         return 0
+    if args.cmd in ("simulato", "diario"):
+        engine = create_engine(settings.database_url, pool_pre_ping=True)
+        try:
+            with sessionmaker(engine)() as session, session.begin():
+                repo = Repository(session)
+                wl = load_watchlist(Path(settings.watchlist_path))
+                t = reports.end_of_day(None, _now)
+                rep = (
+                    paper.paper_state(repo, wl, t, settings)
+                    if args.cmd == "simulato"
+                    else paper.journal_view(repo, wl, t, settings)
+                )
+        finally:
+            engine.dispose()
+        if args.cmd == "simulato":
+            rep.pop("curve", None)
+        print(json.dumps(rep, indent=2, ensure_ascii=False))  # noqa: T201
+        return 0
     if args.cmd == "avvisi":
         send = None
         if args.invia and settings.telegram_bot_token and settings.telegram_chat_id:
@@ -272,6 +295,7 @@ def main(argv: list[str] | None = None) -> int:
                     _now,
                     send,
                     save=args.invia,
+                    settings=settings,
                 )
         finally:
             engine.dispose()

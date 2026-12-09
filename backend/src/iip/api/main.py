@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from iip.ai.analyst import BudgetExceededError, month_start, run_analysis
 from iip.ai.client import AnthropicClient, LlmClient
-from iip.analysis import alerts, decision, operational, portfolio, reports
+from iip.analysis import alerts, decision, operational, paper, portfolio, reports
 from iip.analysis.backtest import MODEL, run_backtest, strategies_catalog
 from iip.analysis.screener import MODEL as SCREEN_MODEL
 from iip.analysis.screener import fields_catalog, run_screener
@@ -398,6 +398,112 @@ def decision_history(instrument: str, session: SessionDep) -> dict[str, Any]:
     return decision.card_history(Repository(session), instrument)
 
 
+# --- portafoglio simulato e diario (Fase 5.4, ADR 0028) ---------------------------------
+
+
+@app.get("/api/v1/paper")
+def paper_portfolio(
+    session: SessionDep, wl: WatchlistDep, settings: SettingsDep, as_of: AsOf = None
+) -> dict[str, Any]:
+    """Portafoglio simulato ricostruito dagli ordini: posizioni, valore, benchmark, rischio."""
+    return paper.paper_state(Repository(session), wl, _as_of(as_of), settings)
+
+
+class PaperOrderRequest(BaseModel):
+    titolo: str
+    lato: str  # compra / vendi
+    importo_eur: float | None = None
+    tutto: bool = False
+    nota: str = ""
+
+
+@app.post("/api/v1/paper/orders")
+def paper_order(req: PaperOrderRequest, session: SessionDep, wl: WatchlistDep) -> dict[str, Any]:
+    """Nuovo ordine simulato: si esegue all'apertura della seduta successiva."""
+    try:
+        oid = paper.place_order(
+            Repository(session), wl, req.titolo, req.lato, now, req.importo_eur, req.tutto,
+            req.nota,
+        )  # fmt: skip
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return {"id": oid}
+
+
+@app.post("/api/v1/paper/orders/{order_id}/cancel")
+def paper_cancel(
+    order_id: int, session: SessionDep, wl: WatchlistDep, settings: SettingsDep
+) -> dict[str, Any]:
+    """Annulla un ordine ancora in attesa."""
+    try:
+        oid = paper.cancel_order(Repository(session), wl, order_id, now(), settings, now)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return {"id": oid}
+
+
+@app.get("/api/v1/journal")
+def journal(
+    session: SessionDep, wl: WatchlistDep, settings: SettingsDep, as_of: AsOf = None
+) -> dict[str, Any]:
+    """Diario delle decisioni con correzioni e revisioni a 3, 6 e 12 mesi."""
+    return paper.journal_view(Repository(session), wl, _as_of(as_of), settings)
+
+
+class JournalRequest(BaseModel):
+    titolo: str
+    azione: str  # compro / non_compro / vendo / aspetto
+    tesi: str = ""
+    uscita: str = ""
+    nota: str = ""
+    checklist_id: int | None = None
+    ordine_simulato_eur: float | None = None  # con "compro": anche l'acquisto simulato
+    vendi_simulato: bool = False  # con "vendo": vende tutto nel simulato
+
+
+@app.post("/api/v1/journal")
+def journal_add(req: JournalRequest, session: SessionDep, wl: WatchlistDep) -> dict[str, Any]:
+    try:
+        return paper.add_decision(
+            Repository(session), wl, req.titolo, req.azione, now, req.tesi, req.uscita,
+            req.nota, req.checklist_id, req.ordine_simulato_eur, req.vendi_simulato,
+        )  # fmt: skip
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+class ReviewRequest(BaseModel):
+    mesi: int
+    nota: str
+
+
+@app.post("/api/v1/journal/{entry_id}/review")
+def journal_review(entry_id: int, req: ReviewRequest, session: SessionDep) -> dict[str, Any]:
+    try:
+        return {"id": paper.add_review(Repository(session), entry_id, req.mesi, req.nota, now)}
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+class CorrectionRequest(BaseModel):
+    tesi: str | None = None
+    uscita: str | None = None
+    nota: str = ""
+
+
+@app.post("/api/v1/journal/{entry_id}/correction")
+def journal_correction(
+    entry_id: int, req: CorrectionRequest, session: SessionDep
+) -> dict[str, Any]:
+    try:
+        rid = paper.add_correction(
+            Repository(session), entry_id, now, req.tesi, req.uscita, req.nota
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return {"id": rid}
+
+
 # --- avvisi (Fase 5.3, ADR 0027) ------------------------------------------------------------
 
 
@@ -415,8 +521,10 @@ def operational_watchlist(
     session: SessionDep, wl: WatchlistDep, settings: SettingsDep, as_of: AsOf = None
 ) -> dict[str, Any]:
     """Prezzi di ingresso (tuo e calcolato), distanza e quanto comprare, dalle ultime schede."""
+    repo, t = Repository(session), _as_of(as_of)
+    holdings = paper.holdings_eur(repo, wl, t, settings)
     return operational.operational_watchlist(
-        Repository(session), wl, _as_of(as_of), operational.rules_from(settings)
+        repo, wl, t, operational.rules_from(settings), holdings
     )
 
 
@@ -440,8 +548,8 @@ def entry_price(
 
 class BuyCheckRequest(BaseModel):
     importo_eur: float | None = None  # vuoto = importo suggerito
-    gia_nel_titolo_eur: float = 0.0
-    gia_nel_settore_eur: float = 0.0
+    gia_nel_titolo_eur: float | None = None  # vuoto = dal portafoglio simulato
+    gia_nel_settore_eur: float | None = None
     risposte: Answers = Answers()
     salva: bool = False
 
@@ -456,12 +564,13 @@ def buy_check(
     as_of: AsOf = None,
 ) -> dict[str, Any]:
     """Checklist prima di un acquisto; con ``salva`` resta registrata com'e'."""
+    repo, t = Repository(session), _as_of(as_of)
     try:
         return operational.buy_check(
-            Repository(session),
+            repo,
             wl,
             instrument,
-            _as_of(as_of),
+            t,
             operational.rules_from(settings),
             req.risposte,
             now,
@@ -469,6 +578,7 @@ def buy_check(
             req.gia_nel_titolo_eur,
             req.gia_nel_settore_eur,
             req.salva,
+            paper.holdings_eur(repo, wl, t, settings),
         )
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc

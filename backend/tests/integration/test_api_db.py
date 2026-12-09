@@ -248,3 +248,34 @@ def test_alerts_endpoint(client: TestClient) -> None:
     r = client.get("/api/v1/alerts")
     assert r.status_code == 200 and r.json()["avvisi"] == []
     assert client.get("/api/v1/alerts?giorni=0").status_code == 422
+
+
+def test_paper_and_journal_endpoints(client: TestClient) -> None:
+    st = client.get("/api/v1/paper").json()
+    assert st["start"] is None and st["nav"] == 10_000 and st["benchmark_pesi"]
+    r = client.post("/api/v1/paper/orders", json={"titolo": "EXMPL", "lato": "compra",
+                                                  "importo_eur": 500})  # fmt: skip
+    assert r.status_code == 200, r.text
+    assert client.get("/api/v1/paper").json()["trades"][0]["status"] == "in_attesa"
+    bad = {"titolo": "ZZZ", "lato": "compra", "importo_eur": 1}
+    assert client.post("/api/v1/paper/orders", json=bad).status_code == 422
+    assert client.post("/api/v1/paper/orders/99999/cancel").status_code == 422
+    assert client.post(f"/api/v1/paper/orders/{r.json()['id']}/cancel").status_code == 200
+
+    j = client.post("/api/v1/journal", json={"titolo": "EXMPL", "azione": "non_compro",
+                                             "tesi": "troppo caro"})  # fmt: skip
+    assert j.status_code == 200, j.text
+    view = client.get("/api/v1/journal").json()
+    assert view["decisioni"][0]["azione"] == "non_compro"
+    eid = j.json()["id"]
+    assert client.post(f"/api/v1/journal/{eid}/review", json={"mesi": 3, "nota": "ok"}).json()
+    assert (
+        client.post(f"/api/v1/journal/{eid}/review", json={"mesi": 2, "nota": "x"}).status_code
+        == 422
+    )
+    assert (
+        client.post(f"/api/v1/journal/{eid}/correction", json={"nota": "refuso"}).status_code == 200
+    )
+    assert (
+        client.post("/api/v1/journal", json={"titolo": "EXMPL", "azione": "x"}).status_code == 422
+    )

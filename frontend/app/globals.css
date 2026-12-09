@@ -96,3 +96,5 @@ input.num { width: 110px; text-align: right; }
 .field { display: block; font-size: 0.85rem; color: var(--text-secondary); margin: 6px 0 10px; }
 .field input, .field textarea { display: block; width: 100%; max-width: 420px; margin-top: 4px; color: var(--text-primary); box-sizing: border-box; }
 .field input.num { text-align: left; }
+.field select { display: block; font: inherit; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; margin-top: 4px; background: var(--surface-1); }
+.actions .field { margin-bottom: 6px; }
