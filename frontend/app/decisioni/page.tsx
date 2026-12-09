@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import { DecisionTable } from "@/components/DecisionView";
+import { AlertList } from "@/components/OperationalView";
 import { ErrorNote, useLoad } from "@/components/bits";
 import { api } from "@/lib/api";
 import { dateTime } from "@/lib/format";
 
 export default function Decisioni() {
   const list = useLoad(() => api.decisions(), []);
+  const alerts = useLoad(() => api.alerts(30), []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -55,6 +57,16 @@ export default function Decisioni() {
           scheda completa e lo storico.
         </p>
         <p className="small muted">{list.data?.avvertenza}</p>
+      </div>
+      <div className="card">
+        <h2>Avvisi recenti</h2>
+        <p className="small muted">
+          Ogni notte, dopo le schede: ingresso o uscita dalla zona di ingresso, prezzo sotto il tuo prezzo di ingresso,
+          giudizio cambiato, valore Base mosso di oltre il 10%, correlazioni cambiate. Arrivano in un solo messaggio
+          Telegram; lo stesso avviso non si ripete per 7 giorni.
+        </p>
+        <ErrorNote error={alerts.error} />
+        {alerts.data ? <AlertList items={alerts.data.avvisi} /> : null}
       </div>
     </>
   );

@@ -819,6 +819,23 @@ export interface DecisionHistory {
   cambiamenti_valore: ValueChange[];
 }
 
+// --- avvisi (Fase 5.3, ADR 0027) ---
+
+export interface AlertEntry {
+  id: number;
+  creato: string;
+  tipo: string;
+  titolo: string;
+  testo: string;
+  inviato: boolean;
+  nota: string;
+}
+
+export interface Alerts {
+  giorni: number;
+  avvisi: AlertEntry[];
+}
+
 // --- watchlist operativa (Fase 5.2, ADR 0026) ---
 
 export interface Sizing {
@@ -845,6 +862,7 @@ export interface OperationalRow {
   id: string;
   sector: string | null;
   judgment: string;
+  evaluable: boolean;
   zone: string | null;
   zone_label: string | null;
   quality: string | null;
@@ -962,6 +980,7 @@ export const api = {
   runDecisions: (titoli?: string[]) =>
     call<Decisions>("/decisions", { method: "POST", body: JSON.stringify({ titoli: titoli ?? null }) }),
   decisionHistory: (id: string) => call<DecisionHistory>(`/instruments/${encodeURIComponent(id)}/decision-history`),
+  alerts: (giorni = 30) => call<Alerts>(`/alerts${q({ giorni })}`),
   operational: (asOf?: string) => call<Operational>(`/operational${q({ as_of: asOf })}`),
   setEntryPrice: (id: string, prezzo: number | null, nota = "") =>
     call<{ id: string; prezzo: number | null }>(`/instruments/${encodeURIComponent(id)}/entry-price`, {

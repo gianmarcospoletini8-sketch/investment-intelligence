@@ -39,6 +39,9 @@
   tuo o calcolato, distanza dal prezzo attuale e quanto comprare (peso, euro, azioni).
 - ``ingresso TITOLO PREZZO [--nota TESTO]`` / ``ingresso TITOLO --togli``: scrive o toglie
   il tuo prezzo di ingresso, nella valuta di quotazione.
+- ``avvisi [--invia]``: avvisi della notte (zona di ingresso, il tuo prezzo di ingresso,
+  giudizio, valore Base, correlazioni; ADR 0027). Senza ``--invia`` li mostra soltanto;
+  con ``--invia`` li manda su Telegram e li registra, come il job notturno.
 - ``sotp FILE``: somma delle parti da un file JSON di segmenti (vedi config/sotp_esempio.json).
 """
 
@@ -55,7 +58,7 @@ from pathlib import Path
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from iip.analysis import decision, operational, portfolio, reports
+from iip.analysis import alerts, decision, operational, portfolio, reports
 from iip.analysis.backtest import compact, run_backtest
 from iip.analysis.screener import run_screener
 from iip.config import Settings
@@ -198,6 +201,8 @@ def main(argv: list[str] | None = None) -> int:
     de.add_argument("instruments", nargs="*", help="titoli (vuoto = tutta la watchlist)")
     de.add_argument("--as-of", type=date.fromisoformat, default=None)
     de.add_argument("--completo", action="store_true", help="schede complete in JSON")
+    av = sub.add_parser("avvisi")
+    av.add_argument("--invia", action="store_true", help="invia su Telegram e registra")
     op_ = sub.add_parser("operativa")
     op_.add_argument("--as-of", type=date.fromisoformat, default=None)
     ing = sub.add_parser("ingresso")
@@ -249,6 +254,29 @@ def main(argv: list[str] | None = None) -> int:
             engine.dispose()
         sc_report.pop("dettaglio", None)
         print(json.dumps(sc_report, indent=2, ensure_ascii=False))  # noqa: T201
+        return 0
+    if args.cmd == "avvisi":
+        send = None
+        if args.invia and settings.telegram_bot_token and settings.telegram_chat_id:
+
+            def send(text: str) -> None:
+                notify.send_telegram(settings.telegram_bot_token, settings.telegram_chat_id, text)
+
+        engine = create_engine(settings.database_url, pool_pre_ping=True)
+        try:
+            with sessionmaker(engine)() as session, session.begin():
+                res = alerts.run_alerts(
+                    Repository(session),
+                    load_watchlist(Path(settings.watchlist_path)),
+                    reports.end_of_day(None, _now),
+                    _now,
+                    send,
+                    save=args.invia,
+                )
+        finally:
+            engine.dispose()
+        print(res["messaggio"] or "Nessun avviso nuovo.")  # noqa: T201
+        print(f"({res['nota']})", file=sys.stderr)  # noqa: T201
         return 0
     if args.cmd in ("operativa", "ingresso"):
         if args.cmd == "ingresso" and (args.price is None) == (not args.togli):

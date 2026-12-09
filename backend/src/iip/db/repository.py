@@ -28,6 +28,7 @@ from iip.dal.models import (
 from iip.dal.universe import ListingEvent, ListingEventType
 from iip.db.schema import (
     AiAnalysisRow,
+    AlertLogRow,
     BuyCheckRow,
     CalcRun,
     CorporateActionRow,
@@ -613,6 +614,37 @@ class Repository:
             select(BuyCheckRow)
             .where(BuyCheckRow.instrument == instrument)
             .order_by(BuyCheckRow.created_at.desc(), BuyCheckRow.id.desc())
+            .limit(limit)
+        )
+        return list(self.s.scalars(q))
+
+    # --- avvisi notturni (ADR 0027) ---
+
+    def save_alerts(self, rows: list[AlertLogRow]) -> None:
+        self.s.add_all(rows)
+        self.s.flush()
+
+    def alert_refs(self, refs: list[str]) -> set[str]:
+        """Quali di questi eventi hanno gia' un avviso registrato."""
+        if not refs:
+            return set()
+        q = select(AlertLogRow.ref).where(AlertLogRow.ref.in_(refs))
+        return set(self.s.scalars(q))
+
+    def alert_keys_since(self, since: datetime) -> dict[str, datetime]:
+        """Ultimo avviso registrato per ogni ``key`` da ``since``."""
+        q = (
+            select(AlertLogRow.key, func.max(AlertLogRow.created_at))
+            .where(AlertLogRow.created_at >= since)
+            .group_by(AlertLogRow.key)
+        )
+        return {k: t for k, t in self.s.execute(q).all()}
+
+    def recent_alerts(self, since: datetime, limit: int = 200) -> list[AlertLogRow]:
+        q = (
+            select(AlertLogRow)
+            .where(AlertLogRow.created_at >= since)
+            .order_by(AlertLogRow.created_at.desc(), AlertLogRow.id)
             .limit(limit)
         )
         return list(self.s.scalars(q))

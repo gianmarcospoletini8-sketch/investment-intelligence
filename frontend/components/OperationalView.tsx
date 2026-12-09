@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ErrorNote, Tile, useLoad } from "@/components/bits";
-import type { BuyAnswers, BuyCheck, CheckItem, OperationalRow, SizingRules } from "@/lib/api";
+import type { AlertEntry, BuyAnswers, BuyCheck, CheckItem, OperationalRow, SizingRules } from "@/lib/api";
 import { api } from "@/lib/api";
 import { dateTime, money, num, pct } from "@/lib/format";
 import { OUTCOME_MARK, STATE_MARK, parseNumber } from "@/lib/operational";
@@ -123,11 +123,19 @@ export function OperationalTable({ rows, onChange }: { rows: OperationalRow[]; o
                 </span>
                 <div className="muted">{r.entry_source === "tuo" ? "dal tuo" : r.entry_source ? "dal calcolato" : ""}</div>
               </td>
-              <td style={{ textAlign: "right" }}>
-                {pct(r.sizing.weight, 1)}
-                <div className="muted">{eur(r.sizing.amount_eur)}</div>
-              </td>
-              <td style={{ textAlign: "right" }}>{r.sizing.shares ?? "n.d."}</td>
+              {r.evaluable ? (
+                <>
+                  <td style={{ textAlign: "right" }}>
+                    {pct(r.sizing.weight, 1)}
+                    <div className="muted">{eur(r.sizing.amount_eur)}</div>
+                  </td>
+                  <td style={{ textAlign: "right" }}>{r.sizing.shares ?? "n.d."}</td>
+                </>
+              ) : (
+                <td colSpan={2} className="muted" style={{ textAlign: "right" }}>
+                  scheda non valutabile
+                </td>
+              )}
               <td>
                 <Link href={`/titolo/${encodeURIComponent(r.id)}#prima-di-comprare`}>checklist</Link>
               </td>
@@ -136,6 +144,33 @@ export function OperationalTable({ rows, onChange }: { rows: OperationalRow[]; o
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** Avvisi registrati negli ultimi giorni (gli stessi inviati su Telegram). */
+export function AlertList({ items }: { items: AlertEntry[] }) {
+  if (!items.length) return <p className="small muted">Nessun avviso negli ultimi 30 giorni.</p>;
+  return (
+    <table className="small">
+      <thead>
+        <tr>
+          <th>Quando</th>
+          <th>Titolo</th>
+          <th>Avviso</th>
+          <th>Telegram</th>
+        </tr>
+      </thead>
+      <tbody>
+        {items.map((a) => (
+          <tr key={a.id}>
+            <td style={{ whiteSpace: "nowrap" }}>{dateTime(a.creato)}</td>
+            <td>{a.titolo}</td>
+            <td>{a.testo}</td>
+            <td title={a.nota}>{a.inviato ? "inviato" : <span className="muted">non inviato</span>}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

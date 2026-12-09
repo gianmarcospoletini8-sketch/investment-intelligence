@@ -14,9 +14,11 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from iip.analysis.alerts import run_alerts
 from iip.analysis.decision import run_decisions
 from iip.config import Settings
 from iip.core.provenance import Nature, Provenance
+from iip.dal import notify
 from iip.dal.adapters import (
     ecb_fx,
     ecb_yc,
@@ -443,6 +445,20 @@ def build_jobs(
         }
 
     jobs.append(JobSpec("decisions", Mode.LATEST, with_repo(decisions_job)))
+
+    # Avvisi (Fase 5.3, ADR 0027): dopo le schede, un solo messaggio Telegram a notte e
+    # solo se c'e' qualcosa di nuovo. Un invio fallito non fa fallire il job.
+    def alerts_job(repo: Repository, day: date) -> dict[str, Any]:
+        send = None
+        if settings.alerts_enabled and settings.telegram_bot_token and settings.telegram_chat_id:
+
+            def send(text: str) -> None:
+                notify.send_telegram(settings.telegram_bot_token, settings.telegram_chat_id, text)
+
+        out = run_alerts(repo, watchlist, now(), now, send)
+        return {"nuovi": len(out["nuovi"]), "inviato": out["inviato"], "nota": out["nota"]}
+
+    jobs.append(JobSpec("alerts", Mode.LATEST, with_repo(alerts_job)))
 
     # Backup cifrato, per ultimo, cosi' include gli aggiornamenti della notte.
     passphrase = Path(settings.backup_passphrase_file)

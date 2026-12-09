@@ -114,7 +114,24 @@ reggi il calo plausibile, nessuna fretta, hai letto la tesi contraria). Esito: p
 tutto e' ok, con riserve se ci sono solo attenzioni, non pronto altrimenti. Salvata, non
 si modifica piu'.
 
-## 9. Limiti
+## 9. Avvisi notturni (Fase 5.3, ADR 0027)
+Dopo le schede, ogni notte, un solo messaggio Telegram e solo se c'e' qualcosa di nuovo.
+
+| Avviso | Quando |
+|---|---|
+| Zona di ingresso | il titolo entra (o esce) da "sotto il Bear o zona di ingresso" |
+| Il tuo prezzo di ingresso | il prezzo scende sotto il prezzo scritto da te (o risale sopra) |
+| Giudizio | il giudizio sintetico cambia |
+| Valore Base | cambia di oltre il 10% con lo stesso metodo; si indica la causa principale |
+| Correlazione | correlazione a 60 giorni lontana almeno 0,30 da quella a 2 anni, test di Fisher p < 0,01 |
+
+Si confrontano solo schede consecutive calcolate con la stessa versione del modello e
+salvate da meno di 3 giorni. Lo stesso evento non si invia mai due volte; lo stesso tipo
+di avviso sullo stesso titolo non si ripete per 7 giorni. Il test di Fisher confronta
+atanh(r60) e atanh(r504) con errore sqrt(1/57 + 1/501): le finestre si sovrappongono,
+quindi e' prudente. L'avviso sul rischio del portafoglio arriva con la 5.4.
+
+## 10. Limiti
 - I punteggi sono relativi alla watchlist: con pochi titoli per settore il confronto e'
   fragile e la scheda dice con chi e' stato fatto.
 - Il valore dipende dalle ipotesi degli scenari: e' un punto di partenza, non un prezzo
