@@ -195,3 +195,19 @@ def test_portfolio_endpoints(client: TestClient, loaded: Repository) -> None:  #
     assert bad.status_code == 422
     unknown = {"nome": "x", "dal": "2025-01-02", "pesi": {"ZZZ": 1}}
     assert client.post("/api/v1/portfolio", json={"specifica": unknown}).status_code == 422
+
+
+def test_decision_endpoints(client: TestClient, loaded: Repository) -> None:  # noqa: F811
+    assert client.get("/api/v1/decisions").json()["schede"] == []
+    r = client.post("/api/v1/decisions", json={})
+    assert r.status_code == 200, r.text
+    card = r.json()["schede"][0]
+    assert card["id"] == "EXMPL" and card["method"] == "dcf"
+    assert r.json()["schede_salvate"] == 1
+    latest = client.get("/api/v1/decisions").json()["schede"]
+    assert [c["id"] for c in latest] == ["EXMPL"] and latest[0]["snapshot_id"]
+    hist = client.get("/api/v1/instruments/EXMPL/decision-history").json()
+    assert len(hist["punti"]) == 1 and hist["cambiamenti_valore"] == []
+    assert client.post("/api/v1/decisions", json={"titoli": ["ZZZ"]}).status_code == 422
+    with pytest.raises(DBAPIError, match="sola aggiunta"):
+        loaded.s.execute(text("DELETE FROM decision_snapshot"))

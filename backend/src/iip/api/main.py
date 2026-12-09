@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from iip.ai.analyst import BudgetExceededError, month_start, run_analysis
 from iip.ai.client import AnthropicClient, LlmClient
-from iip.analysis import portfolio, reports
+from iip.analysis import decision, portfolio, reports
 from iip.analysis.backtest import MODEL, run_backtest, strategies_catalog
 from iip.analysis.screener import MODEL as SCREEN_MODEL
 from iip.analysis.screener import fields_catalog, run_screener
@@ -352,6 +352,49 @@ def screener_run(run_id: int, session: SessionDep) -> dict[str, Any]:
     if r is None or r.model_name != SCREEN_MODEL:
         raise HTTPException(404, f"screen {run_id} inesistente")
     return (r.output or {}) | {"calc_run_id": r.id, "specifica": (r.params or {}).get("specifica")}
+
+
+# --- schede decisionali (Fase 5.1, ADR 0025) ------------------------------------------------
+
+
+@app.get("/api/v1/decisions")
+def decisions(session: SessionDep, as_of: AsOf = None) -> dict[str, Any]:
+    """Ultima scheda salvata di ogni titolo (calcolate ogni notte o con il ricalcolo)."""
+    return decision.latest_cards(
+        Repository(session), reports.end_of_day(as_of, now) if as_of else None
+    )
+
+
+class DecisionRequest(BaseModel):
+    titoli: list[str] | None = None
+
+
+@app.post("/api/v1/decisions")
+def decisions_run(
+    req: DecisionRequest,
+    session: SessionDep,
+    wl: WatchlistDep,
+    settings: SettingsDep,
+    as_of: AsOf = None,
+) -> dict[str, Any]:
+    """Ricalcola le schede (le stesse di ``iip decisione``) e salva quelle cambiate."""
+    try:
+        return decision.run_decisions(
+            Repository(session),
+            wl,
+            _as_of(as_of),
+            now,
+            settings.equity_risk_premium,
+            req.titoli or None,
+        )
+    except ValueError as exc:
+        raise HTTPException(422, f"scheda non possibile: {exc}") from exc
+
+
+@app.get("/api/v1/instruments/{instrument}/decision-history")
+def decision_history(instrument: str, session: SessionDep) -> dict[str, Any]:
+    """Schede salvate del titolo e scomposizione dei cambi del valore Base."""
+    return decision.card_history(Repository(session), instrument)
 
 
 # --- portafogli (Fase 4) -------------------------------------------------------------------

@@ -14,6 +14,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from iip.analysis.decision import run_decisions
 from iip.config import Settings
 from iip.core.provenance import Nature, Provenance
 from iip.dal.adapters import (
@@ -430,6 +431,18 @@ def build_jobs(
         return {region: _store(repo, ff.factors(region)) for region in french.DATASETS}
 
     jobs.append(JobSpec("factors_french", Mode.LATEST, with_repo(factors_job)))
+
+    # Schede decisionali (Fase 5.1, ADR 0025): dopo prezzi, bilanci e tassi della notte.
+    # Un titolo non valutabile non fa fallire il job: la sua scheda dice perche'.
+    def decisions_job(repo: Repository, day: date) -> dict[str, Any]:
+        out = run_decisions(repo, watchlist, now(), now, settings.equity_risk_premium)
+        return {
+            "schede": len(out["schede"]),
+            "salvate": out["schede_salvate"],
+            "non_valutabili": sum(1 for c in out["schede"] if c["judgment"] == "Non valutabile"),
+        }
+
+    jobs.append(JobSpec("decisions", Mode.LATEST, with_repo(decisions_job)))
 
     # Backup cifrato, per ultimo, cosi' include gli aggiornamenti della notte.
     passphrase = Path(settings.backup_passphrase_file)

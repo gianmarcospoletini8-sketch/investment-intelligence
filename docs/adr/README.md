@@ -26,3 +26,4 @@
 | 0022 | [Prove di stress, sensibilita' ed esposizioni del portafoglio](0022-prove-di-stress.md) | accettata, Fase 4 |
 | 0023 | [Costruzione del portafoglio senza previsioni di rendimento](0023-costruzione-del-portafoglio.md) | accettata, Fase 4 |
 | 0024 | [Rendimento e attribuzione del portafoglio](0024-rendimento-e-attribuzione.md) | accettata, Fase 4 |
+| 0025 | [Scheda decisionale e storico delle valutazioni](0025-scheda-decisionale.md) | accettata, Fase 5 |

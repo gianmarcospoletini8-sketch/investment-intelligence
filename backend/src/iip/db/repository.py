@@ -31,6 +31,7 @@ from iip.db.schema import (
     CalcRun,
     CorporateActionRow,
     DataSource,
+    DecisionSnapshotRow,
     FactRow,
     ListingEventRow,
     PriceBarRow,
@@ -526,6 +527,56 @@ class Repository:
             )
         )
         return Decimal(total or 0)
+
+    # --- schede decisionali (ADR 0025) ---------------------------------------------------
+
+    def save_decision(self, row: DecisionSnapshotRow) -> int:
+        """Registra una scheda decisionale (sola aggiunta)."""
+        self.s.add(row)
+        self.s.flush()
+        return row.id
+
+    def last_decision(
+        self, instrument: str, before: datetime | None = None
+    ) -> DecisionSnapshotRow | None:
+        """Ultima scheda del titolo, con dati noti entro ``before`` se indicato."""
+        q = select(DecisionSnapshotRow).where(DecisionSnapshotRow.instrument == instrument)
+        if before is not None:
+            q = q.where(DecisionSnapshotRow.as_of <= before)
+        q = q.order_by(DecisionSnapshotRow.as_of.desc(), DecisionSnapshotRow.id.desc()).limit(1)
+        return self.s.scalars(q).first()
+
+    def latest_decisions(self, as_of: datetime | None = None) -> list[DecisionSnapshotRow]:
+        """Ultima scheda di ogni titolo (alla data, se indicata), in ordine di titolo."""
+        rank = (
+            func.row_number()
+            .over(
+                partition_by=DecisionSnapshotRow.instrument,
+                order_by=(DecisionSnapshotRow.as_of.desc(), DecisionSnapshotRow.id.desc()),
+            )
+            .label("rk")
+        )
+        inner = select(DecisionSnapshotRow.id, rank)
+        if as_of is not None:
+            inner = inner.where(DecisionSnapshotRow.as_of <= as_of)
+        sub = inner.subquery()
+        q = (
+            select(DecisionSnapshotRow)
+            .join(sub, sub.c.id == DecisionSnapshotRow.id)
+            .where(sub.c.rk == 1)
+            .order_by(DecisionSnapshotRow.instrument)
+        )
+        return list(self.s.scalars(q))
+
+    def decision_history(self, instrument: str, limit: int = 500) -> list[DecisionSnapshotRow]:
+        """Schede del titolo dalla piu' vecchia alla piu' recente (al massimo ``limit``)."""
+        q = (
+            select(DecisionSnapshotRow)
+            .where(DecisionSnapshotRow.instrument == instrument)
+            .order_by(DecisionSnapshotRow.as_of.desc(), DecisionSnapshotRow.id.desc())
+            .limit(limit)
+        )
+        return list(reversed(list(self.s.scalars(q))))
 
 
 def _bar(r: Any) -> PriceBar:

@@ -1,0 +1,92 @@
+# Metodologia: scheda decisionale (Fase 5)
+
+La scheda decisionale riassume per ogni titolo qualita' dell'azienda, prezzo e rischio,
+e dice a che prezzo la situazione diventa interessante. Descrive una situazione con
+ipotesi esplicite: non e' un ordine di acquisto o di vendita ne' consulenza finanziaria.
+Decisione tecnica: [ADR 0025](adr/0025-scheda-decisionale.md).
+
+## 1. Da dove vengono i numeri
+Tutti i dati sono quelli noti alla data della scheda (vista as-of).
+
+| Parte della scheda | Calcolo | Riferimento |
+| --- | --- | --- |
+| Valori Bear / Base / Bull | DCF FCFF a 10 anni con scenari predefiniti | METHODOLOGY-valutazione.md, ADR 0008 e 0012 |
+| Valore dai multipli | mediana dei valori impliciti (P/E, EV/EBITDA, ...) alla mediana dei concorrenti; Q1 e Q3 come Bear e Bull | ADR 0009 |
+| Qualita', prezzo, contesto | punteggi z dello screener nel settore | METHODOLOGY-quant.md sez. 10, ADR 0017 |
+| Rischio | punteggio z di volatilita' a un anno, perdita massima storica, beta (2 anni, settimanale) e leva | questo documento, sez. 3 |
+| Qualita' dei dati | qualita' della serie dei prezzi e del bilancio | ADR 0013, 0017, 0018 |
+
+## 2. Pilastri
+Punteggio 0-100 = 100 x Phi(z), dove Phi e' la funzione di ripartizione della normale
+standard e z il punteggio del titolo nel suo settore (con almeno 5 titoli, altrimenti
+nell'intera watchlist). 50 = nella media; 84 = una deviazione standard sopra.
+
+- Qualita': alta da 60, media da 40, bassa sotto. Se il ROIC dell'ultimo esercizio e'
+  sotto il WACC la qualita' e' bassa qualunque sia il punteggio: l'azienda non rende il
+  costo del capitale.
+- Prezzo: quanto e' conveniente rispetto ai concorrenti e alla propria storia.
+- Rischio: un punteggio alto vuol dire rischio basso.
+- Contesto: andamento degli ultimi 12 mesi escluso l'ultimo; solo informativo.
+
+## 3. Misure di rischio del titolo
+Su livelli di rendimento totale (dividendi reinvestiti, split rettificati) degli ultimi
+10 anni disponibili:
+- volatilita' a un anno: deviazione standard dei rendimenti giornalieri delle ultime 252
+  sedute x radice di 252 (servono almeno 120 sedute);
+- perdita massima: il calo peggiore da un massimo precedente;
+- calo peggiore su 12 mesi: il minimo di livello(t) / livello(t - 252) - 1 (servira'
+  alla dimensione della posizione, passo 5.2).
+
+## 4. Prezzo di ingresso e zone
+Prezzo di ingresso = Base x (1 - margine di sicurezza).
+
+| Condizione | Margine |
+| --- | --- |
+| Qualita' alta / media / bassa | 20% / 30% / 40% |
+| Qualita' non nota | 40% |
+| Bull oltre il doppio del Bear (o Bear non positivo) | +5 punti |
+| DCF e multipli distanti oltre il 40% | +5 punti |
+
+Zone: sotto il Bear; zona di ingresso (fino al prezzo di ingresso); sconto modesto (fino
+al Base); prezzo pieno (fino al Bull); sopra il Bull. Se il prezzo di ingresso e' sotto il
+Bear, la zona di ingresso coincide con "sotto il Bear".
+
+## 5. Giudizio
+
+| Qualita' / prezzo | Sotto il Bear o zona di ingresso | Sconto modesto | Prezzo pieno o sopra il Bull |
+| --- | --- | --- | --- |
+| Alta | Qualita' a prezzo interessante | Qualita', prezzo da attendere | Qualita' cara |
+| Media | Interessante con cautela | Da seguire | Cara |
+| Bassa | Economica ma fragile | Poco interessante | Da evitare a questo prezzo |
+
+"Non valutabile" quando manca il valore di riferimento o la qualita', o quando la
+confidenza e' sotto 0,30; la scheda dice perche'.
+
+## 6. Confidenza
+Confidenza = min(qualita' dei prezzi, qualita' del bilancio), moltiplicata per 0,85 per
+ciascuna di queste condizioni: DCF e multipli distanti oltre il 40%; Bull oltre il doppio
+del Bear; valore preso dai multipli perche' il DCF non e' utilizzabile. La qualita' dei
+prezzi e' gia' ridotta per una sola fonte (tipico dei titoli europei, circa 0,39); quella
+del bilancio e' 0,8 se l'ultimo esercizio ha piu' di 15 mesi. Livelli: alta da 0,75,
+media da 0,50, bassa sotto. L'AI non potra' mai dichiarare una confidenza piu' alta.
+
+## 7. Storico e scomposizione delle variazioni
+Ogni scheda si salva solo se qualcosa e' cambiato rispetto all'ultima. Quando il valore
+Base cambia di almeno lo 0,5% tra due schede calcolate con il DCF, la variazione si
+scompone ricalcolando il DCF Base e sostituendo, in quest'ordine, un gruppo alla volta:
+1. dati di partenza (ricavi, debito netto, azioni dell'ultimo bilancio);
+2. crescita dei ricavi;
+3. margine operativo;
+4. WACC (tasso privo di rischio, beta, premio per il rischio, costo del debito);
+5. altre ipotesi (crescita e ROIC terminali, ricavi su capitale, aliquota).
+
+La somma dei contributi e' esattamente la variazione totale. Limite noto: con un ordine
+diverso i contributi dei singoli gruppi cambierebbero un poco, perche' gli effetti non
+sono indipendenti. Il prezzo che si muove non cambia il valore: cambia la distanza.
+
+## 8. Limiti
+- I punteggi sono relativi alla watchlist: con pochi titoli per settore il confronto e'
+  fragile e la scheda dice con chi e' stato fatto.
+- Il valore dipende dalle ipotesi degli scenari: e' un punto di partenza, non un prezzo
+  obiettivo.
+- Banche e assicurazioni non hanno un DCF sui ricavi adatto: si usano i multipli.

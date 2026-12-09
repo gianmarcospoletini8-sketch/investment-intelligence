@@ -159,3 +159,23 @@ class AiAnalysisRow(Base):
     input_tokens: Mapped[int] = mapped_column(Integer)
     output_tokens: Mapped[int] = mapped_column(Integer)
     cost_usd: Mapped[Decimal] = mapped_column(Numeric(12, 6))
+
+
+class DecisionSnapshotRow(Base):
+    __tablename__ = "decision_snapshot"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    instrument: Mapped[str] = mapped_column(Text)
+    as_of: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    calc_run_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("calc_run.id"))
+    model_version: Mapped[str] = mapped_column(Text)
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    judgment: Mapped[str] = mapped_column(Text)
+    zone: Mapped[str | None] = mapped_column(String(16))
+    confidence: Mapped[float] = mapped_column(Float)
+    currency: Mapped[str] = mapped_column(String(3))
+    price: Mapped[Decimal] = mapped_column(Numeric)
+    base_value: Mapped[Decimal | None] = mapped_column(Numeric)
+    entry_price: Mapped[Decimal | None] = mapped_column(Numeric)
+    card: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    valuation: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
