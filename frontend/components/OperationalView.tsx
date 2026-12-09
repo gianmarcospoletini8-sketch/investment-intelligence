@@ -278,8 +278,8 @@ export function BuyChecklist({ id }: { id: string }) {
     try {
       const r = await api.buyCheck(id, {
         importo_eur: parseNumber(amount),
-        gia_nel_titolo_eur: parseNumber(inStock) ?? 0,
-        gia_nel_settore_eur: parseNumber(inSector) ?? 0,
+        gia_nel_titolo_eur: parseNumber(inStock),
+        gia_nel_settore_eur: parseNumber(inSector),
         risposte: answers,
         salva: save,
       });
@@ -318,12 +318,12 @@ export function BuyChecklist({ id }: { id: string }) {
             <input className="num" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="suggerito" />
           </label>
           <label className="field">
-            Quanto hai gia&apos; in questo titolo (EUR)
-            <input className="num" value={inStock} onChange={(e) => setInStock(e.target.value)} placeholder="0" />
+            Quanto hai gia&apos; in questo titolo (EUR, vuoto = dal portafoglio simulato)
+            <input className="num" value={inStock} onChange={(e) => setInStock(e.target.value)} placeholder="dal simulato" />
           </label>
           <label className="field">
-            Quanto hai gia&apos; nel suo settore (EUR)
-            <input className="num" value={inSector} onChange={(e) => setInSector(e.target.value)} placeholder="0" />
+            Quanto hai gia&apos; nel suo settore (EUR, vuoto = dal portafoglio simulato)
+            <input className="num" value={inSector} onChange={(e) => setInSector(e.target.value)} placeholder="dal simulato" />
           </label>
         </div>
         <div>
@@ -348,7 +348,14 @@ export function BuyChecklist({ id }: { id: string }) {
         <button className="secondary" onClick={() => run(true)} disabled={busy}>
           Salva la checklist
         </button>
-        {result?.salvata_id ? <span className="small muted">Salvata.</span> : null}
+        {result?.salvata_id ? (
+          <span className="small muted">
+            Salvata.{" "}
+            <Link href={`/diario?titolo=${encodeURIComponent(id)}&checklist=${result.salvata_id}`}>
+              Registra la decisione nel diario
+            </Link>
+          </span>
+        ) : null}
       </div>
       <ErrorNote error={error} />
       {result ? <CheckResultView r={result} /> : null}

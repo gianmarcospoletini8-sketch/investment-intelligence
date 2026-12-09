@@ -50,6 +50,8 @@ class AlertKind(StrEnum):
     JUDGMENT = "giudizio"
     BASE = "valore_base"
     CORRELATION = "correlazione"
+    VAR = "rischio"
+    REVIEW = "revisione"
 
 
 KIND_ORDER = {k: i for i, k in enumerate(AlertKind)}
@@ -247,6 +249,34 @@ def correlation_alerts(returns: dict[str, dict[date, float]]) -> list[Alert]:
     return out
 
 
+def var_alert(var: float, threshold: float, day: date) -> Alert | None:
+    """VaR giornaliero del portafoglio simulato oltre la soglia (ADR 0028)."""
+    if var <= threshold:
+        return None
+    return Alert(
+        kind=AlertKind.VAR,
+        instrument="portafoglio simulato",
+        key="var:simulato",
+        ref=f"var:simulato:{day.isoformat()}",
+        text=(
+            f"VaR a un giorno al 97,5% del portafoglio simulato {_p(var * 100, 1)}%, sopra "
+            f"la soglia del {_p(threshold * 100, 1)}%"
+        ),
+        data={"var": var, "soglia": threshold},
+    )
+
+
+def review_alert(entry_id: int, instrument: str, months: int) -> Alert:
+    """Una decisione del diario ha raggiunto la revisione a ``months`` mesi."""
+    return Alert(
+        kind=AlertKind.REVIEW,
+        instrument=instrument,
+        key=f"rev:{entry_id}:{months}",
+        ref=f"rev:{entry_id}:{months}",
+        text=f"{instrument}: la decisione n. {entry_id} ha {months} mesi, e' ora di rivederla",
+    )
+
+
 def select_new(
     alerts: Iterable[Alert],
     sent_refs: set[str],
@@ -278,6 +308,8 @@ TITLES = {
     AlertKind.JUDGMENT: "Giudizi cambiati",
     AlertKind.BASE: "Valore Base",
     AlertKind.CORRELATION: "Correlazioni",
+    AlertKind.VAR: "Rischio del portafoglio simulato",
+    AlertKind.REVIEW: "Decisioni da rivedere",
 }
 
 

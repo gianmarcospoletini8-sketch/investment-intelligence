@@ -36,7 +36,9 @@ from iip.db.schema import (
     DecisionSnapshotRow,
     EntryTargetRow,
     FactRow,
+    JournalEntryRow,
     ListingEventRow,
+    PaperOrderRow,
     PriceBarRow,
     QuarantineRow,
 )
@@ -647,6 +649,26 @@ class Repository:
             .order_by(AlertLogRow.created_at.desc(), AlertLogRow.id)
             .limit(limit)
         )
+        return list(self.s.scalars(q))
+
+    # --- diario e portafoglio simulato (ADR 0028) ---
+
+    def save_paper_order(self, row: PaperOrderRow) -> int:
+        self.s.add(row)
+        self.s.flush()
+        return row.id
+
+    def paper_orders(self) -> list[PaperOrderRow]:
+        q = select(PaperOrderRow).order_by(PaperOrderRow.created_at, PaperOrderRow.id)
+        return list(self.s.scalars(q))
+
+    def save_journal(self, row: JournalEntryRow) -> int:
+        self.s.add(row)
+        self.s.flush()
+        return row.id
+
+    def journal(self) -> list[JournalEntryRow]:
+        q = select(JournalEntryRow).order_by(JournalEntryRow.created_at, JournalEntryRow.id)
         return list(self.s.scalars(q))
 
 

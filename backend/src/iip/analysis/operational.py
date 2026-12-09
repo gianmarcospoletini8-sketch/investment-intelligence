@@ -34,6 +34,9 @@ from iip.engines.decision.operational import (
     run_checklist,
 )
 
+# (valore per titolo, valore per settore) in euro, dal portafoglio simulato
+Holdings = tuple[dict[str, float], dict[str, float]]
+
 CHECK_DISCLAIMER = (
     "La checklist controlla la coerenza con regole che hai scelto tu (prezzo di ingresso, "
     "dimensione, tetti): non e' un consiglio di acquisto ne' consulenza finanziaria."
@@ -89,6 +92,7 @@ def _row(
     currency: str,
     rules: SizingRules,
     as_of: datetime,
+    holdings: Holdings = ({}, {}),
 ) -> dict[str, Any]:
     lst = _listing(card, currency)
     personal_price = _f(personal.price) if personal is not None else None
@@ -97,7 +101,9 @@ def _row(
     k = eur_per_unit(repo, lst["currency"], as_of)
     price_eur = price * k if price is not None and k is not None else None
     facts = card.get("facts") or {}
-    sizing = position_size(rules, facts.get("calo_peggiore_12m"), price_eur)
+    stock = holdings[0].get(card["id"], 0.0)
+    sector = holdings[1].get(card.get("sector") or "", 0.0)
+    sizing = position_size(rules, facts.get("calo_peggiore_12m"), price_eur, stock, sector)
     return {
         "id": card["id"],
         "sector": card.get("sector"),
@@ -122,6 +128,8 @@ def _row(
         "distance_to_entry": price / entry - 1 if price and entry else None,
         "momentum_12_1": facts.get("momentum_12_1"),
         "sizing": sizing.model_dump(mode="json"),
+        "nel_simulato_eur": stock,
+        "settore_nel_simulato_eur": sector,
         "snapshot_id": card.get("snapshot_id"),
         "scheda_del": card.get("as_of"),
     }
@@ -133,7 +141,11 @@ def _sort(row: dict[str, Any]) -> tuple[int, float, str]:
 
 
 def operational_watchlist(
-    repo: Repository, wl: Watchlist, as_of: datetime, rules: SizingRules
+    repo: Repository,
+    wl: Watchlist,
+    as_of: datetime,
+    rules: SizingRules,
+    holdings: Holdings = ({}, {}),
 ) -> dict[str, Any]:
     """Ogni titolo con scheda: prezzi di ingresso, distanza, quanto comprare. Ordinati dal
     piu' vicino al prezzo di ingresso."""
@@ -144,7 +156,9 @@ def operational_watchlist(
         item = wl.instrument(card["id"])
         if item is None:
             continue
-        rows.append(_row(repo, card, targets.get(card["id"]), item.currency, rules, as_of))
+        rows.append(
+            _row(repo, card, targets.get(card["id"]), item.currency, rules, as_of, holdings)
+        )
     return {
         "as_of": as_of.isoformat(),
         "regole": rules.model_dump(),
@@ -195,14 +209,20 @@ def buy_check(
     answers: Answers,
     now: Callable[[], datetime],
     amount_eur: float | None = None,
-    already_stock_eur: float = 0.0,
-    already_sector_eur: float = 0.0,
+    already_stock_eur: float | None = None,
+    already_sector_eur: float | None = None,
     save: bool = False,
+    holdings: Holdings = ({}, {}),
 ) -> dict[str, Any]:
-    """Checklist sul titolo con l'ultima scheda salvata; ``save`` la registra."""
+    """Checklist sul titolo con l'ultima scheda salvata; ``save`` la registra. Quanto hai
+    gia' nel titolo e nel settore: se non lo indichi, quello del portafoglio simulato."""
     item = wl.instrument(instrument)
     if item is None:
         raise ValueError(f"titolo non presente nella watchlist: {instrument}")
+    if already_stock_eur is None:
+        already_stock_eur = holdings[0].get(instrument, 0.0)
+    if already_sector_eur is None:
+        already_sector_eur = holdings[1].get(item.sector or "", 0.0)
     if min(already_stock_eur, already_sector_eur, amount_eur or 0.0) < 0:
         raise ValueError("gli importi non possono essere negativi")
     card = next((c for c in latest_cards(repo, as_of)["schede"] if c["id"] == instrument), None)

@@ -8,8 +8,8 @@
    passa a ``send`` (il bot Telegram, fornito da chi chiama). Ogni avviso nuovo viene
    registrato in ``alert_log``, inviato o no.
 
-Il rischio del portafoglio (VaR) arriva con il portafoglio simulato (5.4): oggi non c'e'
-un portafoglio da sorvegliare.
+4. Con il portafoglio simulato (5.4): VaR oltre la soglia e decisioni del diario arrivate
+   alla revisione a 3, 6 o 12 mesi.
 """
 
 from __future__ import annotations
@@ -20,8 +20,10 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 from iip.analysis.decision import value_change
+from iip.analysis.paper import journal_view, paper_state
 from iip.analysis.screener import default_universe
 from iip.analysis.series import load_series
+from iip.config import Settings
 from iip.core.watchlist import Watchlist
 from iip.db.repository import Repository
 from iip.db.schema import AlertLogRow, DecisionSnapshotRow
@@ -33,7 +35,9 @@ from iip.engines.alerts.rules import (
     card_alerts,
     correlation_alerts,
     format_message,
+    review_alert,
     select_new,
+    var_alert,
 )
 from iip.engines.series.returns import ReturnKind
 
@@ -105,9 +109,35 @@ def _returns(repo: Repository, wl: Watchlist, as_of: datetime) -> dict[str, dict
     return out
 
 
-def evaluate_alerts(repo: Repository, wl: Watchlist, as_of: datetime, now: datetime) -> list[Alert]:
+def _paper_alerts(
+    repo: Repository, wl: Watchlist, as_of: datetime, settings: Settings
+) -> list[Alert]:
+    out: list[Alert] = []
+    if repo.paper_orders():
+        state = paper_state(repo, wl, as_of, settings)
+        risk = state.get("rischio")
+        if risk:
+            a = var_alert(risk["var"], settings.alert_var_threshold, as_of.date())
+            if a is not None:
+                out.append(a)
+    if repo.journal():
+        for d in journal_view(repo, wl, as_of, settings)["da_rivedere"]:
+            out.append(review_alert(d["id"], d["titolo"], d["mesi"]))
+    return out
+
+
+def evaluate_alerts(
+    repo: Repository,
+    wl: Watchlist,
+    as_of: datetime,
+    now: datetime,
+    settings: Settings | None = None,
+) -> list[Alert]:
     """Tutti gli avvisi candidati, prima di togliere le ripetizioni."""
-    return _card_alerts(repo, wl, now) + correlation_alerts(_returns(repo, wl, as_of))
+    out = _card_alerts(repo, wl, now) + correlation_alerts(_returns(repo, wl, as_of))
+    if settings is not None:
+        out += _paper_alerts(repo, wl, as_of, settings)
+    return out
 
 
 def run_alerts(
@@ -118,10 +148,12 @@ def run_alerts(
     send: Sender | None = None,
     save: bool = True,
     repeat_days: int = REPEAT_DAYS,
+    settings: Settings | None = None,
 ) -> dict[str, Any]:
-    """Avvisi nuovi della notte, inviati in un solo messaggio e registrati."""
+    """Avvisi nuovi della notte, inviati in un solo messaggio e registrati. Con
+    ``settings`` anche rischio del portafoglio simulato e revisioni del diario."""
     t = now()
-    candidates = evaluate_alerts(repo, wl, as_of, t)
+    candidates = evaluate_alerts(repo, wl, as_of, t, settings)
     sent_refs = repo.alert_refs([a.ref for a in candidates])
     recent = repo.alert_keys_since(t - timedelta(days=repeat_days))
     new = select_new(candidates, sent_refs, recent, t, repeat_days)

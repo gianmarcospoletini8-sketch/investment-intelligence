@@ -1,0 +1,155 @@
+"""Portafoglio simulato e diario sul database (ADR 0028)."""
+
+from __future__ import annotations
+
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
+
+from iip.analysis import paper
+from iip.analysis.alerts import run_alerts
+from iip.config import Settings
+from iip.core.units import Unit, UnitKind
+from iip.core.watchlist import WatchedInstrument, Watchlist
+from iip.dal.adapters import ecb_fx
+from iip.dal.models import PriceAdjustment, PriceBar
+from iip.db.repository import Repository
+from tests.integration.conftest import URL  # noqa: F401
+from tests.integration.test_valuation_db import _prov, _rate
+
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.skipif(not URL, reason="IIP_TEST_DATABASE_URL non impostata"),
+]
+
+WL = Watchlist(
+    instruments=[
+        WatchedInstrument(id="AAA", currency="USD", sources={"tiingo": "AAA"}, sector="Tech"),
+        WatchedInstrument(id="ITA", currency="EUR", sources={"tiingo": "ITA"},
+                          isin="IT0003132476", sector="Energia"),
+        WatchedInstrument(id="SPY", currency="USD", sources={"tiingo": "SPY"}),
+        WatchedInstrument(id="EXSA", currency="EUR", sources={"tiingo": "EXSA"}),
+    ]
+)  # fmt: skip
+START = date(2025, 1, 2)
+ORDER_DAY = date(2025, 12, 1)  # lunedi'
+END = datetime(2025, 12, 31, 23, tzinfo=UTC)
+SETTINGS = Settings(database_url="postgresql://x", alert_var_threshold=0.005)
+
+
+def _bars(inst: str, ccy: str, drift: float, swing: float = 0.0) -> list[PriceBar]:
+    out, px, d, i = [], 100.0, START, 0
+    while d <= END.date():
+        if d.weekday() < 5:
+            px *= 1 + drift + (swing if i % 2 else -swing)
+            out.append(
+                PriceBar(
+                    instrument=inst,
+                    trade_date=d,
+                    open=Decimal(str(round(px * 0.99, 4))),
+                    high=None,
+                    low=None,
+                    close=Decimal(str(round(px, 4))),
+                    volume=1_000_000,
+                    currency=ccy,
+                    adjustment=PriceAdjustment.RAW,
+                    provenance=_prov("tiingo", d),
+                )  # fmt: skip
+            )
+            i += 1
+        d += timedelta(days=1)
+    return out
+
+
+@pytest.fixture
+def market(repo: Repository) -> Repository:
+    repo.upsert_source(ecb_fx.INFO)
+    for inst, ccy, drift, swing in (
+        ("AAA", "USD", 0.002, 0.02),
+        ("ITA", "EUR", 0.0, 0.0),
+        ("SPY", "USD", 0.001, 0.0),
+        ("EXSA", "EUR", 0.0005, 0.0),
+    ):
+        repo.add_bars(_bars(inst, ccy, drift, swing), "single_source")  # fmt: skip
+    fx = Unit(kind=UnitKind.FX_RATE, currency="USD", label="USD per 1 EUR")
+    repo.add_facts([_rate("FX:EUR/USD", "ecb_reference_rate", "1.25", START, "ecb_exr", fx)])
+    return repo
+
+
+def _at(d: date, hour: int = 20) -> datetime:
+    return datetime(d.year, d.month, d.day, hour, tzinfo=UTC)
+
+
+def test_paper_orders_and_state(market: Repository) -> None:
+    assert paper.paper_state(market, WL, END, SETTINGS)["start"] is None
+    oid = paper.place_order(market, WL, "AAA", "compra", lambda: _at(ORDER_DAY), 2000.0)
+    paper.place_order(market, WL, "ITA", "compra", lambda: _at(ORDER_DAY), 1000.0, note="prova")
+    late = paper.place_order(market, WL, "AAA", "compra", lambda: _at(END.date()), 500.0)
+    with pytest.raises(ValueError):
+        paper.place_order(market, WL, "ZZZ", "compra", lambda: _at(ORDER_DAY), 100.0)
+    with pytest.raises(ValueError):
+        paper.place_order(market, WL, "AAA", "vendi", lambda: _at(ORDER_DAY))
+
+    st = paper.paper_state(market, WL, END, SETTINGS)
+    by = {t["order_id"]: t for t in st["trades"]}
+    assert by[oid]["status"] == "eseguito" and by[oid]["executed"] == "2025-12-02"
+    assert by[late]["status"] == "in_attesa"
+    ita = next(t for t in st["trades"] if t["instrument"] == "ITA")
+    # commissione minima 2,50 + mezzo spread 0,50 + imposta italiana 0,10% nel 2025
+    assert ita["costs_eur"] == pytest.approx(4.0) and ita["nota_ordine"] == "prova"
+    assert {p["instrument"] for p in st["positions"]} == {"AAA", "ITA"}
+    assert st["benchmark_return"] is not None and st["curve"]
+    assert st["rischio"] is not None and st["rischio"]["var"] > 0
+    assert st["settori"]["Tech"] > 0
+
+    # annullare: solo se in attesa
+    with pytest.raises(ValueError, match="non annullabile"):
+        paper.cancel_order(market, WL, oid, END, SETTINGS, lambda: END)
+    paper.cancel_order(market, WL, late, END, SETTINGS, lambda: END)
+    st = paper.paper_state(market, WL, END, SETTINGS)
+    assert {t["order_id"]: t for t in st["trades"]}[late]["status"] == "annullato"
+
+    stock, sector = paper.holdings_eur(market, WL, END, SETTINGS)
+    assert stock["AAA"] > 0 and sector["Energia"] > 0
+    with pytest.raises(DBAPIError, match="sola aggiunta"):
+        market.s.execute(text("DELETE FROM paper_order"))
+
+
+def test_journal_reviews_and_alerts(market: Repository) -> None:
+    decided = date(2025, 6, 2)
+    out = paper.add_decision(market, WL, "AAA", "compro", lambda: _at(decided),
+                             thesis="Tesi di prova abbastanza lunga", exit_condition="Se cala",
+                             paper_amount_eur=1000.0)  # fmt: skip
+    assert out["ordine_simulato"]
+    nb = paper.add_decision(market, WL, "ITA", "non_compro", lambda: _at(decided))
+    with pytest.raises(ValueError):
+        paper.add_decision(market, WL, "AAA", "boh", lambda: _at(decided))
+
+    view = paper.journal_view(market, WL, END, SETTINGS)
+    d = next(x for x in view["decisioni"] if x["id"] == out["id"])
+    r3 = d["revisioni"][0]
+    assert r3["months"] == 3 and r3["reached"] and r3["da_rivedere"]
+    assert r3["stock_return"] is not None and r3["benchmark_return"] is not None
+    assert not d["revisioni"][2]["reached"]  # 12 mesi non ancora
+    assert {x["id"] for x in view["da_rivedere"]} == {out["id"], nb["id"]}
+
+    paper.add_review(market, out["id"], 3, "Andata come previsto", lambda: END)
+    paper.add_correction(market, out["id"], lambda: END, thesis="Tesi corretta")
+    with pytest.raises(ValueError):
+        paper.add_review(market, out["id"], 4, "x", lambda: END)
+    with pytest.raises(ValueError):
+        paper.add_correction(market, out["id"], lambda: END)
+    view = paper.journal_view(market, WL, END, SETTINGS)
+    d = next(x for x in view["decisioni"] if x["id"] == out["id"])
+    assert d["tesi"] == "Tesi corretta" and d["correzioni"]
+    assert d["revisioni"][0]["nota"] == "Andata come previsto"
+    assert not d["revisioni"][0]["da_rivedere"]
+
+    # avvisi: revisioni dovute e VaR sopra la soglia (bassa apposta)
+    low = SETTINGS.model_copy(update={"alert_var_threshold": 0.001})
+    res = run_alerts(market, WL, END, lambda: END, save=False, settings=low)
+    kinds = {a["kind"] for a in res["nuovi"]}
+    assert {"revisione", "rischio"} <= kinds, res["nuovi"]

@@ -455,7 +455,7 @@ def build_jobs(
             def send(text: str) -> None:
                 notify.send_telegram(settings.telegram_bot_token, settings.telegram_chat_id, text)
 
-        out = run_alerts(repo, watchlist, now(), now, send)
+        out = run_alerts(repo, watchlist, now(), now, send, settings=settings)
         return {"nuovi": len(out["nuovi"]), "inviato": out["inviato"], "nota": out["nota"]}
 
     jobs.append(JobSpec("alerts", Mode.LATEST, with_repo(alerts_job)))

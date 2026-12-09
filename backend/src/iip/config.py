@@ -60,6 +60,11 @@ class Settings(BaseSettings):
     decision_risk_per_position: float = 0.02
     decision_max_stock: float = 0.10
     decision_max_sector: float = 0.30
+    # Portafoglio simulato in avanti (ADR 0028): capitale iniziale e benchmark in euro.
+    paper_capital_eur: float = 10_000.0
+    paper_benchmark: dict[str, float] = Field(default_factory=lambda: {"SPY": 0.6, "EXSA": 0.4})
+    # Avviso se il VaR giornaliero 97,5% del portafoglio simulato supera questa quota.
+    alert_var_threshold: float = 0.02
     # AI Research Analyst (Fase 2). La chiave sta solo nel file .env, mai nel codice.
     anthropic_api_key: str = ""
     ai_model: str = "claude-opus-5-5"
