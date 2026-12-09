@@ -6,6 +6,7 @@ lanciate da qui sono le stesse di ``iip valuta``/``iip multipli`` e restano in c
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Iterator
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -13,13 +14,15 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
+from iip.ai import decision_ai
 from iip.ai.analyst import BudgetExceededError, month_start, run_analysis
 from iip.ai.client import AnthropicClient, LlmClient
+from iip.ai.llm import AnthropicStructured, StructuredClient
 from iip.analysis import alerts, decision, operational, paper, portfolio, reports
 from iip.analysis.backtest import MODEL, run_backtest, strategies_catalog
 from iip.analysis.screener import MODEL as SCREEN_MODEL
@@ -40,7 +43,7 @@ from iip.dal.adapters import (
 )
 from iip.dal.contracts import ProviderInfo
 from iip.db.repository import Repository
-from iip.db.schema import AiAnalysisRow, CalcRun
+from iip.db.schema import AiAnalysisRow, AiRatingRow, CalcRun
 from iip.engines.backtest.study import StudySpec
 from iip.engines.decision.operational import Answers
 from iip.engines.portfolio.spec import PortfolioSpec
@@ -103,6 +106,14 @@ def get_llm(settings: Annotated[Settings, Depends(get_settings)]) -> LlmClient:
     return AnthropicClient(
         settings.anthropic_api_key, settings.ai_model, settings.ai_effort, settings.ai_max_tokens
     )
+
+
+def get_structured(settings: Annotated[Settings, Depends(get_settings)]) -> StructuredClient:
+    if not settings.anthropic_api_key:
+        raise HTTPException(
+            503, "AI non configurata: inserire IIP_ANTHROPIC_API_KEY nel file .env e riavviare"
+        )
+    return AnthropicStructured(settings.anthropic_api_key)
 
 
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -715,14 +726,154 @@ def _analysis(row: AiAnalysisRow, full: bool) -> dict[str, Any]:
 
 @app.get("/api/v1/ai/status")
 def ai_status(session: SessionDep, settings: SettingsDep) -> dict[str, Any]:
-    spent = Repository(session).ai_spend_since(month_start(now()))
+    repo = Repository(session)
+    start = month_start(now())
+    spent = repo.ai_spend_since(start)
     return {
         "configured": bool(settings.anthropic_api_key),
         "model": settings.ai_model,
         "effort": settings.ai_effort,
         "monthly_budget_usd": settings.ai_monthly_budget_usd,
         "spent_this_month_usd": float(spent),
+        "spent_by_kind_usd": {k: float(v) for k, v in repo.ai_spend_by_kind(start).items()},
+        "model_routine": settings.ai_model_routine,
+        "model_deep": settings.ai_model_deep,
+        "weekly_comments": settings.ai_weekly_comments,
     }
+
+
+# --- AI per le decisioni (Fase 5.5, ADR 0029) -------------------------------------------
+
+StructuredDep = Annotated[StructuredClient, Depends(get_structured)]
+
+
+class AiCommentRequest(BaseModel):
+    titolo: str
+    forza: bool = False
+
+
+class AiDevilRequest(BaseModel):
+    titolo: str
+    approfondito: bool = False
+
+
+class AiTrialRequest(BaseModel):
+    titoli: int = decision_ai.TRIAL_SIZE
+
+
+class AiRatingRequest(BaseModel):
+    voto: int
+    nota: str = ""
+
+
+_trial_lock = threading.Lock()
+_trial_state: dict[str, Any] = {"in_corso": False, "errore": None}
+
+
+def _ai_errors(exc: Exception) -> HTTPException:
+    if isinstance(exc, BudgetExceededError):
+        return HTTPException(402, str(exc))
+    if isinstance(exc, LookupError):
+        return HTTPException(404, str(exc))
+    return HTTPException(422, str(exc))
+
+
+@app.get("/api/v1/ai/instruments/{instrument}")
+def ai_for_instrument(instrument: str, session: SessionDep) -> dict[str, Any]:
+    """Ultimo commento e ultimo avvocato del diavolo del titolo."""
+    return decision_ai.instrument_ai(Repository(session), instrument.upper())
+
+
+@app.get("/api/v1/ai/comments")
+def ai_comments(
+    session: SessionDep, limit: Annotated[int, Query(ge=1, le=200)] = 50
+) -> list[dict[str, Any]]:
+    rows = Repository(session).ai_comments(kind="commento", limit=limit)
+    return [decision_ai.comment_json(r) for r in rows]
+
+
+@app.post("/api/v1/ai/comment")
+def ai_comment(
+    body: AiCommentRequest, session: SessionDep, settings: SettingsDep, llm: StructuredDep
+) -> dict[str, Any]:
+    """Commento di Claude alla scheda di oggi; riusa l'ultimo se i dati non sono cambiati."""
+    try:
+        row, reused = decision_ai.comment_card(
+            Repository(session), llm, settings, body.titolo.upper(), now, body.forza
+        )
+    except (BudgetExceededError, LookupError, ValueError) as exc:
+        raise _ai_errors(exc) from exc
+    return {**decision_ai.comment_json(row), "riusato": reused}
+
+
+@app.post("/api/v1/ai/devil")
+def ai_devil(
+    body: AiDevilRequest, session: SessionDep, settings: SettingsDep, llm: StructuredDep
+) -> dict[str, Any]:
+    """Avvocato del diavolo con pre-mortem (Opus con ``approfondito``)."""
+    try:
+        row = decision_ai.devil_advocate(
+            Repository(session), llm, settings, body.titolo.upper(), now, body.approfondito
+        )
+    except (BudgetExceededError, LookupError, ValueError) as exc:
+        raise _ai_errors(exc) from exc
+    return decision_ai.comment_json(row)
+
+
+@app.get("/api/v1/ai/trial")
+def ai_trial(session: SessionDep, prova: int | None = None, mostra: bool = False) -> dict[str, Any]:
+    """Prova alla cieca: testi con etichette A/B/C; i modelli si vedono a voti completi."""
+    out = decision_ai.trial_view(Repository(session), prova, mostra)
+    return {**out, "in_corso": _trial_state["in_corso"], "errore": _trial_state["errore"]}
+
+
+def _run_trial_background(settings: Settings, size: int) -> None:
+    try:
+        with sessionmaker(_engine(settings.database_url))() as s, s.begin():
+            decision_ai.run_trial(
+                Repository(s), AnthropicStructured(settings.anthropic_api_key), settings, now, size
+            )
+        _trial_state["errore"] = None
+    except Exception as exc:  # l'errore si mostra nella pagina della prova
+        _trial_state["errore"] = str(exc)
+    finally:
+        _trial_state["in_corso"] = False
+        _trial_lock.release()
+
+
+@app.post("/api/v1/ai/trial", status_code=202)
+def ai_trial_start(
+    body: AiTrialRequest,
+    session: SessionDep,
+    settings: SettingsDep,
+    background: BackgroundTasks,
+    llm: StructuredDep,
+) -> dict[str, Any]:
+    """Avvia la prova alla cieca (alcuni minuti): la pagina controlla quando e' finita."""
+    size = max(1, min(body.titoli, 20))
+    try:
+        worst = decision_ai.check_trial_budget(Repository(session), settings, now(), size)
+    except (BudgetExceededError, ValueError) as exc:
+        raise _ai_errors(exc) from exc
+    if not _trial_lock.acquire(blocking=False):
+        raise HTTPException(409, "una prova e' gia' in corso")
+    _trial_state.update(in_corso=True, errore=None)
+    background.add_task(_run_trial_background, settings, size)
+    return {"avviata": True, "titoli": size, "costo_massimo_usd": float(worst)}
+
+
+@app.post("/api/v1/ai/trial/ratings/{comment_id}")
+def ai_trial_rate(comment_id: int, body: AiRatingRequest, session: SessionDep) -> dict[str, Any]:
+    if not 1 <= body.voto <= 5:
+        raise HTTPException(422, "il voto va da 1 a 5")
+    repo = Repository(session)
+    row = repo.ai_comment(comment_id)
+    if row is None or row.kind != "prova":
+        raise HTTPException(404, f"testo della prova {comment_id} inesistente")
+    rid = repo.save_ai_rating(
+        AiRatingRow(created_at=now(), comment_id=comment_id, score=body.voto, note=body.nota)
+    )
+    return {"id": rid, "testo": comment_id, "voto": body.voto}
 
 
 @app.post("/api/v1/analyst")

@@ -3,6 +3,7 @@
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import AnalystPanel from "@/components/AnalystPanel";
+import DecisionAiPanel from "@/components/DecisionAi";
 import { DecisionDetail, DecisionHistoryView } from "@/components/DecisionView";
 import { BuyChecklist } from "@/components/OperationalView";
 import StatsView from "@/components/StatsView";
@@ -99,6 +100,13 @@ export default function Titolo() {
           <p className="muted small">Nessuna scheda salvata per {id}{asOf ? " a questa data" : ""}.</p>
         ) : null}
       </section>
+
+      {card && !asOf ? (
+        <section className="card" id="commento-ai">
+          <h2>Commento AI e avvocato del diavolo</h2>
+          <DecisionAiPanel id={id} evaluable={card.judgment !== "Non valutabile"} />
+        </section>
+      ) : null}
 
       {card && !asOf ? (
         <section className="card" id="prima-di-comprare">

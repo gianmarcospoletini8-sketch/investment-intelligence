@@ -71,5 +71,14 @@ class Settings(BaseSettings):
     ai_effort: str = "medium"
     ai_max_tokens: int = 16000
     # Limite di spesa mensile per l'API di Claude, in dollari: oltre, l'analisi non parte.
-    ai_monthly_budget_usd: float = 5.0
+    # 16 $ dal piano a 15 EUR al mese approvato l'8 dicembre 2026 (Fase 5.5, ADR 0029).
+    ai_monthly_budget_usd: float = 16.0
+    # AI per le decisioni (Fase 5.5, ADR 0029): modello per compito.
+    ai_model_routine: str = "claude-sonnet-5-5"  # commenti, avvocato del diavolo
+    ai_model_deep: str = "claude-opus-5-5"  # avvocato del diavolo approfondito
+    ai_comment_effort: str = "medium"
+    ai_comment_max_tokens: int = 6000  # ragionamento compreso
+    ai_devil_max_tokens: int = 8000
+    # Commento settimanale in blocco delle schede cambiate, il venerdi' notte.
+    ai_weekly_comments: bool = True
     routing: dict[Domain, list[str]] = Field(default_factory=lambda: dict(DEFAULT_ROUTING))

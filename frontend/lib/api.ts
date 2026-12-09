@@ -285,6 +285,88 @@ export interface AiStatus {
   effort: string;
   monthly_budget_usd: number;
   spent_this_month_usd: number;
+  spent_by_kind_usd?: Record<string, number>;
+  model_routine?: string;
+  model_deep?: string;
+  weekly_comments?: boolean;
+}
+
+// --- AI per le decisioni (Fase 5.5) ----------------------------------------------------
+
+export interface AiValidation {
+  final: { violations: Violation[]; statements_checked: number; numbers_checked: number } | null;
+  first: { violations: Violation[]; statements_checked: number; numbers_checked: number } | null;
+  attempts: number;
+  error: string | null;
+  stop_reason: string | null;
+  confidence_ceiling: string;
+  confidence_reasons: string[];
+}
+
+export type AiTextOutput = Record<string, Affermazione[] | Affermazione | string>;
+
+export interface AiComment {
+  id: number;
+  tipo: "commento" | "avvocato" | "prova";
+  titolo: string;
+  creato: string;
+  dati_del: string | null;
+  modello: string;
+  modo: "subito" | "blocco";
+  stato: "validated" | "partial" | "refused" | "error";
+  output: AiTextOutput | null;
+  validazione: AiValidation;
+  evidenze: Evidence[];
+  token: { ingresso: number; uscita: number; cache_letti: number; cache_scritti: number };
+  costo_usd: number;
+  precedente: number | null;
+  riusato?: boolean;
+}
+
+export interface InstrumentAi {
+  commento: AiComment | null;
+  commento_aggiornato: boolean | null;
+  avvocato: AiComment | null;
+}
+
+export interface TrialText {
+  etichetta: string;
+  id: number;
+  stato: AiComment["stato"];
+  output: AiTextOutput | null;
+  voto: number | null;
+  nota: string;
+  modello?: string;
+  costo_usd?: number;
+}
+
+export interface TrialModel {
+  modello: string;
+  id_modello: string;
+  testi: number;
+  voto_medio: number | null;
+  frasi_controllate: number;
+  frasi_tolte: number;
+  quota_tolta: number | null;
+  errori_di_natura: number;
+  falliti: number;
+  token_ingresso_medi: number;
+  token_uscita_medi: number;
+  token_da_cache: number;
+  costo_totale_usd: number;
+  costo_medio_usd: number;
+  stima_mese_per_titolo_usd: number;
+}
+
+export interface Trial {
+  prova: number | null;
+  creata?: string;
+  completa?: boolean;
+  visibile?: boolean;
+  titoli?: { titolo: string; testi: TrialText[]; evidenze: Evidence[] }[];
+  modelli?: TrialModel[];
+  in_corso: boolean;
+  errore: string | null;
 }
 
 // --- Backtest (Fase 3.4) ---------------------------------------------------------------
@@ -1062,6 +1144,19 @@ export const api = {
     call<CalcRunSummary[]>(`/calc-runs${q(params)}`),
   calcRun: (id: number) => call<CalcRun>(`/calc-runs/${id}`),
   aiStatus: () => call<AiStatus>("/ai/status"),
+  instrumentAi: (id: string) => call<InstrumentAi>(`/ai/instruments/${encodeURIComponent(id)}`),
+  aiComment: (titolo: string, forza = false) =>
+    call<AiComment>("/ai/comment", { method: "POST", body: JSON.stringify({ titolo, forza }) }),
+  aiDevil: (titolo: string, approfondito = false) =>
+    call<AiComment>("/ai/devil", { method: "POST", body: JSON.stringify({ titolo, approfondito }) }),
+  aiTrial: (mostra = false) => call<Trial>(`/ai/trial${q({ mostra: mostra ? "true" : undefined })}`),
+  aiTrialStart: (titoli = 10) =>
+    call<{ avviata: boolean; titoli: number; costo_massimo_usd: number }>("/ai/trial", {
+      method: "POST",
+      body: JSON.stringify({ titoli }),
+    }),
+  aiTrialRate: (id: number, voto: number, nota = "") =>
+    call<{ id: number }>(`/ai/trial/ratings/${id}`, { method: "POST", body: JSON.stringify({ voto, nota }) }),
   screenerFields: () => call<ScreenField[]>("/screener/fields"),
   screen: (id: number) => call<Screen>(`/screener/${id}`),
   runScreen: (specifica: unknown, asOf?: string) =>

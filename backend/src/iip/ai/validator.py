@@ -21,7 +21,7 @@ import re
 from pydantic import BaseModel, ConfigDict
 
 from iip.ai.evidence import Category, EvidencePack
-from iip.ai.schema import LEVELS, SECTIONS, Affermazione, AnalisiAI
+from iip.ai.schema import LEVELS, Affermazione
 
 _DIGITS = re.compile(r"\d+(?:[.,]\d+)*")
 
@@ -98,26 +98,43 @@ def check_statement(a: Affermazione, where: str, pack: EvidencePack) -> tuple[li
     return out, len(numbers)
 
 
-def validate(analysis: AnalisiAI, pack: EvidencePack) -> ValidationResult:
+def sections_of(output: BaseModel) -> tuple[list[str], list[str]]:
+    """Campi da controllare di una risposta strutturata: elenchi di affermazioni e
+    affermazioni singole, nell'ordine dello schema."""
+    lists, singles = [], []
+    for name in type(output).model_fields:
+        value = getattr(output, name)
+        if isinstance(value, Affermazione):
+            singles.append(name)
+        elif isinstance(value, list) and all(isinstance(x, Affermazione) for x in value):
+            lists.append(name)
+    return lists, singles
+
+
+def validate(analysis: BaseModel, pack: EvidencePack) -> ValidationResult:
+    """Controlla ogni affermazione di una risposta (AnalisiAI o i testi della Fase 5)."""
     violations: list[Violation] = []
     statements = 0
     numbers = 0
-    for section in SECTIONS:
+    lists, singles = sections_of(analysis)
+    for section in lists:
         for i, a in enumerate(getattr(analysis, section)):
             v, n = check_statement(a, f"{section}[{i}]", pack)
             violations += v
             numbers += n
             statements += 1
-    v, n = check_statement(analysis.motivazione_confidenza, "motivazione_confidenza", pack)
-    violations += v
-    numbers += n
-    statements += 1
-    if LEVELS.index(analysis.confidenza) > LEVELS.index(pack.confidence_ceiling):
+    for name in singles:
+        v, n = check_statement(getattr(analysis, name), name, pack)
+        violations += v
+        numbers += n
+        statements += 1
+    level = getattr(analysis, "confidenza", None)
+    if level in LEVELS and LEVELS.index(level) > LEVELS.index(pack.confidence_ceiling):
         violations.append(
             Violation(
                 where="confidenza",
                 rule="confidenza_oltre_il_massimo",
-                detail=f"'{analysis.confidenza}' oltre il massimo '{pack.confidence_ceiling}'",
+                detail=f"'{level}' oltre il massimo '{pack.confidence_ceiling}'",
             )
         )
     return ValidationResult(
@@ -125,20 +142,22 @@ def validate(analysis: AnalisiAI, pack: EvidencePack) -> ValidationResult:
     )
 
 
-def strip_invalid(analysis: AnalisiAI, result: ValidationResult, pack: EvidencePack) -> AnalisiAI:
+def strip_invalid[T: BaseModel](analysis: T, result: ValidationResult, pack: EvidencePack) -> T:
     """Toglie le affermazioni che violano le regole e riporta la confidenza al massimo
-    consentito. Usato solo dopo che anche il secondo tentativo non e' stato valido."""
+    consentito. Usato solo dopo l'ultimo tentativo concesso."""
     bad = {v.where for v in result.violations}
+    lists, singles = sections_of(analysis)
     update: dict[str, object] = {
-        s: [a for i, a in enumerate(getattr(analysis, s)) if f"{s}[{i}]" not in bad]
-        for s in SECTIONS
+        s: [a for i, a in enumerate(getattr(analysis, s)) if f"{s}[{i}]" not in bad] for s in lists
     }
-    if LEVELS.index(analysis.confidenza) > LEVELS.index(pack.confidence_ceiling):
+    level = getattr(analysis, "confidenza", None)
+    if level in LEVELS and LEVELS.index(level) > LEVELS.index(pack.confidence_ceiling):
         update["confidenza"] = pack.confidence_ceiling
-    if "motivazione_confidenza" in bad:
-        update["motivazione_confidenza"] = Affermazione(
-            testo="Motivazione rimossa dal validatore perche' citava numeri non verificabili.",
-            evidenze=[],
-            natura="interpretazione",
-        )
+    for name in singles:
+        if name in bad:
+            update[name] = Affermazione(
+                testo="Frase rimossa dal validatore perche' citava numeri non verificabili.",
+                evidenze=[],
+                natura="interpretazione",
+            )
     return analysis.model_copy(update=update)

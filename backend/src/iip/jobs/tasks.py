@@ -14,6 +14,8 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from iip.ai.decision_ai import collect_batches, submit_weekly
+from iip.ai.llm import AnthropicStructured
 from iip.analysis.alerts import run_alerts
 from iip.analysis.decision import run_decisions
 from iip.config import Settings
@@ -459,6 +461,23 @@ def build_jobs(
         return {"nuovi": len(out["nuovi"]), "inviato": out["inviato"], "nota": out["nota"]}
 
     jobs.append(JobSpec("alerts", Mode.LATEST, with_repo(alerts_job)))
+
+    # Commenti dell'AI alle schede (Fase 5.5, ADR 0029): ogni notte si registrano gli esiti
+    # degli invii in blocco; il venerdi' si inviano le schede cambiate. Solo con la chiave.
+    if settings.anthropic_api_key:
+
+        def ai_comments_job(repo: Repository, day: date) -> dict[str, Any]:
+            client = AnthropicStructured(settings.anthropic_api_key)
+            collected = collect_batches(repo, client, settings, now)
+            sent: dict[str, Any] = {"inviato": False, "motivo": "spenti (IIP_AI_WEEKLY_COMMENTS)"}
+            if settings.ai_weekly_comments:
+                try:
+                    sent = submit_weekly(repo, client, settings, now)
+                except Exception as exc:  # l'AI non deve mai fermare gli aggiornamenti
+                    sent = {"inviato": False, "motivo": f"invio non riuscito: {exc}"}
+            return {"esiti": collected, "invio": sent}
+
+        jobs.append(JobSpec("ai_comments", Mode.LATEST, with_repo(ai_comments_job)))
 
     # Backup cifrato, per ultimo, cosi' include gli aggiornamenti della notte.
     passphrase = Path(settings.backup_passphrase_file)

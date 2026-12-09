@@ -261,3 +261,65 @@ class JournalEntryRow(Base):
     thesis: Mapped[str] = mapped_column(Text, default="")
     exit_condition: Mapped[str] = mapped_column(Text, default="")
     note: Mapped[str] = mapped_column(Text, default="")
+
+
+class AiBatchRow(Base):
+    """Invio in blocco a Claude (Batch API, ADR 0029): richieste per custom_id."""
+
+    __tablename__ = "ai_batch"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    provider_id: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(String(12))
+    model: Mapped[str] = mapped_column(Text)
+    items: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
+class AiTrialRow(Base):
+    """Prova alla cieca dei modelli (ADR 0029)."""
+
+    __tablename__ = "ai_trial"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    instruments: Mapped[list[str]] = mapped_column(JSONB)
+    models: Mapped[list[str]] = mapped_column(JSONB)
+    seed: Mapped[int] = mapped_column(Integer)
+
+
+class AiCommentRow(Base):
+    """Testo dell'AI su una scheda: commento, avvocato del diavolo o prova (ADR 0029)."""
+
+    __tablename__ = "ai_comment"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    kind: Mapped[str] = mapped_column(String(12))
+    instrument: Mapped[str] = mapped_column(Text)
+    snapshot_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("decision_snapshot.id"))
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    model: Mapped[str] = mapped_column(Text)
+    effort: Mapped[str] = mapped_column(String(8))
+    prompt_version: Mapped[str] = mapped_column(Text)
+    mode: Mapped[str] = mapped_column(String(8))
+    status: Mapped[str] = mapped_column(String(16))
+    batch_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("ai_batch.id"))
+    trial_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("ai_trial.id"))
+    previous_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("ai_comment.id"))
+    evidence_pack: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    output: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    validation: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cache_read_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cache_write_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cost_usd: Mapped[Decimal] = mapped_column(Numeric(12, 6), default=Decimal(0))
+
+
+class AiRatingRow(Base):
+    """Voto 1-5 dato da te a un testo della prova alla cieca (ADR 0029)."""
+
+    __tablename__ = "ai_rating"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    comment_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("ai_comment.id"))
+    score: Mapped[int] = mapped_column(Integer)
+    note: Mapped[str] = mapped_column(Text, default="")
