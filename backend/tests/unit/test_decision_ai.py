@@ -61,6 +61,12 @@ def good_comment(pack_text: dict[str, str]) -> dict[str, Any]:
         "da_controllare": [],
         "confidenza": "media",
         "motivazione_confidenza": statement("Dati recenti e completi.", [], "interpretazione"),
+        "verdetto": "Interessante solo a un prezzo piu' basso",
+        "conclusione": statement(
+            f"Buona azienda, prezzo da attendere sotto {pack_text.get('ingresso', 'il Base')}.",
+            ["ingresso"] if "ingresso" in pack_text else [],
+            "calcolo",
+        ),
     }
 
 
@@ -220,3 +226,17 @@ def test_make_request(kind: str) -> None:
         s.ai_devil_max_tokens if kind == "avvocato" else s.ai_comment_max_tokens
     )
     assert r.schema is dai.SCHEMAS[kind]
+
+
+def test_final_verdict_is_validated() -> None:
+    pack = build_card_pack(sample_card(), 3)
+    texts = {e.id: e.text for e in pack.evidence}
+    out = good_comment(texts)
+    assert validate(dai.CommentoScheda.model_validate(out), pack).ok
+    out["conclusione"] = statement("Diventa interessante sotto 12,34 USD.", ["prezzo"], "calcolo")
+    res = validate(dai.CommentoScheda.model_validate(out), pack)
+    assert [v.where for v in res.violations] == ["conclusione"]
+    stripped = dai.strip_invalid(dai.CommentoScheda.model_validate(out), res, pack)
+    assert "rimossa" in stripped.conclusione.testo  # type: ignore[attr-defined]
+    with pytest.raises(ValueError):
+        dai.CommentoScheda.model_validate(dict(out, verdetto="Compra"))

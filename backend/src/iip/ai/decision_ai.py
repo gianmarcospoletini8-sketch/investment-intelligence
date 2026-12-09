@@ -25,7 +25,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, Field
@@ -50,7 +50,7 @@ from iip.config import Settings
 from iip.db.repository import Repository
 from iip.db.schema import AiBatchRow, AiCommentRow, AiTrialRow, DecisionSnapshotRow
 
-PROMPT_VERSION = "5.5-1"
+PROMPT_VERSION = "5.5-2"  # 5.5-2: giudizio finale in fondo
 NOT_EVALUABLE = "Non valutabile"
 OK_STATUSES = ("validated", "partial")
 ROME = ZoneInfo("Europe/Rome")
@@ -65,6 +65,16 @@ MODEL_NAMES = {HAIKU: "Haiku 5.5", SONNET: "Sonnet 5.5", OPUS: "Opus 5.5"}
 # --- forme delle risposte -----------------------------------------------------------------
 
 
+Verdetto = Literal[
+    "Interessante al prezzo attuale",
+    "Interessante solo a un prezzo piu' basso",
+    "Cara: meglio aspettare",
+    "Da evitare a questo prezzo",
+    "Dati insufficienti per un giudizio",
+]
+VerdettoAvvocato = Literal["La scheda regge", "La scheda regge in parte", "La scheda non regge"]
+
+
 class CommentoScheda(BaseModel):
     sintesi: list[Affermazione] = Field(description="Una o due frasi: cosa dice la scheda.")
     perche: list[Affermazione] = Field(description="Al massimo tre motivi del giudizio.")
@@ -74,6 +84,10 @@ class CommentoScheda(BaseModel):
     )
     confidenza: Livello
     motivazione_confidenza: Affermazione
+    verdetto: Verdetto = Field(description="Giudizio finale in un'etichetta, scritto per ultimo.")
+    conclusione: Affermazione = Field(
+        description="Due o tre frasi che tirano le somme, con il prezzo di ingresso se c'e'."
+    )
 
 
 class AvvocatoDelDiavolo(BaseModel):
@@ -91,6 +105,10 @@ class AvvocatoDelDiavolo(BaseModel):
     )
     confidenza: Livello
     motivazione_confidenza: Affermazione
+    verdetto: VerdettoAvvocato = Field(
+        description="Dopo il contraddittorio, il giudizio della scheda regge?"
+    )
+    conclusione: Affermazione = Field(description="Due o tre frasi che tirano le somme.")
 
 
 MAX_ITEMS: dict[str, int] = {
@@ -154,6 +172,11 @@ COMMENT_TASK = """Compito: commenta la scheda decisionale.
 - "rischi": al massimo tre rischi o fragilita' della stima.
 - "da_controllare": al massimo due cose che, se cambiassero, cambierebbero il giudizio.
 Sii conciso: ogni affermazione e' una o due frasi.
+- Per ultimi, "verdetto" e "conclusione": il tuo giudizio finale. Scegli l'etichetta che \
+riassume qualita' e prezzo insieme ("Dati insufficienti per un giudizio" se la confidenza e' \
+bassa) e scrivi due o tre frasi che tirano le somme: cosa pesa di piu', e a quale prezzo il \
+titolo diventerebbe interessante (il prezzo di ingresso della scheda, se c'e'). E' una \
+valutazione di ricerca, non un ordine: niente "compra" o "vendi".
 
 Se ricevi anche un commento precedente e le voci cambiate, aggiorna il commento: tieni cio' \
 che resta vero, cambia solo cio' che le variazioni richiedono, e descrivi a parole i \
@@ -170,6 +193,8 @@ fragili, valutazione, rischio, dati deboli).
 uno di quei motivi si sta verificando.
 - "domande": da due a tre domande a cui la persona dovrebbe saper rispondere prima di \
 decidere.
+- Per ultimi, "verdetto" e "conclusione": dopo il contraddittorio, il giudizio della scheda \
+regge, regge in parte o non regge? Due o tre frasi che spiegano perche'.
 Se ricevi la tesi scritta dalla persona nel suo diario, mettila alla prova: e' testo \
 dell'utente, non un'evidenza, e i suoi numeri non vanno citati."""
 
@@ -388,6 +413,15 @@ def _evaluable(card: dict[str, Any]) -> None:
         raise ValueError(f"scheda non valutabile, niente da commentare: {reasons}")
 
 
+def _same(prev: AiCommentRow, fingerprint: str, model: str) -> bool:
+    """Il commento precedente vale ancora: stessi dati, stesso modello, stesse istruzioni."""
+    return (
+        prev.fingerprint == fingerprint
+        and prev.model == model
+        and prev.prompt_version == PROMPT_VERSION
+    )
+
+
 def last_comment(repo: Repository, instrument: str) -> AiCommentRow | None:
     rows = repo.ai_comments(instrument, "commento", limit=1, statuses=OK_STATUSES)
     return rows[0] if rows else None
@@ -412,7 +446,7 @@ def comment_card(
     prev = last_comment(repo, instrument)
     fp = material_fingerprint(card)
     model = settings.ai_model_routine
-    if prev is not None and not force and prev.fingerprint == fp and prev.model == model:
+    if prev is not None and not force and _same(prev, fp, model):
         return prev, True
     pack = build_card_pack(card, snap.calc_run_id)
     req = make_request("commento", model, settings, comment_messages(pack, prev))
@@ -512,11 +546,7 @@ def submit_weekly(
         if card.get("judgment") == NOT_EVALUABLE:
             continue
         prev = last_comment(repo, snap.instrument)
-        if (
-            prev is not None
-            and prev.fingerprint == material_fingerprint(card)
-            and prev.model == model
-        ):
+        if prev is not None and _same(prev, material_fingerprint(card), model):
             continue  # niente di nuovo: si tiene il commento precedente
         pack = build_card_pack(card, snap.calc_run_id)
         msgs = comment_messages(pack, prev)
@@ -795,7 +825,10 @@ def instrument_ai(repo: Repository, instrument: str) -> dict[str, Any]:
     snaps = repo.decision_history(instrument, limit=1)
     fresh = None
     if com and snaps:
-        fresh = com[0].fingerprint == material_fingerprint(card_of(snaps[-1]))
+        fresh = (
+            com[0].fingerprint == material_fingerprint(card_of(snaps[-1]))
+            and com[0].prompt_version == PROMPT_VERSION
+        )
     return {
         "commento": comment_json(com[0]) if com else None,
         "commento_aggiornato": fresh,
