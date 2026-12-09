@@ -6,8 +6,10 @@ Regole, tutte scritte qui e nella metodologia:
   settore (o nell'universo) trasformato in percentile della normale: 50 = nella media,
   84 = una deviazione standard sopra. Il contesto (andamento a 12 mesi) e' solo
   informativo e non entra nel giudizio.
-- **Livello di qualita'**: alta da 60, media da 40, bassa sotto. Un ROIC sotto il WACC
-  limita la qualita' a "bassa", qualunque sia il punteggio relativo.
+- **Livello di qualita'**: alta da 60, media da 40, bassa sotto, con un ancoraggio
+  assoluto al rendimento del capitale: ROIC sotto il WACC = "bassa"; ROIC almeno 10 punti
+  sopra il WACC = almeno "media"; almeno 25 punti sopra = "alta". Con pochi titoli per
+  settore, tutti eccellenti, il solo confronto relativo metterebbe qualcuno in "bassa".
 - **Valore di riferimento**: lo scenario Base del DCF; se il DCF non e' disponibile o non
   e' positivo, la mediana dei valori impliciti dai multipli dei concorrenti (con il primo e
   il terzo quartile al posto di Bear e Bull).
@@ -30,10 +32,14 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
 
-MODEL_VERSION = "1"
+MODEL_VERSION = "1.1"  # 1.1: ancoraggio assoluto della qualita' al ROIC - WACC
 
 QUALITY_HIGH = 60.0
 QUALITY_MEDIUM = 40.0
+# Ancoraggio assoluto (ADR 0025, aggiornamento): il confronto nel settore non puo' dare
+# qualita' bassa a chi rende molto piu' del costo del capitale.
+SPREAD_FLOOR_MEDIUM = 0.10  # ROIC - WACC da 10 punti: almeno media
+SPREAD_FLOOR_HIGH = 0.25  # ROIC - WACC da 25 punti: alta
 MARGIN_BY_QUALITY = {"alta": 0.20, "media": 0.30, "bassa": 0.40}
 MARGIN_UNKNOWN_QUALITY = 0.40
 MARGIN_STEP = 0.05
@@ -172,9 +178,17 @@ def percentile(z: float | None) -> float | None:
 def quality_level(score: float | None, roic: float | None, wacc: float | None) -> str | None:
     if score is None:
         return None
-    if roic is not None and wacc is not None and roic < wacc:
+    relative = "alta" if score >= QUALITY_HIGH else "media" if score >= QUALITY_MEDIUM else "bassa"
+    if roic is None or wacc is None:
+        return relative
+    spread = roic - wacc
+    if spread < 0:
         return "bassa"
-    return "alta" if score >= QUALITY_HIGH else "media" if score >= QUALITY_MEDIUM else "bassa"
+    if spread >= SPREAD_FLOOR_HIGH:
+        return "alta"
+    if spread >= SPREAD_FLOOR_MEDIUM and relative == "bassa":
+        return "media"
+    return relative
 
 
 def _risk_level(score: float | None) -> str | None:
@@ -254,6 +268,13 @@ def evaluate(x: DecisionInput) -> DecisionCard:
         q_reason = "punteggio di qualita' non calcolabile (dati di bilancio insufficienti)"
     elif q_level == "bassa" and x.roic is not None and x.wacc is not None and x.roic < x.wacc:
         q_reason = f"ROIC {x.roic:.1%} sotto il WACC {x.wacc:.1%}: qualita' limitata a bassa"
+    elif q_level is not None and x.roic is not None and x.wacc is not None:
+        relative = quality_level(q_score, None, None)
+        if q_level != relative:
+            q_reason = (
+                f"ROIC {x.roic:.1%} contro WACC {x.wacc:.1%}: qualita' {q_level} in assoluto "
+                f"(nel confronto con il settore sarebbe {relative})"
+            )
     quality = Pillar(score=q_score, level=q_level, reason=q_reason)
     p_score = percentile(x.z_price)
     price_p = Pillar(

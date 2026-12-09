@@ -24,6 +24,8 @@ funzionare anche con centinaia di titoli.
   utili e cassa, sconto sul DCF, utili rispetto alla storia), rischio (volatilita' a un
   anno, perdita massima, beta, leva; alto = rischio basso), contesto (momentum 12-1, solo
   informativo). Livelli: alto da 60, medio da 40. ROIC sotto il WACC = qualita' bassa.
+  Ancora assoluta (modello 1.1): ROIC - WACC >= 25 punti = alta, >= 10 punti = almeno
+  media, perche' il solo confronto tra pochi titoli forti declassava aziende eccellenti.
 - **Valore di riferimento**: DCF Base (con Bear e Bull); se il DCF manca o non e'
   positivo, mediana dei valori impliciti dai multipli (Q1 e Q3 come Bear e Bull).
 - **Prezzo di ingresso** = Base x (1 - margine); margine 20/30/40% per qualita'

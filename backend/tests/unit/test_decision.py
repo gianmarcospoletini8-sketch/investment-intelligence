@@ -53,9 +53,14 @@ def test_percentile() -> None:
 def test_quality_level_and_roic_cap() -> None:
     assert quality_level(70, 0.2, 0.1) == "alta"
     assert quality_level(50, None, None) == "media"
-    assert quality_level(30, 0.2, 0.1) == "bassa"
+    assert quality_level(30, 0.15, 0.1) == "bassa"
     assert quality_level(90, 0.05, 0.09) == "bassa"  # ROIC sotto il WACC
     assert quality_level(None, 0.2, 0.1) is None
+    # ancoraggio assoluto: ROIC molto sopra il WACC
+    assert quality_level(30, 0.21, 0.09) == "media"  # +12 punti: almeno media
+    assert quality_level(30, 0.40, 0.09) == "alta"  # +31 punti: alta
+    assert quality_level(30, 0.15, 0.09) == "bassa"  # +6 punti: resta il confronto
+    assert quality_level(70, 0.15, 0.09) == "alta"  # il floor non abbassa mai
 
 
 def test_margin_of_safety_rules() -> None:
@@ -75,6 +80,12 @@ def test_zones() -> None:
     assert zone_of(90, DCF, entry) is Zone.MODEST
     assert zone_of(120, DCF, entry) is Zone.FULL
     assert zone_of(131, DCF, entry) is Zone.ABOVE_BULL
+
+
+def test_quality_floor_reason() -> None:
+    card = evaluate(_x(z_quality=-1.0, roic=0.45, wacc=0.09, price=140.0))
+    assert card.quality.level == "alta" and card.judgment == "Qualita' cara"
+    assert card.quality.reason and "sarebbe bassa" in card.quality.reason
 
 
 def test_card_quality_at_interesting_price() -> None:
