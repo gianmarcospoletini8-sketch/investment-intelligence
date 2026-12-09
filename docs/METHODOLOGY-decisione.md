@@ -23,7 +23,11 @@ nell'intera watchlist). 50 = nella media; 84 = una deviazione standard sopra.
 
 - Qualita': alta da 60, media da 40, bassa sotto. Se il ROIC dell'ultimo esercizio e'
   sotto il WACC la qualita' e' bassa qualunque sia il punteggio: l'azienda non rende il
-  costo del capitale.
+  costo del capitale. Il confronto con il settore e' poi ancorato al rendimento
+  assoluto: se il ROIC supera il WACC di almeno 25 punti la qualita' e' alta; se lo
+  supera di almeno 10 punti non scende sotto media. Serve perche' in un settore di soli
+  5-6 titoli eccellenti uno di loro risulta "sotto la media" pur creando molto valore
+  (es. MSFT, NVDA, PEP). La scheda dice quando l'ancora cambia il livello relativo.
 - Prezzo: quanto e' conveniente rispetto ai concorrenti e alla propria storia.
 - Rischio: un punteggio alto vuol dire rischio basso.
 - Contesto: andamento degli ultimi 12 mesi escluso l'ultimo; solo informativo.
