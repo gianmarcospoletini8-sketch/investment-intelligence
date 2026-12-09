@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from iip.ai.analyst import BudgetExceededError, month_start, run_analysis
 from iip.ai.client import AnthropicClient, LlmClient
-from iip.analysis import decision, portfolio, reports
+from iip.analysis import decision, operational, portfolio, reports
 from iip.analysis.backtest import MODEL, run_backtest, strategies_catalog
 from iip.analysis.screener import MODEL as SCREEN_MODEL
 from iip.analysis.screener import fields_catalog, run_screener
@@ -42,6 +42,7 @@ from iip.dal.contracts import ProviderInfo
 from iip.db.repository import Repository
 from iip.db.schema import AiAnalysisRow, CalcRun
 from iip.engines.backtest.study import StudySpec
+from iip.engines.decision.operational import Answers
 from iip.engines.portfolio.spec import PortfolioSpec
 from iip.engines.screener.spec import ScreenSpec
 
@@ -395,6 +396,79 @@ def decisions_run(
 def decision_history(instrument: str, session: SessionDep) -> dict[str, Any]:
     """Schede salvate del titolo e scomposizione dei cambi del valore Base."""
     return decision.card_history(Repository(session), instrument)
+
+
+# --- watchlist operativa (Fase 5.2, ADR 0026) ----------------------------------------------
+
+
+@app.get("/api/v1/operational")
+def operational_watchlist(
+    session: SessionDep, wl: WatchlistDep, settings: SettingsDep, as_of: AsOf = None
+) -> dict[str, Any]:
+    """Prezzi di ingresso (tuo e calcolato), distanza e quanto comprare, dalle ultime schede."""
+    return operational.operational_watchlist(
+        Repository(session), wl, _as_of(as_of), operational.rules_from(settings)
+    )
+
+
+class EntryPriceRequest(BaseModel):
+    prezzo: float | None = None  # None = togli il tuo prezzo di ingresso
+    nota: str = ""
+
+
+@app.put("/api/v1/instruments/{instrument}/entry-price")
+def entry_price(
+    instrument: str, req: EntryPriceRequest, session: SessionDep, wl: WatchlistDep
+) -> dict[str, Any]:
+    """Scrive o toglie il tuo prezzo di ingresso (valuta di quotazione)."""
+    try:
+        return operational.set_entry_price(
+            Repository(session), wl, instrument, req.prezzo, req.nota, now
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+class BuyCheckRequest(BaseModel):
+    importo_eur: float | None = None  # vuoto = importo suggerito
+    gia_nel_titolo_eur: float = 0.0
+    gia_nel_settore_eur: float = 0.0
+    risposte: Answers = Answers()
+    salva: bool = False
+
+
+@app.post("/api/v1/instruments/{instrument}/buy-check")
+def buy_check(
+    instrument: str,
+    req: BuyCheckRequest,
+    session: SessionDep,
+    wl: WatchlistDep,
+    settings: SettingsDep,
+    as_of: AsOf = None,
+) -> dict[str, Any]:
+    """Checklist prima di un acquisto; con ``salva`` resta registrata com'e'."""
+    try:
+        return operational.buy_check(
+            Repository(session),
+            wl,
+            instrument,
+            _as_of(as_of),
+            operational.rules_from(settings),
+            req.risposte,
+            now,
+            req.importo_eur,
+            req.gia_nel_titolo_eur,
+            req.gia_nel_settore_eur,
+            req.salva,
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.get("/api/v1/instruments/{instrument}/buy-checks")
+def buy_checks(instrument: str, session: SessionDep) -> list[dict[str, Any]]:
+    """Checklist salvate del titolo, dalla piu' recente."""
+    return operational.buy_check_history(Repository(session), instrument)
 
 
 # --- portafogli (Fase 4) -------------------------------------------------------------------

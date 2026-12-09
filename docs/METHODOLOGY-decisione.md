@@ -88,7 +88,33 @@ La somma dei contributi e' esattamente la variazione totale. Limite noto: con un
 diverso i contributi dei singoli gruppi cambierebbero un poco, perche' gli effetti non
 sono indipendenti. Il prezzo che si muove non cambia il valore: cambia la distanza.
 
-## 8. Limiti
+## 8. Watchlist operativa e checklist (Fase 5.2, ADR 0026)
+**Prezzo di ingresso tuo.** Lo scrivi nella pagina "Operativa" o con
+`iip ingresso TITOLO PREZZO`, nella valuta di quotazione. Vale il tuo; quello calcolato
+resta visibile. Distanza = prezzo / ingresso - 1 (negativa = sotto l'ingresso).
+
+**Quanto comprare.** Peso = rischio accettato / perdita plausibile.
+
+| Voce | Regola |
+|---|---|
+| Rischio accettato | 2% del capitale di riferimento (10.000 EUR) |
+| Perdita plausibile | calo peggiore su 12 mesi nella storia disponibile, mai sotto il 25%; 50% con meno di un anno di storia |
+| Tetti | 10% per titolo, 30% per settore, contando quanto hai gia' |
+| Azioni | intere, con il prezzo convertito in euro al cambio BCE |
+
+Esempio: rischio 2% e calo peggiore 40% danno il 5% (500 EUR su 10.000): se il calo si
+ripete perdi 200 EUR, il 2% del capitale.
+
+**Checklist prima di comprare.** Controlli automatici sull'ultima scheda (valutabile;
+prezzo entro il prezzo di ingresso, "attenzione" se tra ingresso e Base; qualita' e
+confidenza almeno medie; prezzo di al massimo 7 giorni; importo entro il suggerito,
+"attenzione" fino a 1,5 volte; tetti; calo oltre il 30% negli ultimi 12 mesi) e sei
+risposte tue (tesi di almeno 20 caratteri, condizione di uscita, capisci l'azienda,
+reggi il calo plausibile, nessuna fretta, hai letto la tesi contraria). Esito: pronto se
+tutto e' ok, con riserve se ci sono solo attenzioni, non pronto altrimenti. Salvata, non
+si modifica piu'.
+
+## 9. Limiti
 - I punteggi sono relativi alla watchlist: con pochi titoli per settore il confronto e'
   fragile e la scheda dice con chi e' stato fatto.
 - Il valore dipende dalle ipotesi degli scenari: e' un punto di partenza, non un prezzo

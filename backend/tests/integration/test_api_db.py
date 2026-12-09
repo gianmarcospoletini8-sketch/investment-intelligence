@@ -211,3 +211,34 @@ def test_decision_endpoints(client: TestClient, loaded: Repository) -> None:  # 
     assert client.post("/api/v1/decisions", json={"titoli": ["ZZZ"]}).status_code == 422
     with pytest.raises(DBAPIError, match="sola aggiunta"):
         loaded.s.execute(text("DELETE FROM decision_snapshot"))
+
+
+def test_operational_endpoints(client: TestClient, loaded: Repository) -> None:  # noqa: F811
+    assert client.get("/api/v1/operational").json()["titoli"] == []
+    assert client.post("/api/v1/decisions", json={}).status_code == 200
+    table = client.get("/api/v1/operational").json()
+    row = table["titoli"][0]
+    assert row["id"] == "EXMPL" and row["entry_source"] == "calcolato"
+    assert row["sizing"]["weight"] > 0 and table["regole"]["capital_eur"] == 10_000
+    r = client.put("/api/v1/instruments/EXMPL/entry-price", json={"prezzo": 1.5, "nota": "mio"})
+    assert r.status_code == 200, r.text
+    row = client.get("/api/v1/operational").json()["titoli"][0]
+    assert row["personal_entry"] == 1.5 and row["entry_source"] == "tuo"
+    assert client.put("/api/v1/instruments/ZZZ/entry-price", json={"prezzo": 1}).status_code == 422
+    assert (
+        client.put("/api/v1/instruments/EXMPL/entry-price", json={"prezzo": -1}).status_code == 422
+    )
+    body = {"importo_eur": 100, "risposte": {"tesi": "x" * 30, "capisco_azienda": True}}
+    chk = client.post("/api/v1/instruments/EXMPL/buy-check", json=body).json()
+    assert chk["esito"] == "non_pronto" and chk["salvata_id"] is None
+    assert client.get("/api/v1/instruments/EXMPL/buy-checks").json() == []
+    saved = client.post("/api/v1/instruments/EXMPL/buy-check", json={**body, "salva": True})
+    assert saved.json()["salvata_id"]
+    hist = client.get("/api/v1/instruments/EXMPL/buy-checks").json()
+    assert len(hist) == 1 and hist[0]["importo_eur"] == 100
+    assert client.post("/api/v1/instruments/ZZZ/buy-check", json={}).status_code == 422
+    # togliere il prezzo tuo: torna quello calcolato
+    client.put("/api/v1/instruments/EXMPL/entry-price", json={"prezzo": None})
+    assert client.get("/api/v1/operational").json()["titoli"][0]["entry_source"] == "calcolato"
+    with pytest.raises(DBAPIError, match="sola aggiunta"):
+        loaded.s.execute(text("DELETE FROM buy_check"))

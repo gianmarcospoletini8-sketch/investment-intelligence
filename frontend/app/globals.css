@@ -85,3 +85,14 @@ ul.plain { margin: 0; padding-left: 18px; }
   box-shadow: 0 6px 20px rgba(0,0,0,0.12); font-size: 0.82rem; color: var(--text-primary);
 }
 .conf { font-weight: 650; text-transform: uppercase; letter-spacing: 0.03em; }
+
+/* watchlist operativa (Fase 5.2) */
+button.link { background: none; border: none; color: var(--accent); padding: 0 6px 0 0; font-size: 0.85rem; }
+button.link:disabled { color: var(--text-secondary); cursor: default; }
+input.num, .field input, .field textarea {
+  font: inherit; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-1);
+}
+input.num { width: 110px; text-align: right; }
+.field { display: block; font-size: 0.85rem; color: var(--text-secondary); margin: 6px 0 10px; }
+.field input, .field textarea { display: block; width: 100%; max-width: 420px; margin-top: 4px; color: var(--text-primary); box-sizing: border-box; }
+.field input.num { text-align: left; }

@@ -39,6 +39,7 @@ Analista AI (chiave, costi, limite di spesa): [`docs/ANALISTA-AI.md`](docs/ANALI
 | Controllo di salute dopo ogni aggiornamento, avvisi su Telegram, `aggiorna.bat` (ADR 0020) | fatto |
 | Screener con regole scritte e unita' obbligatorie, esiti passa / non passa / non valutabile, punteggi di qualita' e convenienza separati, confidenza per riga; comando `iip screener`, pagina "Screener" (ADR 0017) | fatto, Fase 3.5 |
 | Scheda decisionale per titolo: pilastri qualita'/prezzo/rischio, zona di prezzo, prezzo di ingresso, giudizio e confidenza, storico con scomposizione dei cambi di valore; comando `iip decisione`, pagina "Decisioni", ricalcolo notturno (ADR 0025, [metodologia](docs/METHODOLOGY-decisione.md)) | fatto, Fase 5.1 |
+| Watchlist operativa: prezzo di ingresso tuo o calcolato, distanza, quanto comprare (rischio 2% / calo plausibile, tetti 10% titolo e 30% settore), checklist prima di comprare salvata nello storico; comandi `iip operativa`, `iip ingresso`, pagina "Operativa" (ADR 0026) | fatto, Fase 5.2 |
 
 ## Avvio sul computer personale
 
