@@ -36,6 +36,7 @@ export function AiText({
 }) {
   const ev = new Map(evidence.map((e) => [e.id, e]));
   const why = out.motivazione_confidenza as Affermazione | undefined;
+  const conclusion = out.conclusione as Affermazione | undefined;
   return (
     <div>
       {sections.map(([key, title]) => {
@@ -58,6 +59,17 @@ export function AiText({
         <ul className="plain">
           <Statement a={why} ev={ev} />
         </ul>
+      ) : null}
+      {out.verdetto ? (
+        <div className="verdict">
+          <div className="verdict-label">Giudizio finale: {String(out.verdetto)}</div>
+          {conclusion ? (
+            <ul className="plain">
+              <Statement a={conclusion} ev={ev} />
+            </ul>
+          ) : null}
+          <div className="small muted">Valutazione di ricerca, non un ordine di acquisto o di vendita.</div>
+        </div>
       ) : null}
     </div>
   );

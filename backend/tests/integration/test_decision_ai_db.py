@@ -60,6 +60,8 @@ class FakeClaude:
                 "domande": [why],
                 "confidenza": "bassa",
                 "motivazione_confidenza": why,
+                "verdetto": "La scheda regge in parte",
+                "conclusione": why,
             }
         else:
             out = {
@@ -69,6 +71,8 @@ class FakeClaude:
                 "da_controllare": [],
                 "confidenza": "bassa",
                 "motivazione_confidenza": why,
+                "verdetto": "Cara: meglio aspettare",
+                "conclusione": why,
             }
         usage = Usage(input_tokens=300, output_tokens=800, cache_read_tokens=1500)
         return Reply(output=out, stop_reason="end_turn", model=req.model, usage=usage)
