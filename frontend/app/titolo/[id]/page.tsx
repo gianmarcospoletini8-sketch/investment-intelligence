@@ -3,6 +3,7 @@
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import AnalystPanel from "@/components/AnalystPanel";
+import { DecisionDetail, DecisionHistoryView } from "@/components/DecisionView";
 import StatsView from "@/components/StatsView";
 import TechnicalView from "@/components/TechnicalView";
 import ValuationView from "@/components/ValuationView";
@@ -18,6 +19,9 @@ export default function Titolo() {
   const prices = useLoad(() => api.prices(id, 730, asOf || undefined), [id, asOf]);
   const tech = useLoad(() => api.technical(id, asOf || undefined), [id, asOf]);
   const stats = useLoad(() => api.statistics(id, asOf || undefined), [id, asOf]);
+  const decisions = useLoad(() => api.decisions(asOf || undefined), [asOf]);
+  const card = decisions.data?.schede.find((c) => c.id === id);
+  const history = useLoad(() => api.decisionHistory(id), [id]);
   const [fund, setFund] = useState<Awaited<ReturnType<typeof api.fundamentals>> | null>(null);
   const [val, setVal] = useState<Valuation | null>(null);
   const [comp, setComp] = useState<Comparables | null>(null);
@@ -75,6 +79,24 @@ export default function Titolo() {
         <h2>Prezzo</h2>
         <ErrorNote error={prices.error} />
         {prices.data ? <PriceChart p={prices.data} /> : <p className="muted small">Caricamento...</p>}
+      </section>
+
+      <section className="card">
+        <h2>Scheda decisionale</h2>
+        <ErrorNote error={decisions.error} />
+        {card ? (
+          <>
+            <p className="small muted">
+              Scheda del {card.as_of?.slice(0, 10)}: si aggiorna ogni notte, oppure con &quot;Ricalcola ora&quot; nella pagina
+              Decisioni. Descrive la situazione, non e&apos; un ordine di acquisto o di vendita.
+            </p>
+            <DecisionDetail c={card} />
+            <h3>Storico della scheda</h3>
+            {history.data ? <DecisionHistoryView h={history.data} /> : null}
+          </>
+        ) : !decisions.loading ? (
+          <p className="muted small">Nessuna scheda salvata per {id}{asOf ? " a questa data" : ""}.</p>
+        ) : null}
       </section>
 
       <section className="card">

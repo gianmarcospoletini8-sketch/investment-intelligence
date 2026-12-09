@@ -30,6 +30,11 @@
 - ``screener FILE [--as-of AAAA-MM-GG]``: applica le regole di uno screen JSON (vedi
   config/screener_esempio.json) ai titoli della watchlist: chi passa, chi no e perche', chi
   non e' valutabile, con punteggi e confidenza; registrato in ``calc_run``.
+- ``decisione [TITOLO ...] [--as-of AAAA-MM-GG] [--completo]``: scheda decisionale dei
+  titoli della watchlist (pilastri, zona di prezzo, prezzo di ingresso, giudizio e
+  confidenza; ADR 0025), salvata nello storico se qualcosa e' cambiato.
+- ``storico-decisioni TITOLO``: schede salvate del titolo e perche' il valore Base e'
+  cambiato (crescita, margini, WACC, ...).
 - ``sotp FILE``: somma delle parti da un file JSON di segmenti (vedi config/sotp_esempio.json).
 """
 
@@ -46,7 +51,7 @@ from pathlib import Path
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from iip.analysis import portfolio, reports
+from iip.analysis import decision, portfolio, reports
 from iip.analysis.backtest import compact, run_backtest
 from iip.analysis.screener import run_screener
 from iip.config import Settings
@@ -185,6 +190,12 @@ def main(argv: list[str] | None = None) -> int:
     po.add_argument("file", type=Path, help="file JSON del portafoglio")
     po.add_argument("--as-of", type=date.fromisoformat, default=None)
     po.add_argument("--completo", action="store_true", help="include le serie giornaliere")
+    de = sub.add_parser("decisione")
+    de.add_argument("instruments", nargs="*", help="titoli (vuoto = tutta la watchlist)")
+    de.add_argument("--as-of", type=date.fromisoformat, default=None)
+    de.add_argument("--completo", action="store_true", help="schede complete in JSON")
+    sd = sub.add_parser("storico-decisioni")
+    sd.add_argument("instrument", help="id del titolo nella watchlist")
     so = sub.add_parser("sotp")
     so.add_argument("file", type=Path, help="file JSON con i segmenti")
     args = parser.parse_args(argv)
@@ -227,6 +238,33 @@ def main(argv: list[str] | None = None) -> int:
             engine.dispose()
         sc_report.pop("dettaglio", None)
         print(json.dumps(sc_report, indent=2, ensure_ascii=False))  # noqa: T201
+        return 0
+    if args.cmd in ("decisione", "storico-decisioni"):
+        engine = create_engine(settings.database_url, pool_pre_ping=True)
+        try:
+            with sessionmaker(engine)() as session, session.begin():
+                repo = Repository(session)
+                if args.cmd == "storico-decisioni":
+                    report = decision.card_history(repo, args.instrument)
+                    print(json.dumps(report, indent=2, ensure_ascii=False))  # noqa: T201
+                    return 0
+                report = decision.run_decisions(
+                    repo,
+                    load_watchlist(Path(settings.watchlist_path)),
+                    reports.end_of_day(args.as_of, _now),
+                    _now,
+                    settings.equity_risk_premium,
+                    args.instruments or None,
+                )
+        except ValueError as exc:
+            print(f"scheda non possibile: {exc}", file=sys.stderr)  # noqa: T201
+            return 1
+        finally:
+            engine.dispose()
+        if args.completo:
+            print(json.dumps(report, indent=2, ensure_ascii=False))  # noqa: T201
+        else:
+            print(decision.format_table(report))  # noqa: T201
         return 0
     if args.cmd == "portafoglio":
         try:

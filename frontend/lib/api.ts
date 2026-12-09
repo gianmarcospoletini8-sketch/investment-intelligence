@@ -727,6 +727,98 @@ const q = (params: Record<string, string | number | undefined | null>) => {
   return out ? `?${out}` : "";
 };
 
+// --- schede decisionali (Fase 5.1, ADR 0025) ---
+
+export interface ValueRange {
+  bear: number;
+  base: number;
+  bull: number;
+}
+
+export interface Pillar {
+  score: number | null;
+  level: string | null;
+  reason: string | null;
+}
+
+export interface DecisionCard {
+  id: string;
+  sector: string | null;
+  currency: string;
+  price: number;
+  price_date: string;
+  method: "dcf" | "multipli" | null;
+  values: ValueRange | null;
+  other_method_base: number | null;
+  methods_gap: number | null;
+  method_notes: string[];
+  quality: Pillar;
+  price_pillar: Pillar;
+  risk: Pillar;
+  context: Pillar;
+  margin_of_safety: number | null;
+  margin_reasons: string[];
+  entry_price: number | null;
+  distance_to_entry: number | null;
+  upside_to_base: number | null;
+  zone: string | null;
+  zone_label: string | null;
+  judgment: string;
+  confidence: number;
+  confidence_level: string;
+  confidence_reasons: string[];
+  compared_with: string;
+  facts: Record<string, number | null>;
+  reasons: string[];
+  avvisi: string[];
+  valuta_quotazione: string;
+  prezzo_quotazione: number | null;
+  ingresso_quotazione: number | null;
+  valutazione_calc_run_id: number | null;
+  snapshot_id?: number;
+  as_of?: string;
+}
+
+export interface Decisions {
+  as_of: string | null;
+  avvertenza: string;
+  schede: DecisionCard[];
+  ultimo_calcolo?: string | null;
+  calc_run_id?: number;
+  schede_salvate?: number;
+}
+
+export interface DecisionPoint {
+  as_of: string;
+  prezzo: number;
+  valuta: string;
+  bear: number | null;
+  base: number | null;
+  bull: number | null;
+  ingresso: number | null;
+  metodo: string | null;
+  giudizio: string;
+  zona: string | null;
+  confidenza: number;
+}
+
+export interface ValueChange {
+  dal: string;
+  al: string;
+  valore_prima: number;
+  valore_dopo: number;
+  prezzo_prima: number;
+  prezzo_dopo: number;
+  contributi?: { step: string; label: string; change: number }[];
+  motivo?: string;
+}
+
+export interface DecisionHistory {
+  titolo: string;
+  punti: DecisionPoint[];
+  cambiamenti_valore: ValueChange[];
+}
+
 export const api = {
   watchlist: () => call<WatchItem[]>("/watchlist"),
   prices: (id: string, days = 730, asOf?: string) =>
@@ -761,6 +853,10 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ specifica, apri_cassaforte: apriCassaforte }),
     }),
+  decisions: (asOf?: string) => call<Decisions>(`/decisions${q({ as_of: asOf })}`),
+  runDecisions: (titoli?: string[]) =>
+    call<Decisions>("/decisions", { method: "POST", body: JSON.stringify({ titoli: titoli ?? null }) }),
+  decisionHistory: (id: string) => call<DecisionHistory>(`/instruments/${encodeURIComponent(id)}/decision-history`),
   analyses: (calcRunId?: number) => call<Analysis[]>(`/analyst${q({ calc_run_id: calcRunId })}`),
   analysis: (id: number) => call<Analysis>(`/analyst/${id}`),
   analyze: (calcRunId: number, comparablesRunId?: number | null) =>
