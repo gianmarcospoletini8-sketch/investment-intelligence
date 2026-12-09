@@ -50,6 +50,8 @@ class Settings(BaseSettings):
     telegram_chat_id: str = ""
     # 'sempre' = un messaggio dopo ogni aggiornamento; 'problemi' = solo se qualcosa non va.
     notify_mode: str = "sempre"
+    # Avvisi notturni sulle schede e sulle correlazioni (ADR 0027), sullo stesso bot.
+    alerts_enabled: bool = True
     # Premio per il rischio azionario usato nel WACC: e' un'ipotesi, modificabile.
     equity_risk_premium: float = 0.05
     # Watchlist operativa (ADR 0026): capitale di riferimento, rischio accettato per

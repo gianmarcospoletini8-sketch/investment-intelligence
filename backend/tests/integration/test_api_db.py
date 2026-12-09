@@ -242,3 +242,9 @@ def test_operational_endpoints(client: TestClient, loaded: Repository) -> None: 
     assert client.get("/api/v1/operational").json()["titoli"][0]["entry_source"] == "calcolato"
     with pytest.raises(DBAPIError, match="sola aggiunta"):
         loaded.s.execute(text("DELETE FROM buy_check"))
+
+
+def test_alerts_endpoint(client: TestClient) -> None:
+    r = client.get("/api/v1/alerts")
+    assert r.status_code == 200 and r.json()["avvisi"] == []
+    assert client.get("/api/v1/alerts?giorni=0").status_code == 422

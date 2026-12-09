@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from iip.ai.analyst import BudgetExceededError, month_start, run_analysis
 from iip.ai.client import AnthropicClient, LlmClient
-from iip.analysis import decision, operational, portfolio, reports
+from iip.analysis import alerts, decision, operational, portfolio, reports
 from iip.analysis.backtest import MODEL, run_backtest, strategies_catalog
 from iip.analysis.screener import MODEL as SCREEN_MODEL
 from iip.analysis.screener import fields_catalog, run_screener
@@ -396,6 +396,15 @@ def decisions_run(
 def decision_history(instrument: str, session: SessionDep) -> dict[str, Any]:
     """Schede salvate del titolo e scomposizione dei cambi del valore Base."""
     return decision.card_history(Repository(session), instrument)
+
+
+# --- avvisi (Fase 5.3, ADR 0027) ------------------------------------------------------------
+
+
+@app.get("/api/v1/alerts")
+def alerts_recent(session: SessionDep, giorni: int = Query(30, ge=1, le=365)) -> dict[str, Any]:
+    """Avvisi registrati negli ultimi giorni (inviati o no), dal piu' recente."""
+    return alerts.recent_alerts(Repository(session), now(), giorni)
 
 
 # --- watchlist operativa (Fase 5.2, ADR 0026) ----------------------------------------------

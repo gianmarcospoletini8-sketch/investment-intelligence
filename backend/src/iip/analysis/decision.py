@@ -408,6 +408,38 @@ def latest_cards(repo: Repository, as_of: datetime | None = None) -> dict[str, A
     }
 
 
+def value_change(prev: DecisionSnapshotRow, cur: DecisionSnapshotRow) -> dict[str, Any] | None:
+    """Cambio del valore Base tra due schede (almeno 0,5%), con la scomposizione del DCF."""
+    if prev.valuation is None or cur.valuation is None:
+        return None
+    if prev.base_value is None or cur.base_value is None:
+        return None
+    if abs(float(cur.base_value) / float(prev.base_value) - 1) < 0.005:
+        return None
+    item: dict[str, Any] = {
+        "dal": prev.as_of.isoformat(),
+        "al": cur.as_of.isoformat(),
+        "valore_prima": float(prev.base_value),
+        "valore_dopo": float(cur.base_value),
+        "prezzo_prima": float(prev.price),
+        "prezzo_dopo": float(cur.price),
+    }
+    if (prev.card or {}).get("method") != "dcf" or (cur.card or {}).get("method") != "dcf":
+        item["motivo"] = "valore dai multipli: scomposizione disponibile solo per il DCF"
+        return item
+    try:
+        d = decompose(
+            DcfBase.model_validate(prev.valuation["base"]),
+            DcfAssumptions.model_validate(prev.valuation["assumptions"]),
+            DcfBase.model_validate(cur.valuation["base"]),
+            DcfAssumptions.model_validate(cur.valuation["assumptions"]),
+        )
+        item["contributi"] = [x.model_dump() for x in d.contributions]
+    except ValueError as exc:
+        item["motivo"] = f"scomposizione non possibile: {exc}"
+    return item
+
+
 def card_history(repo: Repository, instrument: str, max_changes: int = 20) -> dict[str, Any]:
     """Storico delle schede di un titolo e scomposizione dei cambi del valore Base."""
     rows = repo.decision_history(instrument)
@@ -431,34 +463,9 @@ def card_history(repo: Repository, instrument: str, max_changes: int = 20) -> di
         )
     changes: list[dict[str, Any]] = []
     for prev, cur in zip(rows, rows[1:], strict=False):
-        if prev.valuation is None or cur.valuation is None:
-            continue
-        if prev.base_value is None or cur.base_value is None:
-            continue
-        if abs(float(cur.base_value) / float(prev.base_value) - 1) < 0.005:
-            continue
-        item: dict[str, Any] = {
-            "dal": prev.as_of.isoformat(),
-            "al": cur.as_of.isoformat(),
-            "valore_prima": float(prev.base_value),
-            "valore_dopo": float(cur.base_value),
-            "prezzo_prima": float(prev.price),
-            "prezzo_dopo": float(cur.price),
-        }
-        if (prev.card or {}).get("method") != "dcf" or (cur.card or {}).get("method") != "dcf":
-            item["motivo"] = "valore dai multipli: scomposizione disponibile solo per il DCF"
-        else:
-            try:
-                d = decompose(
-                    DcfBase.model_validate(prev.valuation["base"]),
-                    DcfAssumptions.model_validate(prev.valuation["assumptions"]),
-                    DcfBase.model_validate(cur.valuation["base"]),
-                    DcfAssumptions.model_validate(cur.valuation["assumptions"]),
-                )
-                item["contributi"] = [x.model_dump() for x in d.contributions]
-            except ValueError as exc:
-                item["motivo"] = f"scomposizione non possibile: {exc}"
-        changes.append(item)
+        item = value_change(prev, cur)
+        if item is not None:
+            changes.append(item)
     return {
         "titolo": instrument,
         "punti": points,

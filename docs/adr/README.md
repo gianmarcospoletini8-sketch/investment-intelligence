@@ -28,3 +28,4 @@
 | 0024 | [Rendimento e attribuzione del portafoglio](0024-rendimento-e-attribuzione.md) | accettata, Fase 4 |
 | 0025 | [Scheda decisionale e storico delle valutazioni](0025-scheda-decisionale.md) | accettata, Fase 5 |
 | 0026 | [Watchlist operativa, dimensione e checklist](0026-watchlist-operativa.md) | accettata, Fase 5 |
+| 0027 | [Avvisi notturni su schede e correlazioni](0027-avvisi-notturni.md) | accettata, Fase 5 |

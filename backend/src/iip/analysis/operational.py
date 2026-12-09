@@ -102,6 +102,8 @@ def _row(
         "id": card["id"],
         "sector": card.get("sector"),
         "judgment": card["judgment"],
+        # non valutabile: la dimensione si calcola ma non si mostra come indicazione
+        "evaluable": card["judgment"] != NOT_EVALUABLE,
         "zone": card.get("zone"),
         "zone_label": card.get("zone_label"),
         "quality": (card.get("quality") or {}).get("level"),
@@ -302,11 +304,16 @@ def format_table(out: dict[str, Any]) -> str:
             return format(v, fmt) if v is not None else "n.d."
 
         dist = f"{r['distance_to_entry']:+.0%}" if r["distance_to_entry"] is not None else "n.d."
+        if r["evaluable"]:
+            size = (
+                f"{s['weight']:>7.1%} {s['amount_eur']:>7,.0f} "
+                f"{s['shares'] if s['shares'] is not None else 'n.d.':>6}"
+            )
+        else:
+            size = f"{'-':>7} {'-':>7} {'-':>6}"
         lines.append(
             f"{r['id']:<7} {num(r['price']):>10} {num(r['entry']):>10} "
-            f"{r['entry_source'] or '-':<9} {dist:>9} {s['weight']:>7.1%} "
-            f"{s['amount_eur']:>7,.0f} {s['shares'] if s['shares'] is not None else 'n.d.':>6}  "
-            f"{r['judgment']}"
+            f"{r['entry_source'] or '-':<9} {dist:>9} {size}  {r['judgment']}"
         )
     rules = out["regole"]
     lines.append("")

@@ -1,0 +1,295 @@
+"""Regole degli avvisi (ADR 0027). Motore puro: riceve schede e rendimenti gia' letti.
+
+- **Zona di ingresso**: il titolo entra (o esce) dalla zona "sotto il Bear o zona di
+  ingresso" della scheda decisionale.
+- **Il tuo prezzo di ingresso**: il prezzo scende sotto il prezzo di ingresso che hai
+  scritto tu (o risale sopra).
+- **Giudizio**: il giudizio sintetico cambia.
+- **Valore Base**: il valore Base cambia di oltre il 10% (di solito un nuovo bilancio o
+  tassi diversi), con la causa principale se la scomposizione e' disponibile.
+- **Correlazione**: la correlazione tra due titoli negli ultimi 60 giorni si allontana di
+  almeno 0,30 da quella degli ultimi 2 anni e il test di Fisher dice che non e' caso
+  (p sotto 0,01).
+
+Due schede calcolate con versioni diverse del modello non generano avvisi: il cambio
+sarebbe del metodo, non dei dati.
+
+Ripetizioni: un avviso ha una ``key`` (cosa e' successo, es. "AAPL entra in zona") e un
+``ref`` (l'evento preciso, es. la scheda numero 812). Lo stesso ``ref`` non si invia mai
+due volte; la stessa ``key`` non si invia di nuovo entro 7 giorni.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Iterable, Sequence
+from datetime import date, datetime, timedelta
+from enum import StrEnum
+from typing import Any
+
+import numpy as np
+from pydantic import BaseModel, ConfigDict, Field
+
+MODEL_VERSION = "1.0"
+
+ENTRY_ZONES = ("sotto_bear", "zona_ingresso")
+BASE_CHANGE = 0.10
+CORR_SHORT = 60
+CORR_LONG = 504
+CORR_MIN_LONG = 250
+CORR_DELTA = 0.30
+CORR_P = 0.01
+REPEAT_DAYS = 7
+
+
+class AlertKind(StrEnum):
+    ZONE_IN = "zona_ingresso"
+    ZONE_OUT = "uscita_zona"
+    PERSONAL_IN = "tuo_ingresso"
+    PERSONAL_OUT = "sopra_tuo_ingresso"
+    JUDGMENT = "giudizio"
+    BASE = "valore_base"
+    CORRELATION = "correlazione"
+
+
+KIND_ORDER = {k: i for i, k in enumerate(AlertKind)}
+
+
+class Alert(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    kind: AlertKind
+    instrument: str  # per una coppia: "A/B"
+    key: str
+    ref: str
+    text: str
+    data: dict[str, Any] = Field(default_factory=dict)
+
+
+class CardView(BaseModel):
+    """Le voci della scheda che servono agli avvisi."""
+
+    model_config = ConfigDict(frozen=True)
+
+    snapshot_id: int
+    instrument: str
+    as_of: str
+    model_version: str
+    judgment: str
+    zone: str | None
+    zone_label: str | None
+    price: float  # valuta di quotazione
+    currency: str
+    base: float | None  # valuta della valutazione
+    method: str | None
+
+
+def _p(x: float, decimals: int = 2) -> str:
+    """Numero all'italiana: 1.234,50."""
+    return f"{x:,.{decimals}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def card_alerts(
+    prev: CardView,
+    cur: CardView,
+    personal_entry: float | None = None,
+    base_cause: str | None = None,
+) -> list[Alert]:
+    """Avvisi dal confronto tra due schede consecutive dello stesso titolo."""
+    if prev.model_version != cur.model_version or prev.instrument != cur.instrument:
+        return []
+    iid, sid = cur.instrument, cur.snapshot_id
+    price = f"{_p(cur.price)} {cur.currency}"
+    out: list[Alert] = []
+    was_in, is_in = prev.zone in ENTRY_ZONES, cur.zone in ENTRY_ZONES
+    if is_in and not was_in:
+        out.append(
+            Alert(
+                kind=AlertKind.ZONE_IN,
+                instrument=iid,
+                key=f"zona:{iid}:dentro",
+                ref=f"zona:{iid}:{sid}",
+                text=f"{iid} entra in {cur.zone_label or 'zona di ingresso'} ({price})",
+            )
+        )
+    elif was_in and not is_in:
+        out.append(
+            Alert(
+                kind=AlertKind.ZONE_OUT,
+                instrument=iid,
+                key=f"zona:{iid}:fuori",
+                ref=f"zona:{iid}:{sid}",
+                text=f"{iid} esce dalla zona di ingresso: ora {cur.zone_label or 'n.d.'} ({price})",
+            )
+        )
+    if personal_entry is not None:
+        if prev.price > personal_entry >= cur.price:
+            out.append(
+                Alert(
+                    kind=AlertKind.PERSONAL_IN,
+                    instrument=iid,
+                    key=f"tuo:{iid}:sotto",
+                    ref=f"tuo:{iid}:{sid}",
+                    text=f"{iid} scende sotto il tuo prezzo di ingresso "
+                    f"{_p(personal_entry)}: ora {price}",
+                )
+            )
+        elif prev.price <= personal_entry < cur.price:
+            out.append(
+                Alert(
+                    kind=AlertKind.PERSONAL_OUT,
+                    instrument=iid,
+                    key=f"tuo:{iid}:sopra",
+                    ref=f"tuo:{iid}:{sid}",
+                    text=f"{iid} risale sopra il tuo prezzo di ingresso "
+                    f"{_p(personal_entry)}: ora {price}",
+                )
+            )
+    if cur.judgment != prev.judgment:
+        out.append(
+            Alert(
+                kind=AlertKind.JUDGMENT,
+                instrument=iid,
+                key=f"giudizio:{iid}:{cur.judgment}",
+                ref=f"giudizio:{iid}:{sid}",
+                text=f'{iid}: giudizio da "{prev.judgment}" a "{cur.judgment}"',
+            )
+        )
+    if prev.base and cur.base and prev.method == cur.method:
+        change = cur.base / prev.base - 1
+        if abs(change) > BASE_CHANGE:
+            why = f"; causa principale: {base_cause}" if base_cause else ""
+            out.append(
+                Alert(
+                    kind=AlertKind.BASE,
+                    instrument=iid,
+                    key=f"base:{iid}:{'su' if change > 0 else 'giu'}",
+                    ref=f"base:{iid}:{sid}",
+                    text=f"{iid}: valore Base {change:+.0%} ({_p(prev.base)} -> "
+                    f"{_p(cur.base)}){why}",
+                    data={"variazione": change},
+                )
+            )
+    return out
+
+
+class CorrelationChange(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    short: float
+    long: float
+    n_short: int
+    n_long: int
+    z: float
+    p_value: float
+
+
+def correlation_change(
+    x: Sequence[float], y: Sequence[float], short: int = CORR_SHORT, long: int = CORR_LONG
+) -> CorrelationChange | None:
+    """Correlazione degli ultimi ``short`` rendimenti contro gli ultimi ``long``; test di
+    Fisher sulla differenza (le due finestre si sovrappongono: il test e' prudente)."""
+    a, b = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
+    if len(a) != len(b):
+        raise ValueError("serie di lunghezza diversa")
+    if len(a) < max(CORR_MIN_LONG, short + 10):
+        return None
+    a_l, b_l = a[-long:], b[-long:]
+    a_s, b_s = a[-short:], b[-short:]
+    if min(np.std(a_s), np.std(b_s), np.std(a_l), np.std(b_l)) == 0:
+        return None
+    r_s = float(np.corrcoef(a_s, b_s)[0, 1])
+    r_l = float(np.corrcoef(a_l, b_l)[0, 1])
+    clip = 0.999999
+    z_s, z_l = math.atanh(max(-clip, min(clip, r_s))), math.atanh(max(-clip, min(clip, r_l)))
+    se = math.sqrt(1 / (len(a_s) - 3) + 1 / (len(a_l) - 3))
+    z = (z_s - z_l) / se
+    p = math.erfc(abs(z) / math.sqrt(2))
+    return CorrelationChange(short=r_s, long=r_l, n_short=len(a_s), n_long=len(a_l), z=z, p_value=p)
+
+
+def align(a: dict[date, float], b: dict[date, float]) -> tuple[list[float], list[float], date]:
+    days = sorted(set(a) & set(b))
+    if not days:
+        raise ValueError("nessun giorno in comune")
+    return [a[d] for d in days], [b[d] for d in days], days[-1]
+
+
+def correlation_alerts(returns: dict[str, dict[date, float]]) -> list[Alert]:
+    """Coppie di titoli la cui correlazione recente e' cambiata in modo non casuale."""
+    ids = sorted(returns)
+    out: list[Alert] = []
+    for i, a in enumerate(ids):
+        for b in ids[i + 1 :]:
+            try:
+                xa, xb, last = align(returns[a], returns[b])
+            except ValueError:
+                continue
+            ch = correlation_change(xa, xb)
+            if ch is None or abs(ch.short - ch.long) < CORR_DELTA or ch.p_value >= CORR_P:
+                continue
+            up = ch.short > ch.long
+            pair = f"{a}/{b}"
+            out.append(
+                Alert(
+                    kind=AlertKind.CORRELATION,
+                    instrument=pair,
+                    key=f"corr:{pair}:{'su' if up else 'giu'}",
+                    ref=f"corr:{pair}:{last.isoformat()}",
+                    text=(
+                        f"{a} e {b} si muovono {'piu' if up else 'meno'}' insieme: "
+                        f"correlazione 60 giorni {_p(ch.short)} contro {_p(ch.long)} a 2 anni "
+                        f"(p {_p(ch.p_value, 3)})"
+                    ),
+                    data=ch.model_dump(),
+                )
+            )
+    return out
+
+
+def select_new(
+    alerts: Iterable[Alert],
+    sent_refs: set[str],
+    recent_keys: dict[str, datetime],
+    now: datetime,
+    repeat_days: int = REPEAT_DAYS,
+) -> list[Alert]:
+    """Toglie gli avvisi gia' inviati (stesso ``ref``) o ripetuti entro ``repeat_days``
+    (stessa ``key``); due avvisi identici nella stessa notte diventano uno."""
+    out: list[Alert] = []
+    seen: set[str] = set()
+    limit = now - timedelta(days=repeat_days)
+    for a in alerts:
+        if a.ref in sent_refs or a.key in seen:
+            continue
+        last = recent_keys.get(a.key)
+        if last is not None and last > limit:
+            continue
+        seen.add(a.key)
+        out.append(a)
+    return sorted(out, key=lambda a: (KIND_ORDER[a.kind], a.instrument))
+
+
+TITLES = {
+    AlertKind.ZONE_IN: "Zona di ingresso",
+    AlertKind.ZONE_OUT: "Zona di ingresso",
+    AlertKind.PERSONAL_IN: "Il tuo prezzo di ingresso",
+    AlertKind.PERSONAL_OUT: "Il tuo prezzo di ingresso",
+    AlertKind.JUDGMENT: "Giudizi cambiati",
+    AlertKind.BASE: "Valore Base",
+    AlertKind.CORRELATION: "Correlazioni",
+}
+
+
+def format_message(alerts: Sequence[Alert], day: date) -> str:
+    """Un solo messaggio con tutti gli avvisi della notte, raggruppati."""
+    lines = [f"Investment Intelligence - avvisi del {day.strftime('%d/%m/%Y')}"]
+    current = None
+    for a in alerts:
+        title = TITLES[a.kind]
+        if title != current:
+            lines += ["", title]
+            current = title
+        lines.append(f"- {a.text}")
+    lines += ["", "Descrivono cambiamenti dei dati, non sono ordini di acquisto o vendita."]
+    return "\n".join(lines)

@@ -208,3 +208,19 @@ class BuyCheckRow(Base):
     outcome: Mapped[str] = mapped_column(String(16))
     amount_eur: Mapped[Decimal] = mapped_column(Numeric)
     result: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
+class AlertLogRow(Base):
+    """Avviso notturno generato, inviato o no (ADR 0027)."""
+
+    __tablename__ = "alert_log"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    kind: Mapped[str] = mapped_column(String(32))
+    instrument: Mapped[str] = mapped_column(Text)
+    key: Mapped[str] = mapped_column(Text)
+    ref: Mapped[str] = mapped_column(Text)
+    text: Mapped[str] = mapped_column(Text)
+    data: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    sent: Mapped[bool] = mapped_column(Boolean)
+    send_note: Mapped[str] = mapped_column(Text, default="")

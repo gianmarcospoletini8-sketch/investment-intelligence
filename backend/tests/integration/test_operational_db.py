@@ -39,6 +39,8 @@ def test_watchlist_entry_and_check(screened: Repository) -> None:  # noqa: F811
     assert ex["distance_to_entry"] == pytest.approx(ex["price"] / ex["entry"] - 1)
     assert ex["price_eur"] is not None and ex["sizing"]["shares"] is not None
     assert 0 < ex["sizing"]["weight"] <= RULES.max_stock
+    assert ex["evaluable"] == (ex["judgment"] != "Non valutabile")
+    assert not rows["NOSUB"]["evaluable"]
     assert "EXMPL" in format_table(out)
 
     later = AS_OF + timedelta(minutes=1)
