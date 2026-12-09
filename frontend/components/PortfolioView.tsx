@@ -185,7 +185,7 @@ export default function PortfolioView({ p }: { p: Portfolio }) {
         {p.exposures.paese ? <Exposure title="Esposizione per paese" items={p.exposures.paese} /> : null}
       </div>
       <h2 style={{ marginTop: 24 }}>Rendimento e attribuzione</h2>
-      <AttributionView a={p.attribuzione} reason={p.attribuzione_reason} />
+      <AttributionView a={p.attribuzione} reason={p.attribuzione_reason} costsEur={costs} taxesEur={p.taxes_eur} />
       <h2 style={{ marginTop: 24 }}>Rischio</h2>
       <RiskView r={p.risk} reason={p.risk_reason} />
       <h2 style={{ marginTop: 24 }}>Prove di stress ed esposizioni</h2>
