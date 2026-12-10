@@ -22,6 +22,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from iip.analysis.decision import run_decisions
+from iip.analysis.quant import RATE_MAX_LAG_DAYS
 from iip.analysis.screener import default_universe
 from iip.analysis.series import load_series
 from iip.core.watchlist import Watchlist
@@ -35,22 +36,37 @@ from iip.engines.decision.calibration import (
     exit_flags,
     signal_flags,
 )
+from iip.engines.decision.etf_allocation import ALLOCATION_VERSION, allocate
 from iip.engines.decision.plan import plan_from_card
 from iip.engines.decision.simulation import (
     EXIT_LABELS,
     SIM_VERSION,
+    CoreSpec,
     EurLevels,
     ExitRule,
     SimResult,
     simulate_buy_and_hold,
     simulate_signal,
 )
+from iip.engines.market import RateConvention, annual_effective
 from iip.engines.series.returns import ReturnKind
 
 MODEL = "taratura"
 HORIZON_DAYS = 365
 # indici di riferimento per la simulazione: ognuno comprato all'inizio e tenuto
 REFERENCES = {"SPY": "S&P 500 (ETF SPY)", "VWRL": "FTSE All-World (ETF VWRL)"}
+# ETF in cui restano i soldi non usati nella variante "con l'indice" (il primo con prezzi
+# dall'inizio del periodo)
+CORE_CHOICES = ("VWRL", "SPY")
+MODEL_KEY = "modello"
+# ETF del modello per i soldi non usati (nell'ordine di preferenza a pari merito)
+CORE_ETFS = {
+    "VWRL": "FTSE All-World",
+    "SPY": "S&P 500",
+    "EXSA": "Europa (Stoxx 600)",
+    "QQQ": "Nasdaq-100",
+    "EEM": "Mercati emergenti",
+}
 EXEC_LAG_DAYS = 3  # gli ordini decisi a fine mese si eseguono ai prezzi di qualche giorno dopo
 MAX_YEARS = 10
 DISCLAIMER = (
@@ -142,6 +158,19 @@ def _eur_levels(
     return out
 
 
+def _cash_rate(repo: Repository, dates: list[date], as_of: datetime) -> dict[date, float]:
+    """Rendimento annuo della liquidita' in euro a ogni fine mese: tasso BCE AAA a 3 mesi
+    pubblicato entro quella data (nessuno se manca o e' vecchio di oltre 10 giorni)."""
+    facts = repo.subject_facts_as_of("ECB:YC_AAA", ["spot_3M"], as_of)
+    rates = sorted((f.period.end, float(f.value)) for f in facts)
+    out: dict[date, float] = {}
+    for d in dates:
+        past = [r for r in rates if r[0] <= d]
+        if past and (d - past[-1][0]).days <= RATE_MAX_LAG_DAYS:
+            out[d] = annual_effective(past[-1][1], RateConvention.CONTINUOUS)
+    return out
+
+
 def simulations(
     obs: list[Observation],
     dates: list[date],
@@ -149,7 +178,8 @@ def simulations(
     fx: dict[str, Levels],
     references: dict[str, str],
     capital: float,
-) -> list[SimResult]:
+    cash_rate: dict[date, float] | None = None,
+) -> tuple[list[SimResult], dict[str, Any]]:
     """Portafoglio da ``capital`` euro per ogni segnale, ogni indice di riferimento e la
     watchlist a pesi uguali."""
 
@@ -176,25 +206,69 @@ def simulations(
         return out
 
     above_bull = by_date(bull)
+    core = next((c for c in CORE_CHOICES if dates and exec_lv.get(c, {}).get(dates[0])), None)
+    candidates = [c for c in CORE_ETFS if mark_lv.get(c)]
+    modes: dict[str, tuple[str, CoreSpec]] = {"liquidita": ("fermi in liquidita'", None)}
+    if core:
+        modes[core] = (f"sempre nell'ETF {core}", core)
+    model_weights: list[dict[str, Any]] = []
+    if len(candidates) >= 2:
+        alloc = allocate(dates, mark_lv, candidates)
+        modes[MODEL_KEY] = ("nel modello ETF", {d: a.weights for d, a in alloc.items()})
+        model_weights = [
+            {"data": d.isoformat(), "pesi": a.weights, "nota": a.note} for d, a in alloc.items()
+        ]
     out: list[SimResult] = []
-    for key, (label, _rule) in SIGNALS.items():
-        signals = by_date(flags[key])
-        for rule in ExitRule:
-            exits = by_date(offs[key]) if rule is ExitRule.SIGNAL_OFF else above_bull
-            out.append(
-                simulate_signal(
-                    f"{key}__{rule.value}",
-                    f"{label} · {EXIT_LABELS[rule].lower()}",
-                    dates,
-                    signals,
-                    exec_lv,
-                    mark_lv,
-                    capital,
-                    rule,
-                    exits,
-                    key,
+    for mode, (mode_label, idle) in modes.items():
+        for key, (label, _rule) in SIGNALS.items():
+            signals = by_date(flags[key])
+            for rule in ExitRule:
+                exits = by_date(offs[key]) if rule is ExitRule.SIGNAL_OFF else above_bull
+                suffix = f"__{mode}" if idle else ""
+                out.append(
+                    simulate_signal(
+                        f"{key}__{rule.value}{suffix}",
+                        f"{label} · {EXIT_LABELS[rule].lower()}"
+                        + (f" · soldi non usati {mode_label}" if idle else ""),
+                        dates,
+                        signals,
+                        exec_lv,
+                        mark_lv,
+                        capital,
+                        rule,
+                        exits,
+                        key,
+                        idle,
+                        mode if idle else None,
+                        cash_rate,
+                    )
                 )
+    if MODEL_KEY in modes:  # il modello ETF da solo, senza titoli
+        out.append(
+            simulate_signal(
+                "solo_modello_etf",
+                "Solo modello ETF",
+                dates,
+                {},
+                exec_lv,
+                mark_lv,
+                capital,
+                core=modes[MODEL_KEY][1],
+                core_name=MODEL_KEY,
+                cash_rate=cash_rate,
             )
+        )
+        eq_etf = simulate_buy_and_hold(
+            "etf_pesi_uguali",
+            f"{len(candidates)} ETF a pesi uguali",
+            dates,
+            dict.fromkeys(candidates, 1.0),
+            exec_lv,
+            mark_lv,
+            capital,
+        )
+        if eq_etf is not None:
+            out.append(eq_etf)
     for ref, label in references.items():
         idx = simulate_buy_and_hold(
             f"indice_{ref}", label, dates, {ref: 1.0}, exec_lv, mark_lv, capital
@@ -213,7 +287,14 @@ def simulations(
     )
     if eq is not None:
         out.append(eq)
-    return out
+    info: dict[str, Any] = {
+        "modi_liquidita": {k: v[0] for k, v in modes.items()},
+        "etf_candidati": {c: CORE_ETFS[c] for c in candidates},
+        "pesi_modello": model_weights,
+        "modello_versione": ALLOCATION_VERSION,
+        "etf_base": core,
+    }
+    return out, info
 
 
 def run_calibration(
@@ -233,7 +314,7 @@ def run_calibration(
     ids = default_universe(wl)
     references = REFERENCES if references is None else references
     series = {iid: _levels_ccy(repo, wl, iid, today) for iid in ids}
-    for bk in references:
+    for bk in [*references, *CORE_ETFS]:
         if bk not in series:
             series[bk] = _levels_ccy(repo, wl, bk, today)
     levels = {iid: series[iid][0] for iid in ids}
@@ -290,7 +371,10 @@ def run_calibration(
     cal = calibrate(obs)
     currencies = {c for _, c in series.values() if c and c != "EUR"}
     fx = {c: _fx_levels(repo, c, today) for c in sorted(currencies)}
-    sims = simulations(obs, [x.date() for x in dates], series, fx, references, capital)
+    month_dates = [x.date() for x in dates]
+    cash_rate = _cash_rate(repo, month_dates, today)
+    sims, sim_info = simulations(obs, month_dates, series, fx, references, capital, cash_rate)
+    sim_info["tasso_liquidita"] = "curva BCE AAA 3 mesi" if cash_rate else None
     result: dict[str, Any] = {
         "creata": today.isoformat(),
         "anni": years,
@@ -301,6 +385,7 @@ def run_calibration(
             "capitale": capital,
             "versione": SIM_VERSION,
             "regole_vendita": {r.value: EXIT_LABELS[r] for r in ExitRule},
+            **sim_info,
             "risultati": [r.model_dump(mode="json") for r in sims],
         },
         "errori": errors,

@@ -133,6 +133,11 @@ export function CalibrationView() {
                 best={c.best_signal}
                 signalLabels={Object.fromEntries((c.signals ?? []).map((g) => [g.key, g.label]))}
                 ruleLabels={r.simulazione.regole_vendita}
+                core={r.simulazione.etf_base}
+                modes={r.simulazione.modi_liquidita}
+                etfs={r.simulazione.etf_candidati}
+                weights={r.simulazione.pesi_modello}
+                cashRate={r.simulazione.tasso_liquidita}
               />
             </>
           ) : (

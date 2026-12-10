@@ -1141,6 +1141,7 @@ export interface SimResult {
   buy_signal?: string | null;
   exit_rule?: string | null;
   avg_hold_months?: number | null;
+  core?: string | null;
 }
 
 export interface CalibrationResult {
@@ -1152,6 +1153,11 @@ export interface CalibrationResult {
     capitale: number;
     versione: string;
     regole_vendita?: Record<string, string>;
+    etf_base?: string | null;
+    modi_liquidita?: Record<string, string>;
+    etf_candidati?: Record<string, string>;
+    pesi_modello?: { data: string; pesi: Record<string, number>; nota: string | null }[];
+    tasso_liquidita?: string | null;
     risultati: SimResult[];
   };
   errori: string[];

@@ -104,3 +104,40 @@ Un dato mancante non fa vendere. Nel mese della vendita il titolo non si ricompr
 aggiunge il possesso medio in mesi (posizioni ancora aperte contate fino alla fine). La pagina
 mostra per il segnale scelto le quattro regole con gli indici, e una tabella con tutte le 16
 combinazioni (rendimento annualizzato e calo massimo).
+
+## Aggiornamento: soldi non usati nell'indice (simulazione 2.1) e valori fuori scala
+
+Sui dati reali (10 anni) nessuna combinazione batteva l'S&P 500: in media il 70% del
+portafoglio restava in liquidita' che non rende. Un segnale va misurato contro l'indice che si
+avrebbe comunque, quindi ogni combinazione si simula anche con i soldi non usati investiti in
+un ETF di base (VWRL, FTSE All-World; SPY se VWRL non ha prezzi dall'inizio del periodo): per
+comprare un titolo si vende ETF, con i soldi delle vendite si ricompra ETF, con le commissioni
+su ogni passaggio. La pagina permette di scegliere "investiti nell'ETF" o "fermi in
+liquidita'".
+
+Scheda decisionale 1.2 (`judge.SCALE_MAX`): un valore Base oltre 10 volte il prezzo o sotto un
+decimo e' quasi sempre un errore nei dati (unita', azioni, utili di un anno eccezionale) e non
+un'occasione. Il metodo (DCF o multipli) si scarta con il motivo scritto; se resta l'altro
+metodo si usa quello, altrimenti la scheda e' "non valutabile". Caso reale: COP con distanza
+dall'ingresso -100% per 10 anni, 51 dei 139 "compra" del DCF.
+
+### Modello ETF per i soldi non usati (`engines/decision/etf_allocation.py`)
+
+Richiesta dell'utente: i soldi non usati dai segnali seguono una strategia propria fra piu'
+ETF (FTSE All-World VWRL, S&P 500 SPY, Europa EXSA, Nasdaq-100 QQQ, Emergenti EEM; nella
+watchlist con `"riferimento": true`), scegliendo i piu' convenienti, senza prezzi futuri.
+Una regola singola ("il piu' sceso" o "il piu' forte") e' stata scartata perche' troppo
+fragile. Il modello, con regole fissate prima di guardare i risultati:
+
+1. a ogni fine mese un punteggio per ETF, media dei ranghi di tre parti: andamento 12-1,
+   sconto rispetto alla media dei 36 fine mese, volatilita' a 12 mesi (le ultime due: piu'
+   basso = meglio); servono almeno 13 mesi di storia, prima tutto sul primo ETF disponibile;
+2. i 3 ETF migliori, pesi inversi alla volatilita', al massimo 60% l'uno;
+3. filtro di tendenza: sotto la media dei 10 fine mese l'ETF non si compra e la sua quota
+   resta in liquidita';
+4. si scambia un ETF solo se il suo peso si sposta di oltre 5 punti (commissioni basse).
+
+La liquidita' (in ogni variante) rende il tasso BCE AAA a 3 mesi noto a quella data, se c'e'.
+Confronti aggiunti: il modello da solo e i 5 ETF a pesi uguali comprati e tenuti. Limite: per
+gli ETF non ci sono rapporti prezzo/utili storici gratuiti, quindi la convenienza si misura
+solo dal prezzo.
