@@ -30,13 +30,17 @@ from iip.engines.decision.calibration import (
     CALIBRATION_VERSION,
     SIGNALS,
     Observation,
+    above_bull_flags,
     calibrate,
+    exit_flags,
     signal_flags,
 )
 from iip.engines.decision.plan import plan_from_card
 from iip.engines.decision.simulation import (
+    EXIT_LABELS,
     SIM_VERSION,
     EurLevels,
+    ExitRule,
     SimResult,
     simulate_buy_and_hold,
     simulate_signal,
@@ -162,14 +166,35 @@ def simulations(
 
     exec_lv, mark_lv = conv(EXEC_LAG_DAYS), conv(0)
     # l'ultimo fine mese non ha ancora i prezzi di esecuzione: si valuta soltanto
-    flags = signal_flags(obs)
+    flags, offs, bull = signal_flags(obs), exit_flags(obs), above_bull_flags(obs)
+
+    def by_date(values: list[bool | None]) -> dict[date, set[str]]:
+        out: dict[date, set[str]] = {}
+        for o, f in zip(obs, values, strict=True):
+            if f:
+                out.setdefault(o.as_of, set()).add(o.instrument)
+        return out
+
+    above_bull = by_date(bull)
     out: list[SimResult] = []
     for key, (label, _rule) in SIGNALS.items():
-        signals: dict[date, set[str]] = {}
-        for o, f in zip(obs, flags[key], strict=True):
-            if f:
-                signals.setdefault(o.as_of, set()).add(o.instrument)
-        out.append(simulate_signal(key, label, dates, signals, exec_lv, mark_lv, capital))
+        signals = by_date(flags[key])
+        for rule in ExitRule:
+            exits = by_date(offs[key]) if rule is ExitRule.SIGNAL_OFF else above_bull
+            out.append(
+                simulate_signal(
+                    f"{key}__{rule.value}",
+                    f"{label} · {EXIT_LABELS[rule].lower()}",
+                    dates,
+                    signals,
+                    exec_lv,
+                    mark_lv,
+                    capital,
+                    rule,
+                    exits,
+                    key,
+                )
+            )
     for ref, label in references.items():
         idx = simulate_buy_and_hold(
             f"indice_{ref}", label, dates, {ref: 1.0}, exec_lv, mark_lv, capital
@@ -257,6 +282,7 @@ def run_calibration(
                     momentum=facts.get("momentum_12_1"),
                     above_sma200=facts.get("prezzo_su_sma200"),
                     quality_score=(card.get("quality") or {}).get("score"),
+                    zone=card.get("zone"),
                 )
             )
     if progress is not None:
@@ -274,6 +300,7 @@ def run_calibration(
         "simulazione": {
             "capitale": capital,
             "versione": SIM_VERSION,
+            "regole_vendita": {r.value: EXIT_LABELS[r] for r in ExitRule},
             "risultati": [r.model_dump(mode="json") for r in sims],
         },
         "errori": errors,

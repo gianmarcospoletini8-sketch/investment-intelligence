@@ -1138,6 +1138,9 @@ export interface SimResult {
   costs_eur: number;
   avg_cash_share: number;
   points: SimPoint[];
+  buy_signal?: string | null;
+  exit_rule?: string | null;
+  avg_hold_months?: number | null;
 }
 
 export interface CalibrationResult {
@@ -1145,7 +1148,12 @@ export interface CalibrationResult {
   anni: number;
   erp: number;
   riepilogo: CalibrationSummary;
-  simulazione?: { capitale: number; versione: string; risultati: SimResult[] };
+  simulazione?: {
+    capitale: number;
+    versione: string;
+    regole_vendita?: Record<string, string>;
+    risultati: SimResult[];
+  };
   errori: string[];
   avvertenza: string;
   calc_run_id: number;
