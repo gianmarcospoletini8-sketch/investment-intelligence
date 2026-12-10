@@ -32,7 +32,9 @@ def test_calibration_rolls_back_and_saves_one_run(screened: Repository) -> None:
     assert len(c["what_if"]) == 5
     sim = out["simulazione"]
     keys = [r["key"] for r in sim["risultati"]]
-    assert keys[:4] == ["dcf", "storia", "ciclo", "qualita_andamento"]
+    assert len(keys) >= 16
+    assert keys[0] == "dcf__12_mesi" and keys[15] == "qualita_andamento__protezione"
+    assert set(sim["regole_vendita"]) == {"12_mesi", "segnale_spento", "sopra_bull", "protezione"}
     for r in sim["risultati"]:
         assert len(r["points"]) == 12
         assert r["start_value"] <= sim["capitale"] + 1e-6

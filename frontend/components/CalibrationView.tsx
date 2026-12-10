@@ -131,6 +131,8 @@ export function CalibrationView() {
                 results={r.simulazione.risultati}
                 capital={r.simulazione.capitale}
                 best={c.best_signal}
+                signalLabels={Object.fromEntries((c.signals ?? []).map((g) => [g.key, g.label]))}
+                ruleLabels={r.simulazione.regole_vendita}
               />
             </>
           ) : (

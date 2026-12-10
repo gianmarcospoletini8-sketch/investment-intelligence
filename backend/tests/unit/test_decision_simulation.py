@@ -4,6 +4,7 @@ import pytest
 
 from iip.engines.decision.simulation import (
     COMMISSION_MIN,
+    ExitRule,
     simulate_buy_and_hold,
     simulate_signal,
 )
@@ -91,3 +92,51 @@ def test_drawdown() -> None:
 
 def test_buy_and_hold_without_prices_is_none() -> None:
     assert simulate_buy_and_hold("i", "I", _months(3), {"A": 1.0}, {}, {}) is None
+
+
+def test_signal_off_sells_when_flagged_and_counts_holding() -> None:
+    d = _months(10)
+    lv = _flat(["A"], d)
+    r = simulate_signal(
+        "x",
+        "X",
+        d,
+        {d[0]: {"A"}},
+        lv,
+        lv,
+        exit_rule=ExitRule.SIGNAL_OFF,
+        exits={d[4]: {"A"}},
+        buy_signal="ciclo",
+    )
+    assert r.trades == 2
+    assert r.avg_hold_months == 4
+    assert r.exit_rule == "segnale_spento" and r.buy_signal == "ciclo"
+    assert r.points[5].cash_share == pytest.approx(1.0)
+
+
+def test_signal_off_without_flag_holds_beyond_12_months() -> None:
+    d = _months(20)
+    lv = _flat(["A"], d)
+    r = simulate_signal("x", "X", d, {d[0]: {"A"}}, lv, lv, exit_rule=ExitRule.SIGNAL_OFF)
+    assert r.trades == 1
+    assert r.avg_hold_months == 19  # ancora aperto alla fine
+
+
+def test_no_rebuy_in_the_month_of_the_exit() -> None:
+    d = _months(3)
+    lv = _flat(["A"], d)
+    sig = {x: {"A"} for x in d}
+    r = simulate_signal(
+        "x", "X", d, sig, lv, lv, exit_rule=ExitRule.ABOVE_BULL, exits={d[1]: {"A"}}
+    )
+    # mese 0 compra, mese 1 vende (e non ricompra), mese 2 ricompra
+    assert r.trades == 3
+
+
+def test_trailing_stop_sells_after_25_percent_drop_from_peak() -> None:
+    d = _months(6)
+    path = [100.0, 130.0, 110.0, 97.0, 120.0, 120.0]  # 97 = -25,4% da 130
+    lv = {"A": dict(zip(d, path, strict=True))}
+    r = simulate_signal("x", "X", d, {d[0]: {"A"}}, lv, lv, exit_rule=ExitRule.TRAILING)
+    assert r.trades == 2
+    assert r.avg_hold_months == 3

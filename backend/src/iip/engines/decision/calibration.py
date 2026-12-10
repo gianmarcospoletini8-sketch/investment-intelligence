@@ -58,6 +58,7 @@ class Observation(BaseModel):
     momentum: float | None = None  # andamento 12-1
     above_sma200: float | None = None  # prezzo / media a 200 giorni - 1
     quality_score: float | None = None  # pilastro qualita' 0-100
+    zone: str | None = None  # zona della scheda (judge.Zone), per le regole di vendita
 
 
 class Outcome(BaseModel):
@@ -283,7 +284,42 @@ def _rank(value: float, past: Sequence[float]) -> float:
 def signal_flags(obs: Sequence[Observation]) -> dict[str, list[bool | None]]:
     """Per ogni segnale e osservazione: True/False, o None se non calcolabile. Usa solo
     osservazioni dello stesso titolo a date precedenti (o uguali)."""
+    return _signal_state(obs)[0]
+
+
+# Regole "il segnale si spegne": con un margine rispetto all'acquisto, per non comprare e
+# vendere di continuo intorno alla soglia.
+EXIT_PERCENTILE = 0.5  # storia: rendimento degli utili tornato nella meta' bassa della storia
+EXIT_CYCLE_YIELD = 0.04  # ciclo: prezzo oltre circa 25 volte gli utili medi (acquisto a 17)
+EXIT_ZONES_DCF = {"prezzo_pieno", "sopra_bull"}  # DCF: prezzo sopra il valore Base
+ABOVE_BULL = "sopra_bull"
+
+
+def exit_flags(obs: Sequence[Observation]) -> dict[str, list[bool | None]]:
+    """Per ogni segnale: True se a quella data il segnale "si e' spento" (vendere), False se
+    no, None se non si sa (si tiene). Solo dati noti alla data."""
+    _, rank, cyc = _signal_state(obs)
+    out: dict[str, list[bool | None]] = {k: [None] * len(obs) for k in SIGNALS}
+    for i, (o, r, c) in enumerate(zip(obs, rank, cyc, strict=True)):
+        out["dcf"][i] = None if o.zone is None else o.zone in EXIT_ZONES_DCF
+        out["storia"][i] = None if r is None else r < EXIT_PERCENTILE
+        out["ciclo"][i] = None if c is None else c < EXIT_CYCLE_YIELD
+        if o.momentum is not None and o.above_sma200 is not None:
+            out["qualita_andamento"][i] = o.momentum < 0 or o.above_sma200 < 0
+    return out
+
+
+def above_bull_flags(obs: Sequence[Observation]) -> list[bool | None]:
+    return [None if o.zone is None else o.zone == ABOVE_BULL for o in obs]
+
+
+def _signal_state(
+    obs: Sequence[Observation],
+) -> tuple[dict[str, list[bool | None]], list[float | None], list[float | None]]:
+    """Segnali di acquisto, percentile di convenienza (storia) e utili medi / prezzo (ciclo)."""
     flags: dict[str, list[bool | None]] = {k: [None] * len(obs) for k in SIGNALS}
+    rank: list[float | None] = [None] * len(obs)
+    cyc: list[float | None] = [None] * len(obs)
     by_inst: dict[str, list[int]] = defaultdict(list)
     for i, o in enumerate(obs):
         by_inst[o.instrument].append(i)
@@ -311,7 +347,9 @@ def signal_flags(obs: Sequence[Observation]) -> dict[str, list[bool | None]]:
             if fy is not None and len(fys) >= HISTORY_MIN:
                 ranks.append(_rank(fy, fys))
             if ranks:
-                flags["storia"][i] = statistics.fmean(ranks) >= CHEAP_PERCENTILE and _ok_quality(o)
+                r = statistics.fmean(ranks)
+                rank[i] = r
+                flags["storia"][i] = r >= CHEAP_PERCENTILE and _ok_quality(o)
             if ey is not None:
                 eys.append(ey)
             if fy is not None:
@@ -321,8 +359,9 @@ def signal_flags(obs: Sequence[Observation]) -> dict[str, list[bool | None]]:
             window = eps[-CYCLE_MAX:]
             if len(window) >= CYCLE_MIN and o.price:
                 normal = statistics.fmean(window) / o.price
+                cyc[i] = normal
                 flags["ciclo"][i] = normal >= CYCLE_YIELD and _ok_quality(o)
-    return flags
+    return flags, rank, cyc
 
 
 def compare_signals(

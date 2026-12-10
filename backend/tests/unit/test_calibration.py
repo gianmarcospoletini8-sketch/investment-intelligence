@@ -128,3 +128,38 @@ def test_no_stable_signal() -> None:
     c = calibrate(obs)
     assert c.best_signal is None
     assert any("Nessun segnale" in f for f in c.findings)
+
+
+def test_exit_flags_follow_zone_and_momentum() -> None:
+    from datetime import date as _d
+
+    from iip.engines.decision.calibration import Observation, above_bull_flags, exit_flags
+    from iip.engines.decision.plan import Action
+
+    def ob(zone: str | None, mom: float | None) -> Observation:
+        return Observation(
+            as_of=_d(2020, 1, 31),
+            instrument="A",
+            action=Action.NO,
+            distance_to_entry=0.5,
+            quality="alta",
+            confidence="alta",
+            judgment="x",
+            fwd_return=None,
+            fwd_excess=None,
+            zone=zone,
+            momentum=mom,
+            above_sma200=0.1 if mom is not None else None,
+        )
+
+    obs = [
+        ob("prezzo_pieno", 0.1),
+        ob("sopra_bull", -0.1),
+        ob("zona_ingresso", None),
+        ob(None, None),
+    ]
+    f = exit_flags(obs)
+    assert f["dcf"] == [True, True, False, None]
+    assert f["qualita_andamento"] == [False, True, None, None]
+    assert f["ciclo"] == [None] * 4  # serve la storia degli utili
+    assert above_bull_flags(obs) == [False, True, False, None]

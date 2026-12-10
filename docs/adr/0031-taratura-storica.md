@@ -82,3 +82,25 @@ tenuti (solo i titoli con un prezzo alla prima data, pesi
 riscalati). Per ognuno: valore finale, rendimento totale e annuo, calo massimo a fine mese,
 operazioni, costi e liquidita' media. La watchlist di oggi esclude i titoli usciti dal
 listino: il passato risulta piu' favorevole del vero.
+
+## Aggiornamento: regole di vendita a confronto (simulazione 2.0)
+
+Vendere sempre dopo 12 mesi misura i segnali, ma non e' una regola da portafoglio vero. Per
+ogni segnale di acquisto la simulazione prova ora quattro regole di vendita, con gli stessi
+acquisti e costi:
+
+- **dopo 12 mesi** (come prima);
+- **il segnale si spegne**, con un margine rispetto all'acquisto per non comprare e vendere
+  di continuo: DCF = prezzo sopra il valore Base (zona prezzo pieno o sopra il Bull); storia =
+  convenienza tornata sotto la mediana della propria storia (acquisto dall'80esimo
+  percentile); ciclo = utili medi sotto il 4% del prezzo, cioe' oltre circa 25 volte (acquisto
+  da 17 volte); qualita' e andamento = andamento 12-1 negativo o prezzo sotto la media a 200
+  giorni;
+- **sopra il valore Bull** del DCF (zona della scheda);
+- **protezione**: -25% dal massimo di fine mese raggiunto da quando il titolo e' in
+  portafoglio.
+
+Un dato mancante non fa vendere. Nel mese della vendita il titolo non si ricompra. Si
+aggiunge il possesso medio in mesi (posizioni ancora aperte contate fino alla fine). La pagina
+mostra per il segnale scelto le quattro regole con gli indici, e una tabella con tutte le 16
+combinazioni (rendimento annualizzato e calo massimo).

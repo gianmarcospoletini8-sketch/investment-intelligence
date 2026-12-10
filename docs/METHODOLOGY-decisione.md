@@ -222,3 +222,11 @@ mostra il grafico del valore nel tempo e, per ognuno, rendimento annuo, calo mas
 liquidita' media. Il segnale che resta spesso in liquidita' perde contro l'indice anche se i
 suoi acquisti sono buoni: la tabella lo mostra con la colonna "Liquidita' media".
 
+### Regole di vendita
+
+La simulazione prova per ogni segnale quattro regole di vendita: dopo 12 mesi; quando il
+segnale si spegne, con un margine (ciclo: oltre circa 25 volte gli utili medi, acquisto a
+17); quando il prezzo supera il valore Bull; a -25% dal massimo raggiunto dopo l'acquisto.
+Per ogni combinazione: rendimento annualizzato, calo massimo e possesso medio. La regola
+migliore si sceglie guardando insieme rendimento e calo massimo, non solo il primo.
+
