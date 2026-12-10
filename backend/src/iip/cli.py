@@ -411,6 +411,8 @@ def main(argv: list[str] | None = None) -> int:
                     args.anni,
                     settings.equity_risk_premium,
                     lambda i, n: print(f"\r{i}/{n} fine mese", end="", file=sys.stderr),  # noqa: T201
+                    settings.paper_benchmark,
+                    settings.paper_capital_eur,
                 )
         finally:
             engine.dispose()

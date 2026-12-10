@@ -58,3 +58,25 @@ nella seconda meta' del periodo. Il migliore e' il segnale con almeno 30 esiti, 
 media di tutte le schede in entrambe le meta' e con il risultato piu' alto; se nessuno lo e',
 nessuno viene scelto. Il periodo predefinito passa a 10 anni. Il piano d'azione (ADR 0030)
 cambia solo dopo aver visto i risultati reali, con un'altra PR.
+
+## Aggiornamento: simulazione con 10.000 euro
+
+Le medie a 12 mesi non dicono quanto avrebbe reso un portafoglio vero (la liquidita' ferma,
+i costi, le sovrapposizioni). La taratura ora simula anche un portafoglio da
+`IIP_PAPER_CAPITAL_EUR` (10.000 euro) per ogni segnale (`engines/decision/simulation.py`):
+
+- si parte tutto in liquidita', che non rende nulla;
+- a ogni fine mese, per ogni titolo con il segnale attivo, si compra il 2,5% del valore del
+  portafoglio (un quarto della posizione massima), fino al 10% per titolo e finche' c'e'
+  liquidita'; acquisti sotto 10 euro non si fanno;
+- l'ordine si esegue al livello di 3 giorni dopo (la seduta successiva, non il prezzo gia'
+  visto); ogni acquisto si rivende dopo 12 mesi;
+- commissione 0,10% con minimo 2,50 euro per ordine; niente tasse;
+- tutto in euro con il cambio BCE del giorno, rendimento totale (dividendi reinvestiti);
+  un mese senza prezzo tiene l'ultimo valore noto.
+
+Confronti: l'indice `IIP_PAPER_BENCHMARK` (60% SPY + 40% EXSA) e la watchlist a pesi
+uguali, comprati all'inizio e tenuti (solo i titoli con un prezzo alla prima data, pesi
+riscalati). Per ognuno: valore finale, rendimento totale e annuo, calo massimo a fine mese,
+operazioni, costi e liquidita' media. La watchlist di oggi esclude i titoli usciti dal
+listino: il passato risulta piu' favorevole del vero.

@@ -1,0 +1,93 @@
+from datetime import date
+
+import pytest
+
+from iip.engines.decision.simulation import (
+    COMMISSION_MIN,
+    simulate_buy_and_hold,
+    simulate_signal,
+)
+
+
+def _months(n: int) -> list[date]:
+    out = []
+    y, m = 2020, 1
+    for _ in range(n):
+        out.append(date(y, m, 28))
+        m += 1
+        if m == 13:
+            y, m = y + 1, 1
+    return out
+
+
+def _flat(ids: list[str], dates: list[date], level: float = 100.0) -> dict[str, dict[date, float]]:
+    return {i: dict.fromkeys(dates, level) for i in ids}
+
+
+def test_no_signal_keeps_cash() -> None:
+    d = _months(24)
+    lv = _flat(["A"], d)
+    r = simulate_signal("x", "X", d, {}, lv, lv)
+    assert r.end_value == pytest.approx(10_000)
+    assert r.trades == 0 and r.costs_eur == 0
+    assert r.avg_cash_share == pytest.approx(1.0)
+    assert r.max_drawdown == 0
+
+
+def test_tranches_capped_at_max_weight_and_sold_after_12_months() -> None:
+    d = _months(30)
+    lv = _flat(["A"], d)
+    sig = {x: {"A"} for x in d}  # segnale sempre attivo
+    r = simulate_signal("x", "X", d, sig, lv, lv)
+    # al massimo 10%: quattro tranche da 2,5% poi stop, fino alle vendite dopo 12 mesi
+    first_year = r.points[11]
+    assert first_year.cash_share == pytest.approx(0.90, abs=0.002)
+    # costi: minimo 2,50 euro per ordine (tranche da ~250 euro)
+    assert r.costs_eur == pytest.approx(r.trades * COMMISSION_MIN)
+    # prezzo fermo: si perdono solo le commissioni
+    assert r.end_value == pytest.approx(10_000 - r.costs_eur)
+    sells = r.trades - 4  # ogni vendita libera spazio per un nuovo acquisto
+    assert sells > 0
+
+
+def test_gain_follows_price_and_execution_is_next_session() -> None:
+    d = _months(14)
+    mark = {"A": {x: 100.0 + 10 * k for k, x in enumerate(d)}}
+    exe = {"A": {x: 105.0 + 10 * k for k, x in enumerate(d)}}  # qualche giorno dopo
+    r = simulate_signal("x", "X", d, {d[0]: {"A"}}, exe, mark)
+    # 250 euro comprati a 105, rivenduti a 225 dopo 12 mesi
+    bought_qty = (250 - COMMISSION_MIN) / 105
+    proceeds = bought_qty * exe["A"][d[12]]
+    assert r.points[12].value == pytest.approx(10_000 - 250 + proceeds - COMMISSION_MIN)
+    assert r.trades == 2
+
+
+def test_missing_price_carries_last_value() -> None:
+    d = _months(4)
+    lv = {"A": {d[0]: 100.0, d[1]: 100.0, d[3]: 100.0}}  # buco al terzo mese
+    r = simulate_signal("x", "X", d, {d[0]: {"A"}}, lv, lv)
+    assert r.points[2].value == pytest.approx(r.points[1].value)
+
+
+def test_buy_and_hold_rescales_available_weights() -> None:
+    d = _months(13)
+    lv = {"A": {x: 100.0 * (1.1**k) for k, x in enumerate(d)}}
+    r = simulate_buy_and_hold("i", "I", d, {"A": 0.6, "B": 0.4}, lv, lv)
+    assert r is not None
+    assert r.trades == 1  # B senza prezzi: tutto su A
+    assert r.end_value == pytest.approx((10_000 - 10) * 1.1**12)
+    assert r.annual_return is not None and r.annual_return > 1
+    assert r.avg_cash_share == 0
+
+
+def test_drawdown() -> None:
+    d = _months(13)
+    path = [100, 120, 60, 90] + [90] * 9
+    lv = {"A": dict(zip(d, map(float, path), strict=True))}
+    r = simulate_buy_and_hold("i", "I", d, {"A": 1.0}, lv, lv)
+    assert r is not None
+    assert r.max_drawdown == pytest.approx(-0.5)
+
+
+def test_buy_and_hold_without_prices_is_none() -> None:
+    assert simulate_buy_and_hold("i", "I", _months(3), {"A": 1.0}, {}, {}) is None

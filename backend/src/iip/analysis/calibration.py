@@ -26,12 +26,26 @@ from iip.analysis.screener import default_universe
 from iip.analysis.series import load_series
 from iip.core.watchlist import Watchlist
 from iip.db.repository import Repository
-from iip.engines.decision.calibration import CALIBRATION_VERSION, Observation, calibrate
+from iip.engines.decision.calibration import (
+    CALIBRATION_VERSION,
+    SIGNALS,
+    Observation,
+    calibrate,
+    signal_flags,
+)
 from iip.engines.decision.plan import plan_from_card
+from iip.engines.decision.simulation import (
+    SIM_VERSION,
+    EurLevels,
+    SimResult,
+    simulate_buy_and_hold,
+    simulate_signal,
+)
 from iip.engines.series.returns import ReturnKind
 
 MODEL = "taratura"
 HORIZON_DAYS = 365
+EXEC_LAG_DAYS = 3  # gli ordini decisi a fine mese si eseguono ai prezzi di qualche giorno dopo
 MAX_YEARS = 10
 DISCLAIMER = (
     "La taratura rigioca regole meccaniche sul passato con l'universo di oggi: indica se le "
@@ -77,17 +91,106 @@ def forward_return(levels: Levels, d: date, days: int = HORIZON_DAYS) -> float |
     return b / a - 1
 
 
-def _levels(repo: Repository, wl: Watchlist, iid: str | None, as_of: datetime) -> Levels:
+def _levels_ccy(
+    repo: Repository, wl: Watchlist, iid: str | None, as_of: datetime
+) -> tuple[Levels, str | None]:
     if not iid:
-        return []
+        return [], None
     item = wl.instrument(iid)
     if item is None:
-        return []
+        return [], None
     try:
         series, _ = load_series(repo, iid, list(item.sources), as_of, MAX_YEARS + 1)
-        return series.levels(ReturnKind.TOTAL)
+        return series.levels(ReturnKind.TOTAL), series.currency
     except ValueError:
-        return []
+        return [], None
+
+
+def _levels(repo: Repository, wl: Watchlist, iid: str | None, as_of: datetime) -> Levels:
+    return _levels_ccy(repo, wl, iid, as_of)[0]
+
+
+def _fx_levels(repo: Repository, currency: str, as_of: datetime) -> Levels:
+    """Euro per unita' di valuta, cambio BCE di ogni giorno noto a ``as_of``."""
+    facts = repo.subject_facts_as_of(f"FX:EUR/{currency}", ["ecb_reference_rate"], as_of)
+    by_day = {f.period.end: 1 / float(f.value) for f in facts if float(f.value) > 0}
+    return sorted(by_day.items())
+
+
+def _eur_levels(
+    levels: Levels, fx: Levels | None, dates: list[date], lag: int
+) -> dict[date, float]:
+    """Livello in euro a ``d + lag`` giorni per ogni data (solo dove prezzo e cambio ci
+    sono e la serie copre davvero quel giorno)."""
+    out: dict[date, float] = {}
+    if not levels:
+        return out
+    for d in dates:
+        when = d + timedelta(days=lag)
+        if when > levels[-1][0] or d < levels[0][0]:
+            continue
+        lv = level_on(levels, when)
+        rate = 1.0 if fx is None else level_on(fx, when)
+        if lv is not None and rate is not None and lv > 0:
+            out[d] = lv * rate
+    return out
+
+
+def simulations(
+    obs: list[Observation],
+    dates: list[date],
+    series: dict[str, tuple[Levels, str | None]],
+    fx: dict[str, Levels],
+    benchmark: dict[str, float],
+    capital: float,
+) -> list[SimResult]:
+    """Portafoglio da ``capital`` euro per ogni segnale, l'indice e la watchlist a pesi uguali."""
+
+    def conv(lag: int) -> EurLevels:
+        out: dict[str, dict[date, float]] = {}
+        for iid, (lv, ccy) in series.items():
+            if ccy is None:
+                continue
+            rate = None if ccy == "EUR" else fx.get(ccy)
+            if ccy != "EUR" and not rate:
+                continue
+            out[iid] = _eur_levels(lv, rate, dates, lag)
+        return out
+
+    exec_lv, mark_lv = conv(EXEC_LAG_DAYS), conv(0)
+    # l'ultimo fine mese non ha ancora i prezzi di esecuzione: si valuta soltanto
+    flags = signal_flags(obs)
+    out: list[SimResult] = []
+    for key, (label, _rule) in SIGNALS.items():
+        signals: dict[date, set[str]] = {}
+        for o, f in zip(obs, flags[key], strict=True):
+            if f:
+                signals.setdefault(o.as_of, set()).add(o.instrument)
+        out.append(simulate_signal(key, label, dates, signals, exec_lv, mark_lv, capital))
+    idx = simulate_buy_and_hold(
+        "indice",
+        "Indice (" + " + ".join(f"{w * 100:.0f}% {k}" for k, w in benchmark.items()) + ")",
+        dates,
+        benchmark,
+        exec_lv,
+        mark_lv,
+        capital,
+    )
+    if idx is not None:
+        out.append(idx)
+    stocks = {o.instrument for o in obs}
+    eq = simulate_buy_and_hold(
+        "pesi_uguali",
+        "Watchlist a pesi uguali",
+        dates,
+        dict.fromkeys(sorted(stocks), 1.0),
+        exec_lv,
+        mark_lv,
+        capital,
+    )
+    if eq is not None:
+        out.append(eq)
+    return out
 
 
 def run_calibration(
@@ -97,19 +200,26 @@ def run_calibration(
     years: int = 10,
     equity_risk_premium: float = 0.05,
     progress: Callable[[int, int], None] | None = None,
+    benchmark: dict[str, float] | None = None,
+    capital: float = 10_000.0,
 ) -> dict[str, Any]:
     started = now()
     years = max(1, min(years, MAX_YEARS))
     today = now()
     dates = month_ends(today.date(), years)
     ids = default_universe(wl)
-    levels = {iid: _levels(repo, wl, iid, today) for iid in ids}
+    benchmark = benchmark or {"SPY": 0.6, "EXSA": 0.4}
+    series = {iid: _levels_ccy(repo, wl, iid, today) for iid in ids}
+    for bk in benchmark:
+        if bk not in series:
+            series[bk] = _levels_ccy(repo, wl, bk, today)
+    levels = {iid: series[iid][0] for iid in ids}
     bench: dict[str, Levels] = {}
     for iid in ids:
         item = wl.instrument(iid)
         b = item.benchmark if item is not None else None
         if b and b not in bench:
-            bench[b] = _levels(repo, wl, b, today)
+            bench[b] = series[b][0] if b in series else _levels(repo, wl, b, today)
     obs: list[Observation] = []
     errors: list[str] = []
     for i, as_of in enumerate(dates):
@@ -154,12 +264,20 @@ def run_calibration(
     if progress is not None:
         progress(len(dates), len(dates))
     cal = calibrate(obs)
+    currencies = {c for _, c in series.values() if c and c != "EUR"}
+    fx = {c: _fx_levels(repo, c, today) for c in sorted(currencies)}
+    sims = simulations(obs, [x.date() for x in dates], series, fx, benchmark, capital)
     result: dict[str, Any] = {
         "creata": today.isoformat(),
         "anni": years,
         "erp": equity_risk_premium,
         "riepilogo": cal.model_dump(mode="json"),
         "osservazioni": [o.model_dump(mode="json") for o in obs],
+        "simulazione": {
+            "capitale": capital,
+            "versione": SIM_VERSION,
+            "risultati": [r.model_dump(mode="json") for r in sims],
+        },
         "errori": errors,
         "avvertenza": DISCLAIMER,
         "versione": CALIBRATION_VERSION,
