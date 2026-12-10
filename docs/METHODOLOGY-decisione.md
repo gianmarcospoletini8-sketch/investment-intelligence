@@ -209,3 +209,16 @@ prove.
   obiettivo.
 - Banche e assicurazioni non hanno un DCF sui ricavi adatto: si usano i multipli.
 - Poche revisioni non dicono se si decide bene: un esito a 3 mesi e' quasi tutto rumore.
+
+### Simulazione con 10.000 euro
+
+Ogni segnale guida un portafoglio da 10.000 euro che parte in liquidita': a fine mese compra
+il 2,5% del portafoglio per ogni titolo segnalato (massimo 10% per titolo), esegue al prezzo
+di qualche giorno dopo, rivende dopo 12 mesi, paga 0,10% (minimo 2,50 euro) per ordine. Tutto
+in euro (cambio BCE), dividendi reinvestiti, niente tasse. Si confronta, separatamente, con
+S&P 500 (ETF SPY) e FTSE All-World (ETF VWRL) e con la watchlist a pesi uguali, comprati
+all'inizio e tenuti. La pagina Taratura
+mostra il grafico del valore nel tempo e, per ognuno, rendimento annuo, calo massimo, costi e
+liquidita' media. Il segnale che resta spesso in liquidita' perde contro l'indice anche se i
+suoi acquisti sono buoni: la tabella lo mostra con la colonna "Liquidita' media".
+

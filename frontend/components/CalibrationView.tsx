@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { ErrorNote, Tile, useLoad } from "@/components/bits";
+import { SimulationView } from "@/components/SimulationView";
 import type { CalibrationOutcome } from "@/lib/api";
 import { api } from "@/lib/api";
-import { dateTime, num, pct } from "@/lib/format";
+import { amount, dateTime, num, pct } from "@/lib/format";
 
 const ACTIONS = ["Compra a scaglioni", "Verifica", "Non comprare", "Non valutabile"];
 
@@ -122,6 +123,21 @@ export function CalibrationView() {
               sub={`10% dei casi piu' vicini: ${signed(c.distance_quantiles.p10, 0)}`}
             />
           </div>
+
+          {r.simulazione?.risultati.length ? (
+            <>
+              <h3>Simulazione: {amount(r.simulazione.capitale, "EUR")} che seguono i segnali</h3>
+              <SimulationView
+                results={r.simulazione.risultati}
+                capital={r.simulazione.capitale}
+                best={c.best_signal}
+              />
+            </>
+          ) : (
+            <p className="small muted">
+              La simulazione con {amount(10_000, "EUR")} compare dopo una nuova taratura.
+            </p>
+          )}
 
           {c.signals?.length ? (
             <>

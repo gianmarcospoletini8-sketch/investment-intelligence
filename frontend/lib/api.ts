@@ -1120,11 +1120,32 @@ export interface CalibrationSignal {
   usable: number;
 }
 
+export interface SimPoint {
+  as_of: string;
+  value: number;
+  cash_share: number;
+}
+
+export interface SimResult {
+  key: string;
+  label: string;
+  start_value: number;
+  end_value: number;
+  total_return: number;
+  annual_return: number | null;
+  max_drawdown: number;
+  trades: number;
+  costs_eur: number;
+  avg_cash_share: number;
+  points: SimPoint[];
+}
+
 export interface CalibrationResult {
   creata: string;
   anni: number;
   erp: number;
   riepilogo: CalibrationSummary;
+  simulazione?: { capitale: number; versione: string; risultati: SimResult[] };
   errori: string[];
   avvertenza: string;
   calc_run_id: number;

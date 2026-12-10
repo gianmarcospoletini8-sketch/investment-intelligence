@@ -844,7 +844,14 @@ def _run_calibration_background(settings: Settings, wl: Watchlist, years: int) -
     try:
         with sessionmaker(_engine(settings.database_url))() as s, s.begin():
             calibration.run_calibration(
-                Repository(s), wl, now, years, settings.equity_risk_premium, progress
+                Repository(s),
+                wl,
+                now,
+                years,
+                settings.equity_risk_premium,
+                progress,
+                None,
+                settings.paper_capital_eur,
             )
         _calibration_state["errore"] = None
     except Exception as exc:  # l'errore si mostra nella pagina

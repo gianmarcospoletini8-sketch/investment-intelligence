@@ -30,6 +30,12 @@ def test_calibration_rolls_back_and_saves_one_run(screened: Repository) -> None:
     assert {o["instrument"] for o in out["osservazioni"]} <= {"EXMPL", "NOSUB"}
     assert c["observations"] == len(out["osservazioni"])
     assert len(c["what_if"]) == 5
+    sim = out["simulazione"]
+    keys = [r["key"] for r in sim["risultati"]]
+    assert keys[:4] == ["dcf", "storia", "ciclo", "qualita_andamento"]
+    for r in sim["risultati"]:
+        assert len(r["points"]) == 12
+        assert r["start_value"] <= sim["capitale"] + 1e-6
     # una sola riga nuova in calc_run (la taratura), nessuna scheda salvata
     runs_after = screened.s.scalar(select(func.count()).select_from(CalcRun))
     assert runs_after == runs_before + 1

@@ -42,7 +42,7 @@ DISCLAIMER = (
 def default_universe(wl: Watchlist, spec: StudySpec) -> list[str]:
     """Titoli della watchlist esclusi indici ed ETF usati come benchmark."""
     benchmarks = {i.benchmark for i in wl.instruments if i.benchmark} | {spec.benchmark}
-    return [i.id for i in wl.instruments if i.id not in benchmarks]
+    return [i.id for i in wl.instruments if i.id not in benchmarks and not i.riferimento]
 
 
 def _listing_ids(item: WatchedInstrument | None) -> set[str]:
