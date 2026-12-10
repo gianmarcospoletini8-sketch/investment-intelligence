@@ -35,7 +35,7 @@ export function SimulationView({
     return {
       type: "scatter",
       mode: "lines",
-      name: r.label,
+      name: `${r.label} (${signed(r.annual_return)} l'anno)`,
       x: r.points.map((p) => p.as_of),
       y: r.points.map((p) => p.value),
       line: { color: st.color, width: st.width, dash: st.dash },
@@ -72,7 +72,9 @@ export function SimulationView({
             <th>Portafoglio</th>
             <th style={{ textAlign: "right" }}>Valore finale</th>
             <th style={{ textAlign: "right" }}>Rendimento totale</th>
-            <th style={{ textAlign: "right" }}>All'anno</th>
+            <th style={{ textAlign: "right" }} title="Rendimento composto medio per anno (CAGR), costi inclusi">
+              Rendimento annualizzato
+            </th>
             <th style={{ textAlign: "right" }} title="Perdita massima dal punto piu' alto, a fine mese">
               Calo massimo
             </th>
