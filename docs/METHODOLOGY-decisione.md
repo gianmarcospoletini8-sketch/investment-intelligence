@@ -152,7 +152,28 @@ titolo con il benchmark nello stesso periodo:
 
 Entro 2 punti l'esito e' neutro. Nulla si modifica: le correzioni sono nuove righe.
 
-## 11. Limiti
+## 11. Azione e scaglioni (ADR 0030)
+
+Dalla scheda la piattaforma ricava un'azione, con regole fisse:
+
+| Azione | Quando |
+|---|---|
+| Non valutabile | scheda non valutabile o senza prezzo di ingresso |
+| Vendi o riduci | solo se il titolo e' nel portafoglio simulato e il prezzo e' sopra il Bull, oppure la qualita' e' bassa e il prezzo e' sopra il Base |
+| Compra a scaglioni | prezzo al prezzo di ingresso o sotto, qualita' non bassa, confidenza non bassa |
+| Verifica | prezzo sotto l'ingresso ma qualita' o confidenza basse, oppure prezzo entro il 10% sopra l'ingresso |
+| Non comprare | tutti gli altri casi |
+
+La posizione prevista (sezione 8) si compra in tre scaglioni dal prezzo di ingresso I:
+da I a I - 10% il 30%, da I - 10% a I - 20% il 30%, sotto I - 20% il 40%. Uno scaglione e'
+raggiunto quando il prezzo e' al suo limite superiore o sotto. Esempio con I = 100: 30% fra
+100 e 90, 30% fra 90 e 80, 40% sotto 80.
+
+Il commento AI riceve azione e scaglioni come evidenze: puo' confermare l'azione o sceglierne
+una piu' prudente, mai una piu' aggressiva (un controllo la riporta a quella della
+piattaforma e lo segnala).
+
+## 12. Limiti
 - I punteggi sono relativi alla watchlist: con pochi titoli per settore il confronto e'
   fragile e la scheda dice con chi e' stato fatto.
 - Il valore dipende dalle ipotesi degli scenari: e' un punto di partenza, non un prezzo

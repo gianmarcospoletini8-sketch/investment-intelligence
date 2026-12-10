@@ -37,6 +37,7 @@ from iip.engines.decision.judge import (
     evaluate,
 )
 from iip.engines.decision.metrics import RiskMetrics, risk_metrics
+from iip.engines.decision.plan import plan_from_card
 from iip.engines.quant.factors import ScoreRow, cross_sectional_scores
 from iip.engines.screener.evaluate import Snapshot, compute_scores
 from iip.engines.series.returns import ReturnKind
@@ -393,6 +394,7 @@ def _snapshot_json(r: DecisionSnapshotRow) -> dict[str, Any]:
     card = dict(r.card)
     card["snapshot_id"] = r.id
     card["as_of"] = r.as_of.isoformat()
+    card["piano"] = plan_from_card(card).model_dump(mode="json")
     return card
 
 

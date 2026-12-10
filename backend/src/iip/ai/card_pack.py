@@ -16,8 +16,9 @@ from typing import Any
 from iip.ai.evidence import Evidence, EvidencePack, Kind, _it, category_of, fmt
 from iip.ai.schema import LEVELS, Livello
 from iip.core.provenance import Nature
+from iip.engines.decision.plan import plan_from_card
 
-CARD_PACK_VERSION = "1"
+CARD_PACK_VERSION = "2"  # 2: azione e scaglioni del piano
 PRICE_BUCKET = 0.02  # il commento si rifa' se il prezzo si muove di circa il 2%
 
 # fatto della scheda -> (descrizione, tipo)
@@ -90,6 +91,50 @@ class _B:
 
 def _ceiling(level: str | None) -> Livello:
     return level if level in LEVELS else "bassa"
+
+
+def _money(x: float, ccy: str) -> str:
+    return fmt(x, Kind.MONEY, ccy)
+
+
+def _plan_evidence(b: _B, card: dict[str, Any], src: str) -> None:
+    """Azione del modello e scaglioni di acquisto (regole fisse della piattaforma)."""
+    plan = plan_from_card(card)
+    b.add(
+        "azione_modello",
+        "Azione secondo le regole della piattaforma",
+        None,
+        Kind.TEXT,
+        Nature.DERIVED,
+        src,
+        text=plan.label,
+    )
+    for i, r in enumerate(plan.reasons):
+        b.add(
+            f"azione_motivo.{i}",
+            "Motivo dell'azione",
+            None,
+            Kind.TEXT,
+            Nature.DERIVED,
+            src,
+            text=r,
+        )
+    for t in plan.tranches:
+        band = (
+            f"da {_money(t.top, plan.currency)} a {_money(t.bottom, plan.currency)}"
+            if t.bottom is not None
+            else f"sotto {_money(t.top, plan.currency)}"
+        )
+        state = "raggiunto" if t.reached else "non raggiunto"
+        b.add(
+            f"scaglione.{t.n}",
+            f"Scaglione di acquisto {t.n} (prezzo, quota della posizione prevista, stato)",
+            None,
+            Kind.TEXT,
+            Nature.ASSUMPTION,
+            src,
+            text=f"{band}: {_it(t.share * 100, 0)}% della posizione, {state}",
+        )
 
 
 def build_card_pack(card: dict[str, Any], calc_run_id: int) -> EvidencePack:
@@ -209,6 +254,7 @@ def build_card_pack(card: dict[str, Any], calc_run_id: int) -> EvidencePack:
         src,
         text=card.get("judgment", ""),
     )
+    _plan_evidence(b, card, src)
     for key, short, label in PILLARS:
         p = card.get(key) or {}
         score = p.get("score")
@@ -306,6 +352,8 @@ def material_fingerprint(card: dict[str, Any]) -> str:
         "method": card.get("method"),
         "values": {k: _rounded(v) for k, v in (card.get("values") or {}).items()},
         "entry": _rounded(card.get("entry_price")),
+        "action": plan_from_card(card).action.value,
+        "tranches": [t.reached for t in plan_from_card(card).tranches],
         "facts": {k: _rounded(v) for k, v in sorted((card.get("facts") or {}).items())},
         "price_bucket": bucket,
     }

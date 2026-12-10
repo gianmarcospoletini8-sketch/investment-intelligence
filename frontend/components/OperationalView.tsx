@@ -7,6 +7,7 @@ import type { AlertEntry, BuyAnswers, BuyCheck, CheckItem, OperationalRow, Sizin
 import { api } from "@/lib/api";
 import { dateTime, money, num, pct } from "@/lib/format";
 import { OUTCOME_MARK, STATE_MARK, parseNumber } from "@/lib/operational";
+import { ActionBadge, TrancheList } from "@/components/PlanView";
 
 function eur(x: number | null | undefined, decimals = 0): string {
   const s = num(x, decimals);
@@ -83,6 +84,12 @@ export function OperationalTable({ rows, onChange }: { rows: OperationalRow[]; o
         <thead>
           <tr>
             <th>Titolo</th>
+            <th title="Regole fisse della piattaforma: compra a scaglioni, verifica, non comprare, vendi o riduci">
+              Azione
+            </th>
+            <th title="Prezzi a cui comprare ogni parte della posizione (dal prezzo di ingresso che vale)">
+              Scaglioni
+            </th>
             <th>Giudizio</th>
             <th style={{ textAlign: "right" }}>Prezzo</th>
             <th style={{ textAlign: "right" }} title="Base x (1 - margine di sicurezza), dalla scheda">
@@ -105,6 +112,13 @@ export function OperationalTable({ rows, onChange }: { rows: OperationalRow[]; o
               <td>
                 <Link href={`/titolo/${encodeURIComponent(r.id)}`}>{r.id}</Link>
                 <div className="muted">{r.sector ?? ""}</div>
+              </td>
+              <td>
+                <ActionBadge plan={r.piano} />
+                <div className="muted" style={{ maxWidth: 220 }}>{r.piano.reasons.join("; ")}</div>
+              </td>
+              <td>
+                <TrancheList plan={r.piano} compact />
               </td>
               <td>
                 {r.judgment}

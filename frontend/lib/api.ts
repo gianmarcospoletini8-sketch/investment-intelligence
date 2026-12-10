@@ -301,6 +301,7 @@ export interface AiValidation {
   stop_reason: string | null;
   confidence_ceiling: string;
   confidence_reasons: string[];
+  action_capped?: string | null;
 }
 
 export type AiTextOutput = Record<string, Affermazione[] | Affermazione | string>;
@@ -857,6 +858,7 @@ export interface DecisionCard {
   prezzo_quotazione: number | null;
   ingresso_quotazione: number | null;
   valutazione_calc_run_id: number | null;
+  piano?: BuyPlan;
   snapshot_id?: number;
   as_of?: string;
 }
@@ -1042,6 +1044,30 @@ export interface SizingRules {
   max_sector: number;
 }
 
+export interface Tranche {
+  n: number;
+  top: number;
+  bottom: number | null;
+  share: number;
+  amount_eur: number | null;
+  reached: boolean;
+}
+
+export type PlanAction = "compra" | "verifica" | "non_comprare" | "vendi" | "non_valutabile";
+
+export interface BuyPlan {
+  action: PlanAction;
+  label: string;
+  reasons: string[];
+  entry: number | null;
+  currency: string;
+  tranches: Tranche[];
+  reached_share: number;
+  reached_eur: number | null;
+  position_eur: number | null;
+  version: string;
+}
+
 export interface OperationalRow {
   id: string;
   sector: string | null;
@@ -1065,6 +1091,7 @@ export interface OperationalRow {
   distance_to_entry: number | null;
   momentum_12_1: number | null;
   sizing: Sizing;
+  piano: BuyPlan;
   snapshot_id: number | null;
   scheda_del: string | null;
 }

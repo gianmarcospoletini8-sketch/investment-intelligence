@@ -6,6 +6,7 @@ import Chart, { AXIS, SERIES_1 } from "@/components/Plot";
 import { Tile, Warnings } from "@/components/bits";
 import type { DecisionCard, DecisionHistory, Pillar } from "@/lib/api";
 import { money, num, pct } from "@/lib/format";
+import { ActionBadge, PlanView } from "@/components/PlanView";
 
 const FACT_LABEL: Record<string, [string, "pct" | "x" | "num"]> = {
   roic: ["ROIC", "pct"],
@@ -47,6 +48,7 @@ export function DecisionTable({ cards }: { cards: DecisionCard[] }) {
         <thead>
           <tr>
             <th>Titolo</th>
+            <th title="Regole fisse della piattaforma">Azione</th>
             <th>Giudizio</th>
             <th>Zona</th>
             <th style={{ textAlign: "right" }}>Prezzo</th>
@@ -72,6 +74,7 @@ export function DecisionTable({ cards }: { cards: DecisionCard[] }) {
                 <Link href={`/titolo/${encodeURIComponent(c.id)}`}>{c.id}</Link>
                 <div className="muted">{c.sector ?? ""}</div>
               </td>
+              <td>{c.piano ? <ActionBadge plan={c.piano} /> : "n.d."}</td>
               <td>
                 <JudgmentText c={c} />
                 {c.reasons.length ? <div className="muted">{c.reasons.join("; ")}</div> : null}
@@ -196,6 +199,18 @@ export function DecisionDetail({ c }: { c: DecisionCard }) {
         />
       </div>
       <ValueLadder c={c} />
+      {c.piano ? (
+        <>
+          <h3>Cosa fare</h3>
+          <PlanView plan={c.piano} />
+          {c.valuta_quotazione !== c.currency ? (
+            <p className="small muted">
+              Prezzi nella valuta del bilancio ({c.currency}). In Operativa trovi gli scaglioni nella valuta di borsa,
+              con il tuo prezzo di ingresso e gli importi in euro.
+            </p>
+          ) : null}
+        </>
+      ) : null}
       <div className="tiles" style={{ marginTop: 8 }}>
         <PillarTile name="Qualita'" p={c.quality} help="ROIC, stabilita' dei margini, debito" />
         <PillarTile name="Prezzo" p={c.price_pillar} help="rendimento di utili e cassa, sconto sul DCF, storia" />

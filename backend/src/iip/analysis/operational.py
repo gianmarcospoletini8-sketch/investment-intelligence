@@ -33,6 +33,7 @@ from iip.engines.decision.operational import (
     position_size,
     run_checklist,
 )
+from iip.engines.decision.plan import buy_plan
 
 # (valore per titolo, valore per settore) in euro, dal portafoglio simulato
 Holdings = tuple[dict[str, float], dict[str, float]]
@@ -71,6 +72,8 @@ def _listing(card: dict[str, Any], fallback_currency: str) -> dict[str, Any]:
         "currency": card.get("valuta_quotazione") or fallback_currency,
         "price": price,
         "base": base * ratio if base is not None else None,
+        "bear": values["bear"] * ratio if values.get("bear") is not None else None,
+        "bull": values["bull"] * ratio if values.get("bull") is not None else None,
         "entry": entry,
     }
 
@@ -104,6 +107,19 @@ def _row(
     stock = holdings[0].get(card["id"], 0.0)
     sector = holdings[1].get(card.get("sector") or "", 0.0)
     sizing = position_size(rules, facts.get("calo_peggiore_12m"), price_eur, stock, sector)
+    piano = buy_plan(
+        price=price,
+        entry=entry,
+        bear=lst["bear"],
+        base=lst["base"],
+        bull=lst["bull"],
+        quality=(card.get("quality") or {}).get("level"),
+        confidence=card.get("confidence_level"),
+        evaluable=card["judgment"] != NOT_EVALUABLE,
+        currency=lst["currency"],
+        held_eur=stock,
+        position_eur=sizing.amount_eur,
+    )
     return {
         "id": card["id"],
         "sector": card.get("sector"),
@@ -128,6 +144,7 @@ def _row(
         "distance_to_entry": price / entry - 1 if price and entry else None,
         "momentum_12_1": facts.get("momentum_12_1"),
         "sizing": sizing.model_dump(mode="json"),
+        "piano": piano.model_dump(mode="json"),
         "nel_simulato_eur": stock,
         "settore_nel_simulato_eur": sector,
         "snapshot_id": card.get("snapshot_id"),

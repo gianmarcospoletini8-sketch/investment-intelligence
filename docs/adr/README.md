@@ -31,3 +31,4 @@
 | 0027 | [Avvisi notturni su schede e correlazioni](0027-avvisi-notturni.md) | accettata, Fase 5 |
 | 0028 | [Diario delle decisioni e portafoglio simulato](0028-diario-e-portafoglio-simulato.md) | accettata, Fase 5 |
 | 0029 | [AI per le decisioni: commento, avvocato del diavolo, prova dei modelli](0029-ai-per-le-decisioni.md) | accettata, Fase 5 |
+| 0030 | [Azione e acquisto a scaglioni](0030-azione-e-scaglioni.md) | accettata, Fase 5 |
