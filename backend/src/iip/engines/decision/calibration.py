@@ -34,7 +34,7 @@ from scipy import stats as sps
 
 from iip.engines.decision.plan import ACTION_LABELS, Action
 
-CALIBRATION_VERSION = "1.0"
+CALIBRATION_VERSION = "1.1"  # 1.1: segnali alternativi a confronto
 WHAT_IF_STEPS = (0.0, 0.10, 0.20, 0.30, 0.40)  # ingresso piu' alto di ... (quota)
 
 
@@ -50,6 +50,14 @@ class Observation(BaseModel):
     judgment: str
     fwd_return: float | None  # rendimento totale a 12 mesi (None = non ancora noto)
     fwd_excess: float | None  # meno l'indice di riferimento del titolo
+    # per i segnali alternativi (tutti noti alla data)
+    sector: str | None = None
+    price: float | None = None
+    pe: float | None = None
+    fcf_yield: float | None = None
+    momentum: float | None = None  # andamento 12-1
+    above_sma200: float | None = None  # prezzo / media a 200 giorni - 1
+    quality_score: float | None = None  # pilastro qualita' 0-100
 
 
 class Outcome(BaseModel):
@@ -73,6 +81,24 @@ class WhatIf(BaseModel):
     outcome: Outcome
 
 
+class SignalResult(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    key: str
+    label: str
+    rule: str
+    buys: int
+    share: float
+    months_with_buy: int
+    instruments: int  # titoli diversi con almeno un segnale
+    top_instruments: list[str]  # i titoli con piu' segnali
+    outcome: Outcome
+    first_half_excess: float | None
+    second_half_excess: float | None
+    stable: bool  # meglio di tutte le schede in entrambe le meta' del periodo
+    usable: int  # schede su cui il segnale si poteva calcolare
+
+
 class Calibration(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -91,6 +117,8 @@ class Calibration(BaseModel):
     spearman: float | None
     spearman_p: float | None
     spearman_n: int
+    signals: list[SignalResult] = []
+    best_signal: str | None = None
     findings: list[str]
     version: str = CALIBRATION_VERSION
 
@@ -181,11 +209,12 @@ def calibrate(obs: Sequence[Observation]) -> Calibration:
         if o.distance_to_entry is not None and o.fwd_excess is not None
     ]
     rho = p = None
-    if len(pairs) >= 10:
+    if len(pairs) >= 10 and len({a for a, _ in pairs}) > 1 and len({b for _, b in pairs}) > 1:
         res = sps.spearmanr([a for a, _ in pairs], [b for _, b in pairs])
         rho, p = float(res.statistic), float(res.pvalue)
         if math.isnan(rho):
             rho = p = None
+    signals, best = compare_signals(obs, outcome(evaluable).mean_excess)
     cal = Calibration(
         start=dates[0] if dates else None,
         end=dates[-1] if dates else None,
@@ -202,9 +231,153 @@ def calibrate(obs: Sequence[Observation]) -> Calibration:
         spearman=rho,
         spearman_p=p,
         spearman_n=len(pairs),
+        signals=signals,
+        best_signal=best,
         findings=[],
     )
     return cal.model_copy(update={"findings": findings(cal)})
+
+
+# --- segnali alternativi -----------------------------------------------------------------
+
+HISTORY_MIN = 24  # osservazioni precedenti per il percentile rispetto alla propria storia
+CHEAP_PERCENTILE = 0.80  # rendimento degli utili nel 20% piu' alto della propria storia
+CYCLE_MIN = 36  # mesi di utili per la media del ciclo
+CYCLE_MAX = 84
+CYCLE_YIELD = 0.06  # utili medi / prezzo da 6% (prezzo fino a circa 17 volte gli utili medi)
+MOMENTUM_QUALITY = 60.0  # pilastro qualita' minimo per "qualita' e andamento"
+MIN_OUTCOMES = 30  # esiti minimi per scegliere un segnale
+
+SIGNALS = {
+    "dcf": (
+        "Regole di oggi (DCF)",
+        "prezzo al prezzo di ingresso o sotto, qualita' e confidenza non basse",
+    ),
+    "storia": (
+        "Economico rispetto alla sua storia",
+        "rendimento degli utili e del flusso di cassa nel 20% piu' alto dei suoi ultimi anni "
+        "(almeno 24 mesi), qualita' e confidenza non basse",
+    ),
+    "ciclo": (
+        "Utili medi del ciclo",
+        "utili medi dei 3-7 anni precedenti pari ad almeno il 6% del prezzo (prezzo fino a "
+        "circa 17 volte gli utili medi), qualita' e confidenza non basse",
+    ),
+    "qualita_andamento": (
+        "Qualita' e andamento",
+        "pilastro qualita' da 60 su 100, andamento a 12 mesi positivo e prezzo sopra la media "
+        "a 200 giorni",
+    ),
+}
+
+
+def _ok_quality(o: Observation) -> bool:
+    return o.action is not Action.NA and o.quality != "bassa" and o.confidence != "bassa"
+
+
+def _rank(value: float, past: Sequence[float]) -> float:
+    """Quota dei valori passati sotto ``value`` (0 = minimo storico, 1 = massimo)."""
+    return sum(1 for x in past if x < value) / len(past)
+
+
+def signal_flags(obs: Sequence[Observation]) -> dict[str, list[bool | None]]:
+    """Per ogni segnale e osservazione: True/False, o None se non calcolabile. Usa solo
+    osservazioni dello stesso titolo a date precedenti (o uguali)."""
+    flags: dict[str, list[bool | None]] = {k: [None] * len(obs) for k in SIGNALS}
+    by_inst: dict[str, list[int]] = defaultdict(list)
+    for i, o in enumerate(obs):
+        by_inst[o.instrument].append(i)
+        flags["dcf"][i] = o.action is Action.BUY if o.action is not Action.NA else None
+        if o.quality_score is not None and o.momentum is not None and o.above_sma200 is not None:
+            flags["qualita_andamento"][i] = (
+                o.action is not Action.NA
+                and o.quality != "bassa"
+                and o.quality_score >= MOMENTUM_QUALITY
+                and o.momentum > 0
+                and o.above_sma200 > 0
+            )
+    for idx in by_inst.values():
+        idx.sort(key=lambda i: obs[i].as_of)
+        eys: list[float] = []
+        fys: list[float] = []
+        eps: list[float] = []
+        for i in idx:
+            o = obs[i]
+            ey = 1 / o.pe if o.pe not in (None, 0) else None
+            fy = o.fcf_yield
+            ranks = []
+            if ey is not None and len(eys) >= HISTORY_MIN:
+                ranks.append(_rank(ey, eys))
+            if fy is not None and len(fys) >= HISTORY_MIN:
+                ranks.append(_rank(fy, fys))
+            if ranks:
+                flags["storia"][i] = statistics.fmean(ranks) >= CHEAP_PERCENTILE and _ok_quality(o)
+            if ey is not None:
+                eys.append(ey)
+            if fy is not None:
+                fys.append(fy)
+            if o.pe not in (None, 0) and o.price:
+                eps.append(o.price / o.pe)
+            window = eps[-CYCLE_MAX:]
+            if len(window) >= CYCLE_MIN and o.price:
+                normal = statistics.fmean(window) / o.price
+                flags["ciclo"][i] = normal >= CYCLE_YIELD and _ok_quality(o)
+    return flags
+
+
+def compare_signals(
+    obs: Sequence[Observation], base_excess: float | None
+) -> tuple[list[SignalResult], str | None]:
+    flags = signal_flags(obs)
+    dates = sorted({o.as_of for o in obs})
+    mid = dates[len(dates) // 2] if dates else None
+    results = []
+    for key, (label, rule) in SIGNALS.items():
+        f = flags[key]
+        usable = [o for o, x in zip(obs, f, strict=True) if x is not None]
+        hits = [o for o, x in zip(obs, f, strict=True) if x]
+        first = outcome([o for o in hits if mid is not None and o.as_of < mid]).mean_excess
+        second = outcome([o for o in hits if mid is not None and o.as_of >= mid]).mean_excess
+        first_all = outcome([o for o in usable if mid is not None and o.as_of < mid]).mean_excess
+        second_all = outcome([o for o in usable if mid is not None and o.as_of >= mid]).mean_excess
+        stable = (
+            first is not None
+            and second is not None
+            and first_all is not None
+            and second_all is not None
+            and first > first_all
+            and second > second_all
+        )
+        counts = Counter(o.instrument for o in hits)
+        results.append(
+            SignalResult(
+                key=key,
+                label=label,
+                rule=rule,
+                buys=len(hits),
+                share=len(hits) / len(usable) if usable else 0.0,
+                months_with_buy=len({o.as_of for o in hits}),
+                instruments=len(counts),
+                top_instruments=[f"{k} {v}" for k, v in counts.most_common(4)],
+                outcome=outcome(hits),
+                first_half_excess=first,
+                second_half_excess=second,
+                stable=stable,
+                usable=len(usable),
+            )
+        )
+    best = None
+    candidates = [
+        r
+        for r in results
+        if r.outcome.n_with_outcome >= MIN_OUTCOMES
+        and r.stable
+        and r.outcome.mean_excess is not None
+        and (base_excess is None or r.outcome.mean_excess > base_excess)
+    ]
+    if candidates:
+        best = max(candidates, key=lambda r: r.outcome.mean_excess or 0.0).key
+    return results, best
 
 
 def findings(c: Calibration) -> list[str]:
@@ -256,4 +429,18 @@ def findings(c: Calibration) -> list[str]:
             f"{_pct(w.outcome.mean_excess)} contro {_pct(base)} di tutte le schede"
             f"{' (meglio della media)' if better else ' (non meglio della media)'}."
         )
+    if c.signals:
+        if c.best_signal is None:
+            out.append(
+                "Nessun segnale ha battuto la media di tutte le schede in modo stabile (in "
+                "entrambe le meta' del periodo e con almeno 30 esiti): meglio non affidarsi "
+                'a nessuno per dire "compra".'
+            )
+        else:
+            r = next(x for x in c.signals if x.key == c.best_signal)
+            out.append(
+                f'Il segnale migliore e\' "{r.label}": {r.buys} occasioni su {r.instruments} '
+                f"titoli, {_pct(r.outcome.mean_excess)} rispetto all'indice a 12 mesi, meglio "
+                "della media in entrambe le meta' del periodo."
+            )
     return out

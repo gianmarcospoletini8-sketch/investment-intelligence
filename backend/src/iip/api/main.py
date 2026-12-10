@@ -825,7 +825,7 @@ _calibration_state: dict[str, Any] = {"in_corso": False, "errore": None, "fatti"
 
 
 class CalibrationRequest(BaseModel):
-    anni: int = 5
+    anni: int = 10
 
 
 @app.get("/api/v1/calibration")

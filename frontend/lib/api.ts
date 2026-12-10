@@ -1098,8 +1098,26 @@ export interface CalibrationSummary {
   spearman: number | null;
   spearman_p: number | null;
   spearman_n: number;
+  signals?: CalibrationSignal[];
+  best_signal?: string | null;
   findings: string[];
   version: string;
+}
+
+export interface CalibrationSignal {
+  key: string;
+  label: string;
+  rule: string;
+  buys: number;
+  share: number;
+  months_with_buy: number;
+  instruments: number;
+  top_instruments: string[];
+  outcome: CalibrationOutcome;
+  first_half_excess: number | null;
+  second_half_excess: number | null;
+  stable: boolean;
+  usable: number;
 }
 
 export interface CalibrationResult {

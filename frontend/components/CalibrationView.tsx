@@ -43,7 +43,7 @@ const OUTCOME_HEAD = (
 
 export function CalibrationView() {
   const s = useLoad(() => api.calibration(), []);
-  const [years, setYears] = useState(5);
+  const [years, setYears] = useState(10);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const data = s.data;
@@ -122,6 +122,65 @@ export function CalibrationView() {
               sub={`10% dei casi piu' vicini: ${signed(c.distance_quantiles.p10, 0)}`}
             />
           </div>
+
+          {c.signals?.length ? (
+            <>
+              <h3>Segnali di acquisto a confronto</h3>
+              <table className="small">
+                <thead>
+                  <tr>
+                    <th>Segnale</th>
+                    <th style={{ textAlign: "right" }}>Occasioni</th>
+                    <th style={{ textAlign: "right" }}>Titoli</th>
+                    <th style={{ textAlign: "right" }}>Con esito</th>
+                    <th style={{ textAlign: "right" }} title="Rendimento a 12 mesi meno quello dell'indice del titolo">
+                      Rispetto all'indice
+                    </th>
+                    <th style={{ textAlign: "right" }}>Battuto l'indice</th>
+                    <th style={{ textAlign: "right" }}>Prima meta'</th>
+                    <th style={{ textAlign: "right" }}>Seconda meta'</th>
+                    <th>Stabile</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {c.signals.map((g) => (
+                    <tr key={g.key} style={g.key === c.best_signal ? { fontWeight: 650 } : undefined}>
+                      <td>
+                        {g.label}
+                        {g.key === c.best_signal ? " (migliore)" : ""}
+                        <div className="muted" style={{ fontWeight: 400, maxWidth: 320 }}>
+                          {g.rule}
+                          {g.top_instruments.length ? ` · soprattutto ${g.top_instruments.join(", ")}` : ""}
+                        </div>
+                      </td>
+                      <td style={{ textAlign: "right" }}>{g.buys}</td>
+                      <td style={{ textAlign: "right" }}>{g.instruments}</td>
+                      <td style={{ textAlign: "right" }}>{g.outcome.n_with_outcome}</td>
+                      <td style={{ textAlign: "right" }}>{signed(g.outcome.mean_excess)}</td>
+                      <td style={{ textAlign: "right" }}>{pct(g.outcome.hit_rate, 0)}</td>
+                      <td style={{ textAlign: "right" }}>{signed(g.first_half_excess)}</td>
+                      <td style={{ textAlign: "right" }}>{signed(g.second_half_excess)}</td>
+                      <td>{g.stable ? "si'" : "no"}</td>
+                    </tr>
+                  ))}
+                  <tr className="muted">
+                    <td>tutte le schede</td>
+                    <td colSpan={2}></td>
+                    <td style={{ textAlign: "right" }}>{c.outcome_all.n_with_outcome}</td>
+                    <td style={{ textAlign: "right" }}>{signed(c.outcome_all.mean_excess)}</td>
+                    <td style={{ textAlign: "right" }}>{pct(c.outcome_all.hit_rate, 0)}</td>
+                    <td colSpan={3}></td>
+                  </tr>
+                </tbody>
+              </table>
+              <p className="small muted">
+                Stabile = meglio della media di tutte le schede sia nella prima sia nella seconda meta' del periodo. Il
+                migliore e' quello stabile con il risultato piu' alto e almeno 30 esiti; se nessuno lo e', nessun segnale
+                viene scelto. I segnali usano solo dati noti a ogni data; i primi anni servono a costruire la storia di
+                ogni titolo.
+              </p>
+            </>
+          ) : null}
 
           <h3>E se il prezzo di ingresso fosse piu' alto?</h3>
           <table className="small">

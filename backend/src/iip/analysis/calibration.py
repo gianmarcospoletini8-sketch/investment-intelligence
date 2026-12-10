@@ -94,7 +94,7 @@ def run_calibration(
     repo: Repository,
     wl: Watchlist,
     now: Callable[[], datetime],
-    years: int = 5,
+    years: int = 10,
     equity_risk_premium: float = 0.05,
     progress: Callable[[int, int], None] | None = None,
 ) -> dict[str, Any]:
@@ -126,6 +126,7 @@ def run_calibration(
         d = as_of.date()
         for card in out["schede"]:
             plan = plan_from_card(card)
+            facts = card.get("facts") or {}
             item = wl.instrument(card["id"])
             fwd = forward_return(levels.get(card["id"], []), d)
             b = item.benchmark if item is not None else None
@@ -141,6 +142,13 @@ def run_calibration(
                     judgment=card["judgment"],
                     fwd_return=fwd,
                     fwd_excess=fwd - fb if fwd is not None and fb is not None else None,
+                    sector=card.get("sector"),
+                    price=card.get("price"),
+                    pe=facts.get("pe"),
+                    fcf_yield=facts.get("rendimento_fcf"),
+                    momentum=facts.get("momentum_12_1"),
+                    above_sma200=facts.get("prezzo_su_sma200"),
+                    quality_score=(card.get("quality") or {}).get("score"),
                 )
             )
     if progress is not None:

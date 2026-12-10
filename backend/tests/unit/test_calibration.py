@@ -74,3 +74,57 @@ def test_outcome_and_empty() -> None:
     assert outcome([]).mean_return is None
     c = calibrate([])
     assert c.evaluable == 0 and "non possibile" in c.findings[0]
+
+
+def _series(iid: str, pes: list[float], fwd: list[float | None], **kw: object) -> list[Observation]:
+    out = []
+    for k, (pe, exc) in enumerate(zip(pes, fwd, strict=True)):
+        d = date(2016 + k // 12, k % 12 + 1, 28)
+        out.append(ob(d, iid, 0.5, exc, pe=pe, price=100.0, fcf_yield=None, **kw))
+    return out
+
+
+def test_history_signal_uses_only_past_and_needs_24_months() -> None:
+    # P/E 20 per 30 mesi, poi 10 (rendimento degli utili al massimo della sua storia)
+    pes = [20.0] * 30 + [10.0] * 6
+    obs = _series("A", pes, [0.0] * 36)
+    from iip.engines.decision.calibration import signal_flags
+
+    f = signal_flags(obs)["storia"]
+    assert f[:24] == [None] * 24  # meno di 24 mesi di storia
+    assert f[24:30] == [False] * 6
+    assert f[30] is True
+
+
+def test_cycle_signal_on_average_earnings() -> None:
+    from iip.engines.decision.calibration import signal_flags
+
+    # utili/prezzo 1/12 = 8,3% per 40 mesi: sopra il 6% da quando ci sono 36 mesi
+    obs = _series("C", [12.0] * 40, [0.0] * 40)
+    f = signal_flags(obs)["ciclo"]
+    assert f[34] is None and f[35] is True
+    low = signal_flags(_series("D", [25.0] * 40, [0.0] * 40))["ciclo"]
+    assert low[39] is False
+
+
+def test_quality_momentum_signal_and_best_choice() -> None:
+    obs = []
+    for k in range(48):
+        d = date(2020 + k // 12, k % 12 + 1, 28)
+        # titolo Q: qualita' alta e trend positivo, batte l'indice; R: trend negativo, perde
+        obs.append(ob(d, "Q", 0.6, 0.10, quality_score=80.0, momentum=0.2, above_sma200=0.05))
+        obs.append(ob(d, "R", 0.6, -0.10, quality_score=80.0, momentum=-0.1, above_sma200=-0.05))
+    c = calibrate(obs)
+    by = {s.key: s for s in c.signals}
+    assert by["qualita_andamento"].buys == 48 and by["qualita_andamento"].stable
+    assert by["qualita_andamento"].outcome.mean_excess == pytest.approx(0.10)
+    assert by["dcf"].buys == 0
+    assert c.best_signal == "qualita_andamento"
+    assert any("Qualita' e andamento" in f for f in c.findings)
+
+
+def test_no_stable_signal() -> None:
+    obs = [ob(date(2020, 1 + k % 12, 28), "Z", 0.6, 0.0) for k in range(12)]
+    c = calibrate(obs)
+    assert c.best_signal is None
+    assert any("Nessun segnale" in f for f in c.findings)
