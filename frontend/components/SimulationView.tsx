@@ -11,7 +11,8 @@ const STYLE: Record<string, { color: string; dash?: "dash" | "dot"; width: numbe
   storia: { color: "#f47230", width: 2 },
   ciclo: { color: "#00b894", width: 2 },
   qualita_andamento: { color: "#f2a600", width: 2 },
-  indice: { color: "#4d4d4d", dash: "dash", width: 2 },
+  indice_SPY: { color: "#4d4d4d", dash: "dash", width: 2 },
+  indice_VWRL: { color: "#6a4ce2", dash: "dash", width: 2 },
   pesi_uguali: { color: "#8a8a8a", dash: "dot", width: 2 },
 };
 
@@ -118,7 +119,7 @@ export function SimulationView({
         Ogni segnale parte con {amount(capital, "EUR")} in liquidita' (che non rende nulla). A ogni fine mese compra il
         2,5% del portafoglio per ogni titolo con il segnale attivo, fino al 10% per titolo, alla seduta successiva;
         rivende ogni acquisto dopo 12 mesi. Commissione 0,10% con minimo 2,50 € per ordine, cambio BCE, dividendi
-        reinvestiti, niente tasse. L'indice e la watchlist a pesi uguali sono comprati all'inizio e tenuti. Titoli di
+        reinvestiti, niente tasse. Gli indici di riferimento (S&P 500 e FTSE All-World, tramite i loro ETF a rendimento totale) e la watchlist a pesi uguali sono comprati all'inizio e tenuti. Titoli di
         oggi, quindi senza quelli usciti dal listino: il passato e' piu' favorevole del vero. Non e' una promessa di
         rendimento e non e' consulenza finanziaria.
       </p>

@@ -75,8 +75,10 @@ i costi, le sovrapposizioni). La taratura ora simula anche un portafoglio da
 - tutto in euro con il cambio BCE del giorno, rendimento totale (dividendi reinvestiti);
   un mese senza prezzo tiene l'ultimo valore noto.
 
-Confronti: l'indice `IIP_PAPER_BENCHMARK` (60% SPY + 40% EXSA) e la watchlist a pesi
-uguali, comprati all'inizio e tenuti (solo i titoli con un prezzo alla prima data, pesi
+Confronti: due indici di riferimento, separati, S&P 500 (ETF SPY) e FTSE All-World (ETF
+VWRL, Euronext Amsterdam, in euro; nella watchlist con `"riferimento": true`, cioe' prezzi
+scaricati ma titolo non analizzato), e la watchlist a pesi uguali, comprati all'inizio e
+tenuti (solo i titoli con un prezzo alla prima data, pesi
 riscalati). Per ognuno: valore finale, rendimento totale e annuo, calo massimo a fine mese,
 operazioni, costi e liquidita' media. La watchlist di oggi esclude i titoli usciti dal
 listino: il passato risulta piu' favorevole del vero.

@@ -37,6 +37,9 @@ class WatchedInstrument(BaseModel):
     # Fase 4.3: paese di esposizione (codice ISO a 2 lettere o testo libero per un ETF, es.
     # "Europa"); vuoto = prime due lettere dell'ISIN, oppure US per un emittente SEC in USD.
     country: str | None = None
+    # Solo riferimento (es. un ETF su un indice mondiale): se ne scaricano i prezzi per i
+    # confronti, ma non entra tra i titoli analizzati, valutati o simulati.
+    riferimento: bool = False
 
     def exposure_country(self) -> str | None:
         if self.country:

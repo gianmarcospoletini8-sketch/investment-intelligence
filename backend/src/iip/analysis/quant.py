@@ -232,6 +232,8 @@ def raw_factors(
 def factor_scores(repo: Repository, wl: Watchlist, as_of: datetime) -> dict[str, Any]:
     rows, notes = [], {}
     for item in wl.instruments:
+        if item.riferimento:
+            continue
         raw, n = raw_factors(repo, item, as_of)
         rows.append(ScoreRow(id=item.id, group=item.sector, raw=raw))
         notes[item.id] = n

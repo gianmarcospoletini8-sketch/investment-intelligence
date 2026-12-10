@@ -850,7 +850,7 @@ def _run_calibration_background(settings: Settings, wl: Watchlist, years: int) -
                 years,
                 settings.equity_risk_premium,
                 progress,
-                settings.paper_benchmark,
+                None,
                 settings.paper_capital_eur,
             )
         _calibration_state["errore"] = None

@@ -12,8 +12,9 @@ Regole, uguali per ogni segnale:
 - costi: commissione 0,10% con minimo 2,50 euro per ordine (le regole del backtest);
 - tutto in euro con il cambio BCE del giorno; dividendi reinvestiti (rendimento totale).
 
-Confronti: l'indice della piattaforma (60% SPY + 40% EXSA, comprato all'inizio e tenuto) e
-la watchlist a pesi uguali comprata all'inizio con i titoli disponibili e tenuta.
+Confronti: gli indici di riferimento (S&P 500 e FTSE All-World tramite i loro ETF), ognuno
+comprato all'inizio e tenuto, e la watchlist a pesi uguali comprata all'inizio con i titoli
+disponibili e tenuta.
 
 Funzioni pure: i livelli in euro arrivano gia' calcolati.
 """

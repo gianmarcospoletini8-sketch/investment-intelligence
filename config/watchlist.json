@@ -307,6 +307,15 @@
         "eodhd": "EXSA.XETRA"
       },
       "country": "Europa"
+    },
+    {
+      "id": "VWRL",
+      "currency": "EUR",
+      "sources": {
+        "yfinance": "VWRL.AS"
+      },
+      "country": "Mondo",
+      "riferimento": true
     }
   ],
   "fred_series": [

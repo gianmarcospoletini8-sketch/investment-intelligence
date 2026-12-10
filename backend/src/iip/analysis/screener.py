@@ -61,7 +61,7 @@ TECH_FIELDS = {
 
 def default_universe(wl: Watchlist) -> list[str]:
     benchmarks = {i.benchmark for i in wl.instruments if i.benchmark}
-    return [i.id for i in wl.instruments if i.id not in benchmarks]
+    return [i.id for i in wl.instruments if i.id not in benchmarks and not i.riferimento]
 
 
 def _missing(reason: str) -> FieldValue:

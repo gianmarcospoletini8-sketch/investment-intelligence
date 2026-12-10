@@ -45,6 +45,8 @@ from iip.engines.series.returns import ReturnKind
 
 MODEL = "taratura"
 HORIZON_DAYS = 365
+# indici di riferimento per la simulazione: ognuno comprato all'inizio e tenuto
+REFERENCES = {"SPY": "S&P 500 (ETF SPY)", "VWRL": "FTSE All-World (ETF VWRL)"}
 EXEC_LAG_DAYS = 3  # gli ordini decisi a fine mese si eseguono ai prezzi di qualche giorno dopo
 MAX_YEARS = 10
 DISCLAIMER = (
@@ -141,10 +143,11 @@ def simulations(
     dates: list[date],
     series: dict[str, tuple[Levels, str | None]],
     fx: dict[str, Levels],
-    benchmark: dict[str, float],
+    references: dict[str, str],
     capital: float,
 ) -> list[SimResult]:
-    """Portafoglio da ``capital`` euro per ogni segnale, l'indice e la watchlist a pesi uguali."""
+    """Portafoglio da ``capital`` euro per ogni segnale, ogni indice di riferimento e la
+    watchlist a pesi uguali."""
 
     def conv(lag: int) -> EurLevels:
         out: dict[str, dict[date, float]] = {}
@@ -167,17 +170,12 @@ def simulations(
             if f:
                 signals.setdefault(o.as_of, set()).add(o.instrument)
         out.append(simulate_signal(key, label, dates, signals, exec_lv, mark_lv, capital))
-    idx = simulate_buy_and_hold(
-        "indice",
-        "Indice (" + " + ".join(f"{w * 100:.0f}% {k}" for k, w in benchmark.items()) + ")",
-        dates,
-        benchmark,
-        exec_lv,
-        mark_lv,
-        capital,
-    )
-    if idx is not None:
-        out.append(idx)
+    for ref, label in references.items():
+        idx = simulate_buy_and_hold(
+            f"indice_{ref}", label, dates, {ref: 1.0}, exec_lv, mark_lv, capital
+        )
+        if idx is not None:
+            out.append(idx)
     stocks = {o.instrument for o in obs}
     eq = simulate_buy_and_hold(
         "pesi_uguali",
@@ -200,7 +198,7 @@ def run_calibration(
     years: int = 10,
     equity_risk_premium: float = 0.05,
     progress: Callable[[int, int], None] | None = None,
-    benchmark: dict[str, float] | None = None,
+    references: dict[str, str] | None = None,
     capital: float = 10_000.0,
 ) -> dict[str, Any]:
     started = now()
@@ -208,9 +206,9 @@ def run_calibration(
     today = now()
     dates = month_ends(today.date(), years)
     ids = default_universe(wl)
-    benchmark = benchmark or {"SPY": 0.6, "EXSA": 0.4}
+    references = REFERENCES if references is None else references
     series = {iid: _levels_ccy(repo, wl, iid, today) for iid in ids}
-    for bk in benchmark:
+    for bk in references:
         if bk not in series:
             series[bk] = _levels_ccy(repo, wl, bk, today)
     levels = {iid: series[iid][0] for iid in ids}
@@ -266,7 +264,7 @@ def run_calibration(
     cal = calibrate(obs)
     currencies = {c for _, c in series.values() if c and c != "EUR"}
     fx = {c: _fx_levels(repo, c, today) for c in sorted(currencies)}
-    sims = simulations(obs, [x.date() for x in dates], series, fx, benchmark, capital)
+    sims = simulations(obs, [x.date() for x in dates], series, fx, references, capital)
     result: dict[str, Any] = {
         "creata": today.isoformat(),
         "anni": years,
