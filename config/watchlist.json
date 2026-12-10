@@ -316,6 +316,24 @@
       },
       "country": "Mondo",
       "riferimento": true
+    },
+    {
+      "id": "QQQ",
+      "currency": "USD",
+      "sources": {
+        "yfinance": "QQQ"
+      },
+      "country": "US",
+      "riferimento": true
+    },
+    {
+      "id": "EEM",
+      "currency": "USD",
+      "sources": {
+        "yfinance": "EEM"
+      },
+      "country": "Emergenti",
+      "riferimento": true
     }
   ],
   "fred_series": [

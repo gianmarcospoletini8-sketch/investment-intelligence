@@ -2,7 +2,8 @@
 
 Regole, uguali per ogni segnale:
 
-- si parte con il capitale tutto in liquidita' (che non rende nulla);
+- si parte con il capitale tutto in liquidita' (che non rende nulla) oppure, nella variante
+  "con l'indice", tutto in un ETF di base: i soldi non usati restano investiti;
 - a ogni fine mese, per ogni titolo con il segnale attivo, si compra una quota pari al
   2,5% del valore del portafoglio (un quarto della posizione massima), finche' il titolo
   pesa al massimo il 10% e finche' c'e' liquidita';
@@ -31,7 +32,8 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
 
-SIM_VERSION = "2.0"  # 2.0: regole di vendita a confronto
+SIM_VERSION = "2.1"  # 2.1: soldi non usati in ETF (fisso o a rotazione)
+# 2.0: regole di vendita a confronto
 TRANCHE = 0.025
 MAX_WEIGHT = 0.10
 HOLD_MONTHS = 12
@@ -68,6 +70,8 @@ class SimResult(BaseModel):
     buy_signal: str | None = None  # None = riferimento (indice o pesi uguali)
     exit_rule: str | None = None
     avg_hold_months: float | None = None
+    core: str | None = None  # ETF o regola dei soldi non usati (None = liquidita')
+    core_switches: int = 0  # operazioni sugli ETF dei soldi non usati
 
 
 def _fee(amount: float) -> float:
@@ -119,6 +123,9 @@ EXIT_LABELS = {
 TRAILING_STOP = 0.25  # calo dal massimo (a fine mese) raggiunto dopo il primo acquisto
 
 
+CoreSpec = str | Mapping[date, Mapping[str, float]] | None
+
+
 def simulate_signal(
     key: str,
     label: str,
@@ -130,29 +137,78 @@ def simulate_signal(
     exit_rule: ExitRule = ExitRule.FIXED,
     exits: Mapping[date, set[str]] | None = None,
     buy_signal: str | None = None,
+    core: CoreSpec = None,
+    core_name: str | None = None,
+    cash_rate: Mapping[date, float] | None = None,
+    band: float = 0.05,
 ) -> SimResult:
     """``signals``: titoli con segnale di acquisto a ogni fine mese. ``exits``: titoli da
     vendere a quella data (regole "segnale spento" e "sopra il Bull"). ``exec_levels``:
-    livello in euro alla seduta dopo la data (esecuzione); ``mark_levels``: al fine mese."""
+    livello in euro alla seduta dopo la data (esecuzione); ``mark_levels``: al fine mese.
+
+    Soldi non usati dai titoli (``core``): None = liquidita'; un ETF = sempre in quello; un
+    calendario {data: {ETF: peso}} = pesi del modello (il resto in liquidita'). Per comprare
+    un titolo si vendono gli ETF in proporzione; i soldi delle vendite tornano negli ETF al
+    ribilanciamento, che scambia un ETF solo se si scosta di piu' di ``band`` dal suo peso.
+    ``cash_rate``: rendimento annuo della liquidita' a ogni data (None = zero)."""
     exits = exits or {}
+    cash_rate = cash_rate or {}
     cash = capital
+    units: dict[str, float] = {}  # quote degli ETF di base
+    last: dict[str, float] = {}  # ultimo livello di valutazione noto (buchi nei prezzi)
     lots: list[tuple[str, float, int]] = []  # (titolo, quantita' di livello, mese di acquisto)
-    trades, costs = 0, 0.0
+    trades, costs, core_trades = 0, 0.0, 0
     held_months: list[int] = []
     points: list[SimPoint] = []
-    last: dict[str, float] = {}  # ultimo livello di valutazione noto (buchi nei prezzi)
     peak: dict[str, float] = {}  # massimo a fine mese da quando il titolo e' in portafoglio
+    plan_dates = sorted(core) if isinstance(core, Mapping) else []
+
+    def targets(when: date) -> dict[str, float]:
+        if core is None:
+            return {}
+        if isinstance(core, str):
+            return {core: 1.0}
+        past = [x for x in plan_dates if x <= when]
+        return dict(core[past[-1]]) if past else {}
+
+    def px_of(lv: EurLevels, i: str, when: date) -> float | None:
+        px = lv.get(i, {}).get(when) or last.get(i)
+        if lv.get(i, {}).get(when):
+            last[i] = lv[i][when]
+        return px
 
     def value_at(lv: EurLevels, when: date) -> float:
         total = 0.0
         for i, q, _ in lots:
-            px = lv.get(i, {}).get(when) or last.get(i)
+            px = px_of(lv, i, when)
             if px:
-                last[i] = px
                 total += q * px
         return total
 
+    def core_value(lv: EurLevels, when: date) -> float:
+        return sum(q * (px_of(lv, e, when) or 0.0) for e, q in units.items())
+
+    def trade_core(e: str, amount: float, px: float) -> None:
+        """amount > 0 compra, < 0 vende (lordo), con la commissione."""
+        nonlocal cash, costs, core_trades
+        fee = _fee(abs(amount))
+        if amount > 0:
+            units[e] = units.get(e, 0.0) + (amount - fee) / px
+            cash -= amount
+        else:
+            units[e] = units.get(e, 0.0) + amount / px
+            cash += -amount - fee
+            if units[e] <= 1e-12:
+                del units[e]
+        costs += fee
+        core_trades += 1
+
+    prev: date | None = None
     for m, d in enumerate(dates):
+        if prev is not None and cash > 0 and cash_rate.get(prev) is not None:
+            months = max(1, round((d - prev).days / 30.44))
+            cash *= (1 + cash_rate[prev]) ** (months / 12)
+        prev = d
         # vendite (senza prezzo di esecuzione il lotto resta in portafoglio)
         to_sell: set[str] = set()
         if exit_rule in (ExitRule.SIGNAL_OFF, ExitRule.ABOVE_BULL):
@@ -181,16 +237,31 @@ def simulate_signal(
         for i in list(peak):
             if all(j != i for j, _, _ in lots):
                 del peak[i]
-        total = cash + value_at(exec_levels, d)
+        cx = {e: exec_levels.get(e, {}).get(d) for e in units}
+        sellable = sum(q * (cx[e] or 0.0) for e, q in units.items())
+        total = cash + value_at(exec_levels, d) + core_value(exec_levels, d)
         for i in sorted(signals.get(d, set()) - to_sell):
             px = exec_levels.get(i, {}).get(d)
             if not px:
                 continue
             held = sum(q * px for j, q, _ in lots if j == i)
             room = MAX_WEIGHT * total - held
-            amount = min(TRANCHE * total, room, cash)
+            amount = min(TRANCHE * total, room, cash + sellable)
             if amount <= 0 or amount < 4 * COMMISSION_MIN:
                 continue
+            if amount > cash and sellable > 0:  # vendo ETF in proporzione
+                need = amount - cash
+                for e in list(units):
+                    ex = cx.get(e)
+                    if ex:
+                        part = units[e] * ex / sellable
+                        gross = min(units[e] * ex, part * (need + 2 * _fee(need)))
+                        if gross > 0:
+                            trade_core(e, -gross, ex)
+                sellable = sum(q * (cx.get(e) or 0.0) for e, q in units.items())
+                amount = min(amount, cash)
+                if amount < 4 * COMMISSION_MIN:
+                    continue
             fee = _fee(amount)
             lots.append((i, (amount - fee) / px, m))
             cash -= amount
@@ -199,15 +270,36 @@ def simulate_signal(
             mk = mark_levels.get(i, {}).get(d)
             if mk:
                 peak.setdefault(i, mk)
-        mark = cash + value_at(mark_levels, d)
-        points.append(SimPoint(as_of=d, value=mark, cash_share=cash / mark if mark else 1.0))
+        # ribilanciamento dei soldi non usati verso i pesi del giorno
+        tw = targets(d)
+        if core is not None:
+            idle = cash + core_value(exec_levels, d)
+            gaps = {}
+            for e in set(tw) | set(units):
+                px = exec_levels.get(e, {}).get(d)
+                if not px:
+                    continue
+                now = units.get(e, 0.0) * px
+                diff = tw.get(e, 0.0) * idle - now
+                if abs(diff) > band * idle or (tw.get(e, 0.0) == 0 and now > 0):
+                    gaps[e] = (diff, px)
+            for e, (diff, px) in sorted(gaps.items(), key=lambda kv: kv[1][0]):  # prima vendite
+                if diff < 0:
+                    trade_core(e, diff, px)
+                elif min(diff, cash) >= 4 * COMMISSION_MIN:
+                    trade_core(e, min(diff, cash), px)
+        idle_mark = cash + core_value(mark_levels, d)
+        mark = idle_mark + value_at(mark_levels, d)
+        points.append(SimPoint(as_of=d, value=mark, cash_share=idle_mark / mark if mark else 1.0))
     held_months += [len(dates) - 1 - b for _, _, b in lots]  # ancora aperti alla fine
     res = _result(key, label, points, trades, costs)
     return res.model_copy(
         update={
             "buy_signal": buy_signal,
-            "exit_rule": exit_rule.value,
+            "exit_rule": exit_rule.value if buy_signal else None,
             "avg_hold_months": statistics.fmean(held_months) if held_months else None,
+            "core": core_name or (core if isinstance(core, str) else None),
+            "core_switches": core_trades,
         }
     )
 

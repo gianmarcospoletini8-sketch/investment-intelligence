@@ -200,3 +200,17 @@ def test_decomposition_sums_to_total_change() -> None:
 def test_fingerprint_stable() -> None:
     assert fingerprint({"a": 1, "b": [1, 2]}) == fingerprint({"b": [1, 2], "a": 1})
     assert fingerprint({"a": 1}) != fingerprint({"a": 2})
+
+
+def test_out_of_scale_dcf_is_discarded() -> None:
+    huge = ValueRange(bear=5_000, base=9_000, bull=12_000)  # 120 volte il prezzo (COP)
+    alone = evaluate(_x(dcf=huge))
+    assert alone.judgment == NOT_EVALUABLE and alone.distance_to_entry is None
+    assert any("fuori scala" in n for n in alone.method_notes)
+    mult = ValueRange(bear=60, base=80, bull=100)
+    fallback = evaluate(_x(dcf=huge, multiples=mult))
+    assert fallback.method is Method.MULTIPLES and fallback.values == mult
+    tiny = evaluate(_x(dcf=ValueRange(bear=1, base=5, bull=6)))  # un quindicesimo del prezzo
+    assert tiny.judgment == NOT_EVALUABLE
+    ok = evaluate(_x(dcf=ValueRange(bear=400, base=700, bull=740)))  # 9,3 volte: tenuto
+    assert ok.method is Method.DCF

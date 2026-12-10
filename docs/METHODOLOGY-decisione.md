@@ -230,3 +230,18 @@ segnale si spegne, con un margine (ciclo: oltre circa 25 volte gli utili medi, a
 Per ogni combinazione: rendimento annualizzato, calo massimo e possesso medio. La regola
 migliore si sceglie guardando insieme rendimento e calo massimo, non solo il primo.
 
+### Soldi non usati nell'indice
+
+Ogni combinazione si simula con i soldi non usati in tre modi: fermi in liquidita' (che rende
+il tasso BCE a 3 mesi), sempre nell'ETF mondiale (VWRL, o SPY se VWRL non ha la storia), oppure
+nel modello ETF: ogni mese i 3 ETF migliori fra VWRL, SPY, EXSA, QQQ ed EEM per andamento 12-1,
+sconto sulla media a 3 anni e volatilita', pesati per rischio (massimo 60%), con filtro di
+tendenza a 10 mesi e ribilanciamento solo oltre 5 punti. I segnali decidono solo quali titoli
+pesare di piu'.
+Cosi' si vede se un segnale aggiunge qualcosa rispetto all'indice, non rispetto alla
+liquidita' ferma.
+
+### Valori fuori scala
+
+Se il valore Base di un metodo e' oltre 10 volte il prezzo o sotto un decimo, quel metodo si
+scarta (motivo scritto nella scheda): e' quasi sempre un errore nei dati.

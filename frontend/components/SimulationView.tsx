@@ -26,7 +26,13 @@ const REF_STYLE: Record<string, Style> = {
   indice_SPY: { color: "#4d4d4d", dash: "dash", width: 2 },
   indice_VWRL: { color: "#6a4ce2", dash: "dash", width: 2 },
   pesi_uguali: { color: "#8a8a8a", dash: "dot", width: 2 },
+  solo_modello_etf: { color: "#008a17", dash: "dot", width: 2 },
+  etf_pesi_uguali: { color: "#b0b0ab", dash: "dot", width: 2 },
 };
+// nel grafico, oltre alle regole: solo questi riferimenti (gli altri restano in tabella)
+const CHART_REFS = new Set(["indice_SPY", "indice_VWRL", "solo_modello_etf"]);
+// pesi del modello ETF: un colore fisso per ETF, liquidita' in grigio
+const ETF_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac"];
 const GRAY: Style = { color: "#8a8a8a", width: 2 };
 
 function signed(x: number | null | undefined, d = 1): string {
@@ -35,7 +41,7 @@ function signed(x: number | null | undefined, d = 1): string {
 }
 
 function styleOf(r: SimResult): Style {
-  if (r.exit_rule) return RULE_STYLE[r.exit_rule] ?? GRAY;
+  if (r.buy_signal && r.exit_rule) return RULE_STYLE[r.exit_rule] ?? GRAY;
   return REF_STYLE[r.key] ?? SIGNAL_STYLE[r.key] ?? GRAY;
 }
 
@@ -61,22 +67,39 @@ export function SimulationView({
   best,
   signalLabels,
   ruleLabels,
+  core,
+  modes,
+  etfs,
+  weights,
+  cashRate,
 }: {
   results: SimResult[];
   capital: number;
   best?: string | null;
   signalLabels: Record<string, string>;
   ruleLabels?: Record<string, string>;
+  core?: string | null;
+  modes?: Record<string, string>;
+  etfs?: Record<string, string>;
+  weights?: { data: string; pesi: Record<string, number>; nota: string | null }[];
+  cashRate?: string | null;
 }) {
   const withRules = results.some((r) => r.exit_rule);
   const signals = [...new Set(results.map((r) => r.buy_signal).filter((x): x is string => !!x))];
   const [sel, setSel] = useState<string>(best && signals.includes(best) ? best : (signals[0] ?? ""));
+  const modeKeys = modes ? Object.keys(modes) : core ? ["liquidita", core] : ["liquidita"];
+  const [mode, setMode] = useState<string>(
+    modeKeys.includes("modello") ? "modello" : core && modeKeys.includes(core) ? core : "liquidita",
+  );
   if (!results.length) return null;
 
-  const shown = withRules ? results.filter((r) => !r.buy_signal || r.buy_signal === sel) : results;
+  const idle = mode === "liquidita" ? null : mode;
+  const variant = results.filter((r) => !r.buy_signal || (r.core ?? null) === idle);
+  const shown = withRules ? variant.filter((r) => !r.buy_signal || r.buy_signal === sel) : results;
+  const charted = withRules ? shown.filter((r) => r.buy_signal || CHART_REFS.has(r.key)) : shown;
   const name = (r: SimResult) =>
-    r.exit_rule && ruleLabels?.[r.exit_rule] ? ruleLabels[r.exit_rule] : r.label;
-  const data: Data[] = shown.map((r) => {
+    r.buy_signal && r.exit_rule && ruleLabels?.[r.exit_rule] ? ruleLabels[r.exit_rule] : r.label;
+  const data: Data[] = charted.map((r) => {
     const st = styleOf(r);
     return {
       type: "scatter",
@@ -89,7 +112,7 @@ export function SimulationView({
     };
   });
   const rules = ruleLabels ? Object.keys(ruleLabels) : [];
-  const cell = (s: string, rule: string) => results.find((r) => r.buy_signal === s && r.exit_rule === rule);
+  const cell = (s: string, rule: string) => variant.find((r) => r.buy_signal === s && r.exit_rule === rule);
 
   return (
     <>
@@ -104,6 +127,19 @@ export function SimulationView({
               </option>
             ))}
           </select>
+          {modeKeys.length > 1 ? (
+            <>
+              {" "}
+              Soldi non usati{" "}
+              <select value={mode} onChange={(e) => setMode(e.target.value)}>
+                {modeKeys.map((k) => (
+                  <option key={k} value={k}>
+                    {modes?.[k] ?? (k === "liquidita" ? "fermi in liquidita'" : `sempre nell'ETF ${k}`)}
+                  </option>
+                ))}
+              </select>
+            </>
+          ) : null}
         </label>
       ) : null}
       <Chart
@@ -147,8 +183,8 @@ export function SimulationView({
               </th>
             ) : null}
             <th style={{ textAlign: "right" }}>Costi</th>
-            <th style={{ textAlign: "right" }} title="Quota media del portafoglio rimasta in liquidita'">
-              Liquidita' media
+            <th style={{ textAlign: "right" }} title="Quota media del portafoglio non usata dai segnali">
+              {idle ? "Media non nei titoli" : "Liquidita' media"}
             </th>
           </tr>
         </thead>
@@ -217,8 +253,18 @@ export function SimulationView({
         </>
       ) : null}
 
+      {weights?.length && etfs ? <ModelWeights weights={weights} etfs={etfs} /> : null}
+
       <p className="small muted">
-        Ogni combinazione parte con {amount(capital, "EUR")} in liquidita' (che non rende nulla). A ogni fine mese compra
+        Ogni combinazione parte con {amount(capital, "EUR")}
+        {idle === "modello"
+          ? " nel modello ETF (pesi qui sotto): per comprare un titolo vende ETF in proporzione, i soldi delle vendite tornano negli ETF al ribilanciamento."
+          : idle
+            ? ` investiti nell'ETF ${idle}: per comprare un titolo vende ETF, i soldi delle vendite tornano nell'ETF al ribilanciamento.`
+            : " in liquidita'."}{" "}
+        {cashRate ? `La liquidita' rende il ${cashRate}. ` : "La liquidita' non rende nulla. "}
+        Gli ETF si ribilanciano solo se un peso si sposta di oltre 5 punti.{" "}
+        A ogni fine mese compra
         il 2,5% del portafoglio per ogni titolo con il segnale attivo, fino al 10% per titolo, alla seduta successiva.
         {withRules
           ? " Vende con una delle quattro regole: dopo 12 mesi; quando il segnale si spegne, con un margine (DCF: prezzo sopra il valore Base; storia: tornato nella meta' bassa della sua storia; ciclo: oltre circa 25 volte gli utili medi; qualita' e andamento: andamento negativo o sotto la media a 200 giorni); quando il prezzo supera il valore Bull; oppure a -25% dal massimo raggiunto dopo l'acquisto."
@@ -231,3 +277,61 @@ export function SimulationView({
     </>
   );
 }
+
+function ModelWeights({
+  weights,
+  etfs,
+}: {
+  weights: { data: string; pesi: Record<string, number>; nota: string | null }[];
+  etfs: Record<string, string>;
+}) {
+  const ids = Object.keys(etfs);
+  const x = weights.map((w) => w.data);
+  const data: Data[] = [
+    ...ids.map(
+      (id, k): Data => ({
+        type: "scatter",
+        mode: "lines",
+        stackgroup: "w",
+        name: `${id} · ${etfs[id]}`,
+        x,
+        y: weights.map((w) => (w.pesi[id] ?? 0) * 100),
+        line: { color: ETF_COLORS[k % ETF_COLORS.length], width: 0.5, shape: "hv" },
+        hovertemplate: `${id}: %{y:.0f}%<extra></extra>`,
+      }),
+    ),
+    {
+      type: "scatter",
+      mode: "lines",
+      stackgroup: "w",
+      name: "Liquidita' (filtro di tendenza)",
+      x,
+      y: weights.map((w) => Math.max(0, 100 - Object.values(w.pesi).reduce((a, b) => a + b, 0) * 100)),
+      line: { color: "#d6d6d2", width: 0.5, shape: "hv" },
+      hovertemplate: "Liquidita': %{y:.0f}%<extra></extra>",
+    },
+  ];
+  return (
+    <>
+      <h4>Pesi del modello ETF nel tempo</h4>
+      <Chart
+        data={data}
+        layout={{
+          height: 260,
+          margin: { l: 56, r: 16, t: 8, b: 40 },
+          xaxis: { ...AXIS },
+          yaxis: { ...AXIS, ticksuffix: "%", range: [0, 100] },
+          legend: { orientation: "h", y: -0.2 },
+          hovermode: "x unified",
+        }}
+      />
+      <p className="small muted">
+        Ogni mese: punteggio di ogni ETF (andamento a 12 mesi escluso l&apos;ultimo, sconto sulla media a 3 anni,
+        volatilita&apos; a 1 anno, stesso peso), i 3 migliori pesati per avere lo stesso rischio (massimo 60%
+        l&apos;uno); un ETF sotto la sua media a 10 mesi non si compra e la sua quota resta in liquidita&apos;. Solo
+        prezzi noti a ogni data, regole fissate prima di guardare i risultati.
+      </p>
+    </>
+  );
+}
+

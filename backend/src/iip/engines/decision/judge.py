@@ -32,7 +32,11 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
 
-MODEL_VERSION = "1.1"  # 1.1: ancoraggio assoluto della qualita' al ROIC - WACC
+MODEL_VERSION = "1.2"  # 1.2: valori fuori scala rispetto al prezzo scartati
+# 1.1: ancoraggio assoluto della qualita' al ROIC - WACC
+# Un valore Base oltre 10 volte il prezzo (o sotto un decimo) indica quasi sempre un errore
+# nei dati (unita', azioni, utili di un anno eccezionale), non un'occasione: il metodo si scarta.
+SCALE_MAX = 10.0
 
 QUALITY_HIGH = 60.0
 QUALITY_MEDIUM = 40.0
@@ -254,7 +258,31 @@ def confidence_level(c: float) -> str:
     return "alta" if c >= CONF_HIGH else "media" if c >= CONF_MEDIUM else "bassa"
 
 
+def out_of_scale(v: ValueRange | None, price: float) -> str | None:
+    """Motivo se il Base e' fuori scala rispetto al prezzo, altrimenti None."""
+    if v is None or v.base <= 0 or price <= 0:
+        return None
+    ratio = v.base / price
+    if ratio > SCALE_MAX or ratio < 1 / SCALE_MAX:
+        return (
+            f"valore Base {ratio:.3g} volte il prezzo: fuori scala, probabile errore nei dati "
+            "(unita', azioni o utili eccezionali)"
+        )
+    return None
+
+
+def screen_scale(x: DecisionInput) -> DecisionInput:
+    """Scarta DCF o multipli fuori scala, con il motivo al posto del valore."""
+    upd: dict[str, object] = {}
+    if (r := out_of_scale(x.dcf, x.price)) is not None:
+        upd.update(dcf=None, dcf_reason=f"DCF {r}")
+    if (r := out_of_scale(x.multiples, x.price)) is not None:
+        upd.update(multiples=None, multiples_reason=f"multipli: {r}")
+    return x.model_copy(update=upd) if upd else x
+
+
 def evaluate(x: DecisionInput) -> DecisionCard:
+    x = screen_scale(x)
     reasons: list[str] = []
     method, values, other = choose_values(x.dcf, x.multiples)
     gap = None

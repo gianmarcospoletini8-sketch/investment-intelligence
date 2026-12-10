@@ -140,3 +140,67 @@ def test_trailing_stop_sells_after_25_percent_drop_from_peak() -> None:
     r = simulate_signal("x", "X", d, {d[0]: {"A"}}, lv, lv, exit_rule=ExitRule.TRAILING)
     assert r.trades == 2
     assert r.avg_hold_months == 3
+
+
+def test_idle_money_stays_in_core_etf() -> None:
+    d = _months(13)
+    etf = {x: 100.0 * 1.01**k for k, x in enumerate(d)}  # +1% al mese
+    lv = {"ETF": etf, "A": dict.fromkeys(d, 100.0)}
+    no_signal = simulate_signal("x", "X", d, {}, lv, lv, core="ETF")
+    # tutto nell'ETF dal primo mese: solo la commissione d'ingresso
+    assert no_signal.end_value == pytest.approx((10_000 - 10) * 1.01**12)
+    assert no_signal.core == "ETF"
+    assert no_signal.avg_cash_share == pytest.approx(1.0)
+
+
+def test_buy_sells_core_and_sale_goes_back_to_core() -> None:
+    d = _months(4)
+    lv = {"ETF": dict.fromkeys(d, 100.0), "A": dict.fromkeys(d, 100.0)}
+    r = simulate_signal(
+        "x",
+        "X",
+        d,
+        {d[1]: {"A"}},
+        lv,
+        lv,
+        exit_rule=ExitRule.SIGNAL_OFF,
+        exits={d[2]: {"A"}},
+        core="ETF",
+    )
+    # mese 0: ETF; mese 1: vendo ETF, compro A; mese 2: vendo A, ricompro ETF
+    assert r.trades == 2  # contano solo i titoli
+    assert r.points[1].cash_share == pytest.approx(0.975, abs=0.002)
+    assert r.points[3].cash_share == pytest.approx(1.0)
+    assert r.end_value == pytest.approx(10_000 - r.costs_eur)
+    # 250 euro tornati liquidi sono sotto la banda del 5%: restano in liquidita'
+    assert r.costs_eur == pytest.approx(10 + 3 * COMMISSION_MIN, abs=0.01)
+    tight = simulate_signal(
+        "x",
+        "X",
+        d,
+        {d[1]: {"A"}},
+        lv,
+        lv,
+        exit_rule=ExitRule.SIGNAL_OFF,
+        exits={d[2]: {"A"}},
+        core="ETF",
+        band=0.0,
+    )
+    assert tight.costs_eur == pytest.approx(10 + 4 * COMMISSION_MIN, abs=0.01)
+
+
+def test_cash_earns_short_rate() -> None:
+    d = _months(13)
+    r = simulate_signal("x", "X", d, {}, {}, {}, cash_rate=dict.fromkeys(d, 0.03))
+    assert r.end_value == pytest.approx(10_000 * 1.03, rel=1e-3)
+
+
+def test_weighted_core_follows_model_weights() -> None:
+    d = _months(3)
+    lv = {"E1": dict.fromkeys(d, 100.0), "E2": dict.fromkeys(d, 50.0)}
+    plan = {d[0]: {"E1": 0.6, "E2": 0.2}, d[2]: {"E2": 1.0}}
+    r = simulate_signal("x", "X", d, {}, lv, lv, core=plan, core_name="modello")
+    assert r.core == "modello"
+    # mese 0: 60% E1, 20% E2, 20% liquidita'; mese 2: tutto su E2 (vendo E1, compro E2)
+    assert r.core_switches == 4
+    assert r.end_value == pytest.approx(10_000 - r.costs_eur, abs=0.01)
