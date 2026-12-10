@@ -32,3 +32,4 @@
 | 0028 | [Diario delle decisioni e portafoglio simulato](0028-diario-e-portafoglio-simulato.md) | accettata, Fase 5 |
 | 0029 | [AI per le decisioni: commento, avvocato del diavolo, prova dei modelli](0029-ai-per-le-decisioni.md) | accettata, Fase 5 |
 | 0030 | [Azione e acquisto a scaglioni](0030-azione-e-scaglioni.md) | accettata, Fase 5 |
+| 0031 | [Taratura storica delle regole di acquisto](0031-taratura-storica.md) | accettata, Fase 5 |

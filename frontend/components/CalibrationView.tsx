@@ -1,0 +1,242 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { ErrorNote, Tile, useLoad } from "@/components/bits";
+import type { CalibrationOutcome } from "@/lib/api";
+import { api } from "@/lib/api";
+import { dateTime, num, pct } from "@/lib/format";
+
+const ACTIONS = ["Compra a scaglioni", "Verifica", "Non comprare", "Non valutabile"];
+
+function signed(x: number | null | undefined, d = 1): string {
+  if (x === null || x === undefined) return "n.d.";
+  return `${x > 0 ? "+" : ""}${pct(x, d)}`;
+}
+
+function OutcomeCells({ o }: { o: CalibrationOutcome }) {
+  return (
+    <>
+      <td style={{ textAlign: "right" }}>{o.n}</td>
+      <td style={{ textAlign: "right" }}>{o.n_with_outcome}</td>
+      <td style={{ textAlign: "right" }}>{signed(o.mean_return)}</td>
+      <td style={{ textAlign: "right" }}>{signed(o.mean_excess)}</td>
+      <td style={{ textAlign: "right" }}>{pct(o.hit_rate, 0)}</td>
+    </>
+  );
+}
+
+const OUTCOME_HEAD = (
+  <>
+    <th style={{ textAlign: "right" }}>Schede</th>
+    <th style={{ textAlign: "right" }} title="Schede con 12 mesi gia' passati">
+      Con esito
+    </th>
+    <th style={{ textAlign: "right" }}>Rendimento medio 12 mesi</th>
+    <th style={{ textAlign: "right" }} title="Rendimento meno quello dell'indice di riferimento del titolo">
+      Rispetto all'indice
+    </th>
+    <th style={{ textAlign: "right" }} title="Quota di casi in cui il titolo ha battuto il suo indice">
+      Battuto l'indice
+    </th>
+  </>
+);
+
+export function CalibrationView() {
+  const s = useLoad(() => api.calibration(), []);
+  const [years, setYears] = useState(5);
+  const [starting, setStarting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const data = s.data;
+  useEffect(() => {
+    if (!data?.in_corso) return;
+    const h = setInterval(s.reload, 5_000);
+    return () => clearInterval(h);
+  }, [data?.in_corso, s.reload]);
+
+  const start = async () => {
+    setStarting(true);
+    setError(null);
+    try {
+      await api.calibrationStart(years);
+      s.reload();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  const r = data?.ultima;
+  const c = r?.riepilogo;
+  const buys = c?.by_action["Compra a scaglioni"] ?? 0;
+  return (
+    <div>
+      <div className="card">
+        <label>
+          Anni da rigiocare{" "}
+          <select value={years} onChange={(e) => setYears(Number(e.target.value))} disabled={!!data?.in_corso}>
+            {[3, 5, 8, 10].map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
+          </select>
+        </label>{" "}
+        <button onClick={start} disabled={starting || !!data?.in_corso}>
+          {data?.in_corso ? `Taratura in corso: ${data.fatti} di ${data.totale} mesi...` : "Avvia la taratura"}
+        </button>
+        <span className="small muted">
+          {" "}
+          Ci vogliono alcuni minuti (ogni mese ricalcola tutte le valutazioni). Non costa nulla e non salva schede.
+        </span>
+        <ErrorNote error={error ?? data?.errore ?? s.error} />
+      </div>
+
+      {!r || !c ? (
+        !data?.in_corso && !s.loading ? <p className="muted">Nessuna taratura ancora: avviala qui sopra.</p> : null
+      ) : (
+        <>
+          <p className="small muted">
+            Taratura del {dateTime(r.creata)} · {r.anni} anni · premio per il rischio {pct(r.erp, 1)}
+            {r.errori.length ? ` · ${r.errori.length} mesi non calcolati` : ""}
+          </p>
+          <div className="notice">
+            <strong>Cosa dice</strong>
+            <ul className="plain">
+              {c.findings.map((f, i) => (
+                <li key={i}>{f}</li>
+              ))}
+            </ul>
+          </div>
+          <div className="tiles">
+            <Tile k="Periodo" v={`${c.start ?? "n.d."} - ${c.end ?? "n.d."}`} sub={`${c.months} fine mese`} />
+            <Tile k="Schede valutabili" v={num(c.evaluable, 0)} sub={`su ${num(c.observations, 0)}`} />
+            <Tile
+              k="Compra a scaglioni"
+              v={num(buys, 0)}
+              sub={c.evaluable ? `${pct(buys / c.evaluable, 1)} delle schede valutabili` : undefined}
+            />
+            <Tile
+              k="Distanza tipica dall'ingresso"
+              v={signed(c.distance_quantiles.mediana, 0)}
+              sub={`10% dei casi piu' vicini: ${signed(c.distance_quantiles.p10, 0)}`}
+            />
+          </div>
+
+          <h3>E se il prezzo di ingresso fosse piu' alto?</h3>
+          <table className="small">
+            <thead>
+              <tr>
+                <th>Ingresso</th>
+                <th style={{ textAlign: "right" }}>Occasioni</th>
+                <th style={{ textAlign: "right" }}>Quota delle schede</th>
+                <th style={{ textAlign: "right" }}>Mesi con almeno una</th>
+                {OUTCOME_HEAD}
+              </tr>
+            </thead>
+            <tbody>
+              {c.what_if.map((w) => (
+                <tr key={w.entry_raised_by}>
+                  <td>{w.entry_raised_by === 0 ? "regole di oggi" : `+${pct(w.entry_raised_by, 0)}`}</td>
+                  <td style={{ textAlign: "right" }}>{w.buys}</td>
+                  <td style={{ textAlign: "right" }}>{pct(w.share, 1)}</td>
+                  <td style={{ textAlign: "right" }}>{w.months_with_buy}</td>
+                  <OutcomeCells o={w.outcome} />
+                </tr>
+              ))}
+              <tr className="muted">
+                <td>tutte le schede</td>
+                <td colSpan={3}></td>
+                <OutcomeCells o={c.outcome_all} />
+              </tr>
+            </tbody>
+          </table>
+          <p className="small muted">
+            Un ingresso piu' alto di 20 punti vuol dire comprare quando il prezzo e' fino al 20% sopra il prezzo di
+            ingresso di oggi (stesse regole su qualita' e confidenza). Conviene solo se le occasioni in piu' sono andate
+            meglio di tutte le schede.
+          </p>
+
+          <h3>Cosa e' successo dopo, per azione</h3>
+          <table className="small">
+            <thead>
+              <tr>
+                <th>Azione</th>
+                {OUTCOME_HEAD}
+              </tr>
+            </thead>
+            <tbody>
+              {Object.entries(c.outcome_by_action).map(([a, o]) => (
+                <tr key={a}>
+                  <td>{a}</td>
+                  <OutcomeCells o={o} />
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="small muted">
+            Legame tra distanza dall'ingresso e rendimento rispetto all'indice (Spearman):{" "}
+            {c.spearman === null
+              ? "non calcolabile"
+              : `${num(c.spearman, 2)} (p = ${num(c.spearman_p, 3)}, ${c.spearman_n} casi). Negativo = piu' vicino all'ingresso, meglio dopo.`}
+          </p>
+
+          <h3>Azioni per anno</h3>
+          <table className="small">
+            <thead>
+              <tr>
+                <th>Anno</th>
+                {ACTIONS.map((a) => (
+                  <th key={a} style={{ textAlign: "right" }}>
+                    {a}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {Object.entries(c.by_year).map(([y, row]) => (
+                <tr key={y}>
+                  <td>{y}</td>
+                  {ACTIONS.map((a) => (
+                    <td key={a} style={{ textAlign: "right" }}>
+                      {row[a] ?? 0}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          <h3>Per titolo</h3>
+          <table className="small">
+            <thead>
+              <tr>
+                <th>Titolo</th>
+                <th style={{ textAlign: "right" }}>Mesi</th>
+                <th style={{ textAlign: "right" }}>Compra</th>
+                <th style={{ textAlign: "right" }}>Verifica</th>
+                <th style={{ textAlign: "right" }}>Non valutabile</th>
+                <th style={{ textAlign: "right" }}>Distanza mediana</th>
+                <th style={{ textAlign: "right" }}>Distanza minima</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Object.entries(c.by_instrument).map(([id, x]) => (
+                <tr key={id}>
+                  <td>{id}</td>
+                  <td style={{ textAlign: "right" }}>{x.osservazioni}</td>
+                  <td style={{ textAlign: "right" }}>{x.compra}</td>
+                  <td style={{ textAlign: "right" }}>{x.verifica}</td>
+                  <td style={{ textAlign: "right" }}>{x.non_valutabile}</td>
+                  <td style={{ textAlign: "right" }}>{signed(x.distanza_mediana, 0)}</td>
+                  <td style={{ textAlign: "right" }}>{signed(x.distanza_minima, 0)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="small muted">{r.avvertenza}</p>
+        </>
+      )}
+    </div>
+  );
+}
