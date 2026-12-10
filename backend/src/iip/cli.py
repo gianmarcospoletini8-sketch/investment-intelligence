@@ -33,7 +33,7 @@
 - ``decisione [TITOLO ...] [--as-of AAAA-MM-GG] [--completo]``: scheda decisionale dei
   titoli della watchlist (pilastri, zona di prezzo, prezzo di ingresso, giudizio e
   confidenza; ADR 0025), salvata nello storico se qualcosa e' cambiato.
-- ``taratura [--anni N]``: rigioca le schede a fine mese degli ultimi N anni (5 se non
+- ``taratura [--anni N]``: rigioca le schede a fine mese degli ultimi N anni (10 se non
   indicato) con i soli dati noti allora e misura quante volte le regole avrebbero detto
   "compra" e cosa e' successo nei 12 mesi dopo (ADR 0031).
 - ``storico-decisioni TITOLO``: schede salvate del titolo e perche' il valore Base e'
@@ -282,7 +282,7 @@ def main(argv: list[str] | None = None) -> int:
     ing.add_argument("--nota", default="")
     ing.add_argument("--togli", action="store_true", help="togli il tuo prezzo di ingresso")
     ta = sub.add_parser("taratura")
-    ta.add_argument("--anni", type=int, default=5, help="anni da rigiocare (1-10)")
+    ta.add_argument("--anni", type=int, default=10, help="anni da rigiocare (1-10)")
     sd = sub.add_parser("storico-decisioni")
     sd.add_argument("instrument", help="id del titolo nella watchlist")
     so = sub.add_parser("sotp")

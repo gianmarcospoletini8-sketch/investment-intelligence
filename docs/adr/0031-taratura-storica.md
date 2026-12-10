@@ -34,3 +34,27 @@ scelto di misurare.
   mensili sovrapposte sui 12 mesi (non indipendenti), pochi titoli; il punteggio di prezzo
   del passato non ha lo sconto DCF salvato (non entra nell'azione).
 - Tempo: ogni mese ricalcola tutte le valutazioni; alcuni minuti sul PC.
+
+## Aggiornamento: segnali a confronto (taratura 1.1)
+
+La prima taratura reale (5 anni) ha mostrato che la distanza dal prezzo di ingresso DCF non
+prevede i rendimenti (Spearman 0,04, p 0,37) e che i "compra" erano quasi tutti petroliferi
+a utili di picco, andati peggio dell'indice. L'utente ha scelto di confrontare altri segnali
+e tenere il migliore. La taratura ora calcola, per ogni scheda e con i soli dati noti alla
+data:
+
+- **Regole di oggi (DCF)**: l'azione "Compra a scaglioni".
+- **Economico rispetto alla sua storia**: media dei percentili del rendimento degli utili
+  (1/P/E) e del flusso di cassa rispetto ai mesi precedenti dello stesso titolo (almeno 24),
+  nel 20% piu' alto; qualita' e confidenza non basse.
+- **Utili medi del ciclo**: utili per azione medi dei 36-84 mesi precedenti (dal P/E e dal
+  prezzo di ogni mese) pari ad almeno il 6% del prezzo; qualita' e confidenza non basse.
+  Gli anni in perdita (P/E non disponibile) restano fuori dalla media: limite dichiarato.
+- **Qualita' e andamento**: pilastro qualita' da 60, andamento 12-1 positivo e prezzo sopra la
+  media a 200 giorni.
+
+Per ognuno: occasioni, titoli, esito a 12 mesi rispetto all'indice, risultato nella prima e
+nella seconda meta' del periodo. Il migliore e' il segnale con almeno 30 esiti, meglio della
+media di tutte le schede in entrambe le meta' e con il risultato piu' alto; se nessuno lo e',
+nessuno viene scelto. Il periodo predefinito passa a 10 anni. Il piano d'azione (ADR 0030)
+cambia solo dopo aver visto i risultati reali, con un'altra PR.

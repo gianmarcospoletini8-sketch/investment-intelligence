@@ -192,6 +192,13 @@ ingresso piu' alto di 10-40 punti. Se la correlazione di Spearman tra distanza e
 rendimento in eccesso e' negativa e significativa, la distanza dall'ingresso ha
 funzionato come segnale.
 
+La taratura confronta anche tre segnali alternativi con le regole di oggi (ADR 0031,
+aggiornamento): "Economico rispetto alla sua storia" (rendimento degli utili e del flusso
+di cassa nel 20% piu' alto dei mesi precedenti), "Utili medi del ciclo" (utili medi dei 3-7
+anni precedenti almeno il 6% del prezzo) e "Qualita' e andamento" (qualita' da 60, andamento
+a 12 mesi positivo, prezzo sopra la media a 200 giorni). Il migliore deve battere la media
+in entrambe le meta' del periodo con almeno 30 esiti.
+
 Limiti: universo di oggi, mesi sovrapposti (12 mesi in avanti), pochi titoli: indizi, non
 prove.
 
