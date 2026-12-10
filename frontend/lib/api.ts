@@ -1051,6 +1051,7 @@ export interface Tranche {
   share: number;
   amount_eur: number | null;
   reached: boolean;
+  below_bear: boolean;
 }
 
 export type PlanAction = "compra" | "verifica" | "non_comprare" | "vendi" | "non_valutabile";
@@ -1065,6 +1066,10 @@ export interface BuyPlan {
   reached_share: number;
   reached_eur: number | null;
   position_eur: number | null;
+  step: number | null;
+  step_source: string | null;
+  shares_rule: string | null;
+  wait_until: string | null;
   version: string;
 }
 

@@ -16,11 +16,13 @@ export function TrancheList({ plan, compact = false }: { plan: BuyPlan; compact?
   if (compact) {
     return (
       <div className="tranches">
+        {plan.wait_until ? <div className="warn-text">prossimo acquisto dal {plan.wait_until}</div> : null}
         {plan.tranches.map((t) => (
           <div key={t.n} className={t.reached ? "reached" : "muted"}>
             {t.reached ? "● " : "○ "}
             {band(t.top, t.bottom)} · {pct(t.share, 0)}
             {t.amount_eur !== null ? ` · ${num(t.amount_eur, 0)} EUR` : ""}
+            {t.below_bear ? " · sotto il Bear" : ""}
           </div>
         ))}
       </div>
@@ -46,7 +48,10 @@ export function TrancheList({ plan, compact = false }: { plan: BuyPlan; compact?
             {plan.position_eur !== null ? (
               <td style={{ textAlign: "right" }}>{num(t.amount_eur, 0)} EUR</td>
             ) : null}
-            <td>{t.reached ? <strong>raggiunto</strong> : <span className="muted">non raggiunto</span>}</td>
+            <td>
+              {t.reached ? <strong>raggiunto</strong> : <span className="muted">non raggiunto</span>}
+              {t.below_bear ? <span className="muted"> · sotto il Bear</span> : null}
+            </td>
           </tr>
         ))}
       </tbody>
@@ -66,10 +71,11 @@ export function PlanView({ plan }: { plan: BuyPlan }) {
         <>
           <TrancheList plan={plan} />
           <p className="small muted">
-            Si compra in tre parti sempre piu' grandi man mano che il prezzo scende sotto il prezzo di ingresso (30%,
-            30%, 40% della posizione prevista).
+            Passo tra gli scaglioni {pct(plan.step, 1)} ({plan.step_source}); quote della posizione prevista:{" "}
+            {plan.shares_rule}. Almeno 21 giorni tra un acquisto simulato e il successivo.
             {plan.action === "compra" ? ` Scaglioni raggiunti: ${pct(plan.reached_share, 0)} della posizione.` : ""}
-            {" "}Regole meccaniche della piattaforma, non consulenza finanziaria.
+            {plan.wait_until ? ` Prossimo acquisto non prima del ${plan.wait_until}.` : ""} Regole meccaniche della
+            piattaforma, non consulenza finanziaria.
           </p>
         </>
       ) : null}

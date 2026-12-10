@@ -18,7 +18,7 @@ from iip.ai.schema import LEVELS, Livello
 from iip.core.provenance import Nature
 from iip.engines.decision.plan import plan_from_card
 
-CARD_PACK_VERSION = "2"  # 2: azione e scaglioni del piano
+CARD_PACK_VERSION = "3"  # 2: azione e scaglioni; 3: scaglioni adattivi
 PRICE_BUCKET = 0.02  # il commento si rifa' se il prezzo si muove di circa il 2%
 
 # fatto della scheda -> (descrizione, tipo)
@@ -133,7 +133,18 @@ def _plan_evidence(b: _B, card: dict[str, Any], src: str) -> None:
             Kind.TEXT,
             Nature.ASSUMPTION,
             src,
-            text=f"{band}: {_it(t.share * 100, 0)}% della posizione, {state}",
+            text=f"{band}: {_it(t.share * 100, 0)}% della posizione, {state}"
+            + (", sotto il Bear" if t.below_bear else ""),
+        )
+    if plan.tranches and plan.step is not None:
+        b.add(
+            "scaglioni_regola",
+            "Regola degli scaglioni (passo tra uno e l'altro, quote della posizione)",
+            None,
+            Kind.TEXT,
+            Nature.ASSUMPTION,
+            src,
+            text=f"passo {_it(plan.step * 100, 1)}%: {plan.step_source}; quote {plan.shares_rule}",
         )
 
 

@@ -96,6 +96,7 @@ def _row(
     rules: SizingRules,
     as_of: datetime,
     holdings: Holdings = ({}, {}),
+    last_buy: date | None = None,
 ) -> dict[str, Any]:
     lst = _listing(card, currency)
     personal_price = _f(personal.price) if personal is not None else None
@@ -119,6 +120,9 @@ def _row(
         currency=lst["currency"],
         held_eur=stock,
         position_eur=sizing.amount_eur,
+        volatility=facts.get("volatilita_1a"),
+        last_buy=last_buy,
+        today=as_of.date(),
     )
     return {
         "id": card["id"],
@@ -152,6 +156,17 @@ def _row(
     }
 
 
+def last_buys(repo: Repository, as_of: datetime) -> dict[str, date]:
+    """Ultimo acquisto simulato (non annullato) di ogni titolo, fino alla data."""
+    orders = [o for o in repo.paper_orders() if o.decided <= as_of.date()]
+    cancelled = {o.target_id for o in orders if o.side == "annulla" and o.target_id is not None}
+    out: dict[str, date] = {}
+    for o in orders:
+        if o.side == "compra" and o.id not in cancelled:
+            out[o.instrument] = max(out.get(o.instrument, o.decided), o.decided)
+    return out
+
+
 def _sort(row: dict[str, Any]) -> tuple[int, float, str]:
     d = row["distance_to_entry"]
     return (0 if d is not None else 1, d if d is not None else 0.0, row["id"])
@@ -168,13 +183,23 @@ def operational_watchlist(
     piu' vicino al prezzo di ingresso."""
     cards = latest_cards(repo, as_of)["schede"]
     targets = repo.entry_targets()
+    buys = last_buys(repo, as_of)
     rows = []
     for card in cards:
         item = wl.instrument(card["id"])
         if item is None:
             continue
         rows.append(
-            _row(repo, card, targets.get(card["id"]), item.currency, rules, as_of, holdings)
+            _row(
+                repo,
+                card,
+                targets.get(card["id"]),
+                item.currency,
+                rules,
+                as_of,
+                holdings,
+                buys.get(card["id"]),
+            )
         )
     return {
         "as_of": as_of.isoformat(),

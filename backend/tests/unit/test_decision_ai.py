@@ -246,8 +246,13 @@ def test_final_verdict_is_validated() -> None:
 def test_pack_has_action_and_tranches() -> None:
     by = build_card_pack(sample_card(), 3).by_id()
     assert by["azione_modello"].text == "Compra a scaglioni"
-    assert by["scaglione.1"].text == "da 80,00 USD a 72,00 USD: 30% della posizione, raggiunto"
-    assert by["scaglione.3"].text == "sotto 64,00 USD: 40% della posizione, non raggiunto"
+    # volatilita' 21% -> passo 7%; qualita' alta -> 35/25/20/20; Bear 80 = ingresso
+    assert by["scaglione.1"].text == "da 80,00 USD a 74,40 USD: 35% della posizione, raggiunto"
+    assert by["scaglione.2"].text == (
+        "da 74,40 USD a 68,80 USD: 25% della posizione, non raggiunto, sotto il Bear"
+    )
+    assert by["scaglione.4"].text.startswith("sotto 63,20 USD: 20% della posizione")
+    assert "passo 7,0%" in by["scaglioni_regola"].text
     assert by["scaglione.1"].category.value == "ipotesi"
 
 

@@ -115,3 +115,4 @@ input.num { width: 110px; text-align: right; }
 .tranches .reached { font-weight: 650; color: var(--good); }
 .plan { margin: 10px 0; }
 .plan table { margin-top: 8px; }
+.warn-text { color: var(--warn); font-weight: 650; }

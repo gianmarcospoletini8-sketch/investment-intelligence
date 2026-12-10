@@ -20,11 +20,19 @@ verifica, non comprare o vendi, e i prezzi a cui comprare ogni parte della posiz
   - `verifica` se prezzo <= ingresso ma qualita' o confidenza basse, oppure prezzo entro il
     10% sopra l'ingresso;
   - `non_comprare` altrimenti.
-- Scaglioni dal prezzo di ingresso I: I..I-10% = 30% della posizione prevista,
-  I-10%..I-20% = 30%, sotto I-20% = 40%. La posizione prevista e' quella della regola di
-  dimensione (ADR 0026), quindi in Operativa ogni scaglione ha anche l'importo in euro.
-  Le quote crescono scendendo perche' a prezzo piu' basso il margine di sicurezza e'
-  maggiore.
+- Scaglioni (versione 2, migliorata dalla proposta dell'utente "30% fra 100 e 90, 20% fra
+  89 e 80, ..."): quattro scaglioni sotto il prezzo di ingresso I.
+  - Passo adattivo: un terzo della volatilita' annua del titolo, fra 5% e 15% (10% se non
+    nota). Con passi fissi un titolo volatile attraverserebbe tutti gli scaglioni in una
+    settimana normale, uno tranquillo non arriverebbe mai al secondo.
+  - Quote per qualita': alta 35/25/20/20 (le aziende migliori raramente scendono molto:
+    piu' peso subito), media 25/25/25/25, bassa 15/20/30/35 (piu' peso solo con sconto
+    grande). Somma sempre 100% della posizione prevista (ADR 0026), quindi ogni scaglione
+    ha l'importo in euro.
+  - Lo scaglione che comincia sotto il Bear e' segnalato.
+  - Almeno 21 giorni tra due acquisti simulati dello stesso titolo, anche se il prezzo
+    attraversa piu' scaglioni insieme: evita di comprare tutto durante un crollo e lascia
+    il tempo di rileggere la scheda (e un eventuale nuovo bilancio).
 - Dove: in Operativa (valuta di borsa, tuo prezzo di ingresso se l'hai scritto, portafoglio
   simulato per "vendi"); nella scheda decisionale e nella pagina Decisioni (valuta del
   bilancio, ingresso calcolato, senza "vendi").
@@ -36,7 +44,7 @@ verifica, non comprare o vendi, e i prezzi a cui comprare ogni parte della posiz
 
 ## Conseguenze
 
-- Le soglie (10%, 30/30/40) sono costanti nel motore: cambiarle richiede una nuova versione
+- Le soglie (10%, passo, quote, 21 giorni) sono costanti nel motore: cambiarle richiede una nuova versione
   del piano (`PLAN_VERSION`).
 - Il piano non viene salvato a parte: si ricalcola dalla scheda salvata, quindi e' sempre
   coerente con il prezzo e il prezzo di ingresso di quella scheda.

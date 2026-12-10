@@ -164,10 +164,18 @@ Dalla scheda la piattaforma ricava un'azione, con regole fisse:
 | Verifica | prezzo sotto l'ingresso ma qualita' o confidenza basse, oppure prezzo entro il 10% sopra l'ingresso |
 | Non comprare | tutti gli altri casi |
 
-La posizione prevista (sezione 8) si compra in tre scaglioni dal prezzo di ingresso I:
-da I a I - 10% il 30%, da I - 10% a I - 20% il 30%, sotto I - 20% il 40%. Uno scaglione e'
-raggiunto quando il prezzo e' al suo limite superiore o sotto. Esempio con I = 100: 30% fra
-100 e 90, 30% fra 90 e 80, 40% sotto 80.
+La posizione prevista (sezione 8) si compra in quattro scaglioni sotto il prezzo di
+ingresso I:
+
+- **passo** tra uno scaglione e l'altro = volatilita' annua / 3, fra 5% e 15% (10% se la
+  volatilita' non e' nota);
+- **quote** secondo la qualita': alta 35/25/20/20, media 25/25/25/25, bassa 15/20/30/35;
+- lo scaglione che comincia sotto il Bear e' segnalato;
+- almeno **21 giorni** tra un acquisto simulato e il successivo dello stesso titolo.
+
+Esempio: I = 100, volatilita' 30% (passo 10%), qualita' alta: 35% fra 100 e 90, 25% fra 90 e
+80, 20% fra 80 e 70, 20% sotto 70. Uno scaglione e' raggiunto quando il prezzo e' al suo
+limite superiore o sotto.
 
 Il commento AI riceve azione e scaglioni come evidenze: puo' confermare l'azione o sceglierne
 una piu' prudente, mai una piu' aggressiva (un controllo la riporta a quella della
