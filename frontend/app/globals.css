@@ -105,3 +105,14 @@ input.num { width: 110px; text-align: right; }
 .trial-text h4 { margin-top: 0; }
 .verdict { border: 1px solid var(--accent); border-left-width: 4px; border-radius: 8px; padding: 10px 14px; margin: 12px 0 4px; background: var(--surface-1); }
 .verdict-label { font-weight: 650; font-size: 1.05em; margin-bottom: 4px; }
+.action { display: inline-block; font-weight: 650; font-size: 0.85rem; padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.action-compra { color: var(--good); background: #edf8ee; }
+.action-verifica { color: var(--warn); background: #fff8ec; }
+.action-non_comprare { color: var(--text-secondary); background: var(--surface-0); }
+.action-vendi { color: var(--bad); background: #fdeeee; }
+.action-non_valutabile { color: var(--text-secondary); background: transparent; border-style: dashed; }
+.tranches { white-space: nowrap; font-size: 0.8rem; }
+.tranches .reached { font-weight: 650; color: var(--good); }
+.plan { margin: 10px 0; }
+.plan table { margin-top: 8px; }
+.warn-text { color: var(--warn); font-weight: 650; }

@@ -49,8 +49,9 @@ from iip.ai.validator import ValidationResult, strip_invalid, validate
 from iip.config import Settings
 from iip.db.repository import Repository
 from iip.db.schema import AiBatchRow, AiCommentRow, AiTrialRow, DecisionSnapshotRow
+from iip.engines.decision.plan import ACTION_LABELS, allowed_actions
 
-PROMPT_VERSION = "5.5-2"  # 5.5-2: giudizio finale in fondo
+PROMPT_VERSION = "5.5-3"  # 5.5-2: giudizio finale; 5.5-3: azione e scaglioni
 NOT_EVALUABLE = "Non valutabile"
 OK_STATUSES = ("validated", "partial")
 ROME = ZoneInfo("Europe/Rome")
@@ -72,6 +73,9 @@ Verdetto = Literal[
     "Da evitare a questo prezzo",
     "Dati insufficienti per un giudizio",
 ]
+Azione = Literal[
+    "Compra a scaglioni", "Verifica", "Non comprare", "Vendi o riduci", "Non valutabile"
+]
 VerdettoAvvocato = Literal["La scheda regge", "La scheda regge in parte", "La scheda non regge"]
 
 
@@ -85,8 +89,11 @@ class CommentoScheda(BaseModel):
     confidenza: Livello
     motivazione_confidenza: Affermazione
     verdetto: Verdetto = Field(description="Giudizio finale in un'etichetta, scritto per ultimo.")
+    azione: Azione = Field(
+        description="Cosa fare: uguale all'azione della piattaforma o piu' prudente."
+    )
     conclusione: Affermazione = Field(
-        description="Due o tre frasi che tirano le somme, con il prezzo di ingresso se c'e'."
+        description="Due o tre frasi che tirano le somme: azione, scaglioni e cosa pesa di piu'."
     )
 
 
@@ -163,8 +170,10 @@ giudizio. Non presentare mai un'ipotesi o un calcolo come un dato.
 Confidenza: scegli "bassa", "media" o "alta" senza superare "confidenza_massima" del \
 pacchetto e motivala con i "motivi_confidenza".
 
-Non dare raccomandazioni di acquisto o vendita, non indicare prezzi obiettivo e non \
-promettere rendimenti: e' uno strumento di ricerca, non consulenza finanziaria."""
+L'azione (compra a scaglioni, verifica, non comprare, vendi o riduci) e gli scaglioni di \
+prezzo sono calcolati dalla piattaforma con regole fisse ("azione_modello", "scaglione.N"): \
+non inventare altri prezzi o quote, non indicare prezzi obiettivo e non promettere \
+rendimenti. E' uno strumento personale di ricerca, non consulenza finanziaria."""
 
 COMMENT_TASK = """Compito: commenta la scheda decisionale.
 - "sintesi": una o due frasi su cosa dice la scheda (giudizio, zona, qualita').
@@ -172,11 +181,15 @@ COMMENT_TASK = """Compito: commenta la scheda decisionale.
 - "rischi": al massimo tre rischi o fragilita' della stima.
 - "da_controllare": al massimo due cose che, se cambiassero, cambierebbero il giudizio.
 Sii conciso: ogni affermazione e' una o due frasi.
-- Per ultimi, "verdetto" e "conclusione": il tuo giudizio finale. Scegli l'etichetta che \
-riassume qualita' e prezzo insieme ("Dati insufficienti per un giudizio" se la confidenza e' \
-bassa) e scrivi due o tre frasi che tirano le somme: cosa pesa di piu', e a quale prezzo il \
-titolo diventerebbe interessante (il prezzo di ingresso della scheda, se c'e'). E' una \
-valutazione di ricerca, non un ordine: niente "compra" o "vendi".
+- Per ultimi, "verdetto", "azione" e "conclusione": la tua decisione finale.
+  - "verdetto": l'etichetta che riassume qualita' e prezzo insieme ("Dati insufficienti per \
+un giudizio" se la confidenza e' bassa).
+  - "azione": parti da "azione_modello". Puoi confermarla o sceglierne una piu' prudente \
+(da "Compra a scaglioni" a "Verifica" o "Non comprare") se le evidenze lo giustificano, mai \
+una piu' aggressiva: un validatore riporta l'azione a quella della piattaforma.
+  - "conclusione": due o tre frasi che tirano le somme: l'azione, gli scaglioni di prezzo \
+(cita il testo di "scaglione.N", per esempio quale scaglione e' raggiunto e da quale prezzo \
+si comincerebbe) e cosa pesa di piu' nella decisione.
 
 Se ricevi anche un commento precedente e le voci cambiate, aggiorna il commento: tieni cio' \
 che resta vero, cambia solo cio' che le variazioni richiedono, e descrivi a parole i \
@@ -285,6 +298,23 @@ class Outcome(BaseModel):
     cost: Decimal
 
 
+def cap_action(parsed: BaseModel, pack: EvidencePack) -> tuple[BaseModel, str | None]:
+    """L'azione del commento non puo' essere piu' aggressiva di quella della piattaforma."""
+    model_label = next((e.text for e in pack.evidence if e.id == "azione_modello"), None)
+    if model_label is None:
+        return parsed, None
+    by_label = {v: k for k, v in ACTION_LABELS.items()}
+    model = by_label.get(model_label)
+    chosen = by_label.get(getattr(parsed, "azione", ""))
+    if model is None or chosen is None or chosen in allowed_actions(model):
+        return parsed, None
+    note = (
+        f'azione "{ACTION_LABELS[chosen]}" piu\' aggressiva di quella della piattaforma: '
+        f'riportata a "{model_label}"'
+    )
+    return parsed.model_copy(update={"azione": model_label}), note
+
+
 def evaluate_reply(
     req: Request,
     pack: EvidencePack,
@@ -329,6 +359,9 @@ def evaluate_reply(
         assert result is not None  # noqa: S101 - parsed presente implica result
         parsed = strip_invalid(parsed, result, pack)
         status = "partial"
+    action_note = None
+    if parsed is not None and hasattr(parsed, "azione"):
+        parsed, action_note = cap_action(parsed, pack)
     usage = Usage()
     cost = Decimal(0)
     for r in replies:
@@ -342,6 +375,7 @@ def evaluate_reply(
         "stop_reason": reply.stop_reason,
         "confidence_ceiling": pack.confidence_ceiling,
         "confidence_reasons": list(pack.confidence_reasons),
+        "action_capped": action_note,
     }
     return Outcome(
         status=status,

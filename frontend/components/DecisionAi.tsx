@@ -25,14 +25,24 @@ const STATUS: Record<AiComment["stato"], { cls: string; text: string }> = {
   error: { cls: "error", text: "Errore nella richiesta a Claude." },
 };
 
+const ACTION_CLASS: Record<string, string> = {
+  "Compra a scaglioni": "compra",
+  Verifica: "verifica",
+  "Non comprare": "non_comprare",
+  "Vendi o riduci": "vendi",
+  "Non valutabile": "non_valutabile",
+};
+
 export function AiText({
   out,
   evidence,
   sections,
+  capped,
 }: {
   out: AiTextOutput;
   evidence: Evidence[];
   sections: [string, string][];
+  capped?: string | null;
 }) {
   const ev = new Map(evidence.map((e) => [e.id, e]));
   const why = out.motivazione_confidenza as Affermazione | undefined;
@@ -63,12 +73,21 @@ export function AiText({
       {out.verdetto ? (
         <div className="verdict">
           <div className="verdict-label">Giudizio finale: {String(out.verdetto)}</div>
+          {out.azione ? (
+            <div style={{ margin: "4px 0" }}>
+              Azione: <span className={`action action-${ACTION_CLASS[String(out.azione)] ?? "non_valutabile"}`}>{String(out.azione)}</span>
+              {capped ? <div className="small muted">{capped}</div> : null}
+            </div>
+          ) : null}
           {conclusion ? (
             <ul className="plain">
               <Statement a={conclusion} ev={ev} />
             </ul>
           ) : null}
-          <div className="small muted">Valutazione di ricerca, non un ordine di acquisto o di vendita.</div>
+          <div className="small muted">
+            Decisione secondo le regole della piattaforma (Claude puo' solo confermarla o essere piu' prudente): strumento
+            personale di ricerca, non consulenza finanziaria.
+          </div>
         </div>
       ) : null}
     </div>
@@ -90,7 +109,7 @@ function CommentBlock({ c, sections }: { c: AiComment; sections: [string, string
           {c.riusato ? " · dati invariati: commento riusato senza chiamare Claude" : ""}
         </div>
       </div>
-      {c.output ? <AiText out={c.output} evidence={c.evidenze} sections={sections} /> : null}
+      {c.output ? <AiText out={c.output} evidence={c.evidenze} sections={sections} capped={c.validazione?.action_capped} /> : null}
       {c.validazione?.final?.violations.length ? (
         <details className="small">
           <summary>Cosa ha tolto il validatore</summary>

@@ -62,6 +62,7 @@ def good_comment(pack_text: dict[str, str]) -> dict[str, Any]:
         "confidenza": "media",
         "motivazione_confidenza": statement("Dati recenti e completi.", [], "interpretazione"),
         "verdetto": "Interessante solo a un prezzo piu' basso",
+        "azione": "Verifica",
         "conclusione": statement(
             f"Buona azienda, prezzo da attendere sotto {pack_text.get('ingresso', 'il Base')}.",
             ["ingresso"] if "ingresso" in pack_text else [],
@@ -240,3 +241,30 @@ def test_final_verdict_is_validated() -> None:
     assert "rimossa" in stripped.conclusione.testo  # type: ignore[attr-defined]
     with pytest.raises(ValueError):
         dai.CommentoScheda.model_validate(dict(out, verdetto="Compra"))
+
+
+def test_pack_has_action_and_tranches() -> None:
+    by = build_card_pack(sample_card(), 3).by_id()
+    assert by["azione_modello"].text == "Compra a scaglioni"
+    # volatilita' 21% -> passo 7%; qualita' alta -> 35/25/20/20; Bear 80 = ingresso
+    assert by["scaglione.1"].text == "da 80,00 USD a 74,40 USD: 35% della posizione, raggiunto"
+    assert by["scaglione.2"].text == (
+        "da 74,40 USD a 68,80 USD: 25% della posizione, non raggiunto, sotto il Bear"
+    )
+    assert by["scaglione.4"].text.startswith("sotto 63,20 USD: 20% della posizione")
+    assert "passo 7,0%" in by["scaglioni_regola"].text
+    assert by["scaglione.1"].category.value == "ipotesi"
+
+
+def test_action_cannot_be_more_aggressive_than_model() -> None:
+    card = sample_card(price=95.0)  # sopra l'ingresso di oltre il 10%: non comprare
+    pack = build_card_pack(card, 3)
+    texts = {e.id: e.text for e in pack.evidence}
+    assert texts["azione_modello"] == "Non comprare"
+    out = dai.CommentoScheda.model_validate(dict(good_comment(texts), azione="Compra a scaglioni"))
+    capped, note = dai.cap_action(out, pack)
+    assert capped.azione == "Non comprare" and note  # type: ignore[attr-defined]
+    # piu' prudente: resta
+    buy = build_card_pack(sample_card(), 3)
+    ok, none = dai.cap_action(dai.CommentoScheda.model_validate(good_comment(texts)), buy)
+    assert ok.azione == "Verifica" and none is None  # type: ignore[attr-defined]
