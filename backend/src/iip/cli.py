@@ -33,6 +33,9 @@
 - ``decisione [TITOLO ...] [--as-of AAAA-MM-GG] [--completo]``: scheda decisionale dei
   titoli della watchlist (pilastri, zona di prezzo, prezzo di ingresso, giudizio e
   confidenza; ADR 0025), salvata nello storico se qualcosa e' cambiato.
+- ``taratura [--anni N]``: rigioca le schede a fine mese degli ultimi N anni (5 se non
+  indicato) con i soli dati noti allora e misura quante volte le regole avrebbero detto
+  "compra" e cosa e' successo nei 12 mesi dopo (ADR 0031).
 - ``storico-decisioni TITOLO``: schede salvate del titolo e perche' il valore Base e'
   cambiato (crescita, margini, WACC, ...).
 - ``operativa [--as-of AAAA-MM-GG]``: watchlist operativa (ADR 0026): prezzo di ingresso
@@ -72,7 +75,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from iip.ai import decision_ai
 from iip.ai.analyst import BudgetExceededError
 from iip.ai.llm import AnthropicStructured
-from iip.analysis import alerts, decision, operational, paper, portfolio, reports
+from iip.analysis import alerts, calibration, decision, operational, paper, portfolio, reports
 from iip.analysis.backtest import compact, run_backtest
 from iip.analysis.screener import run_screener
 from iip.config import Settings
@@ -278,6 +281,8 @@ def main(argv: list[str] | None = None) -> int:
     ing.add_argument("price", nargs="?", type=float, default=None, help="prezzo di ingresso")
     ing.add_argument("--nota", default="")
     ing.add_argument("--togli", action="store_true", help="togli il tuo prezzo di ingresso")
+    ta = sub.add_parser("taratura")
+    ta.add_argument("--anni", type=int, default=5, help="anni da rigiocare (1-10)")
     sd = sub.add_parser("storico-decisioni")
     sd.add_argument("instrument", help="id del titolo nella watchlist")
     so = sub.add_parser("sotp")
@@ -394,6 +399,23 @@ def main(argv: list[str] | None = None) -> int:
         finally:
             engine.dispose()
         print(operational.format_table(table))  # noqa: T201
+        return 0
+    if args.cmd == "taratura":
+        engine = create_engine(settings.database_url, pool_pre_ping=True)
+        try:
+            with sessionmaker(engine)() as session, session.begin():
+                cal = calibration.run_calibration(
+                    Repository(session),
+                    load_watchlist(Path(settings.watchlist_path)),
+                    _now,
+                    args.anni,
+                    settings.equity_risk_premium,
+                    lambda i, n: print(f"\r{i}/{n} fine mese", end="", file=sys.stderr),  # noqa: T201
+                )
+        finally:
+            engine.dispose()
+        print(file=sys.stderr)  # noqa: T201
+        print(calibration.format_calibration(cal))  # noqa: T201
         return 0
     if args.cmd in ("decisione", "storico-decisioni"):
         engine = create_engine(settings.database_url, pool_pre_ping=True)

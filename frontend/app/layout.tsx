@@ -21,6 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Link href="/operativa">Operativa</Link>
             <Link href="/diario">Diario</Link>
             <Link href="/simulato">Simulato</Link>
+            <Link href="/taratura">Taratura</Link>
             <Link href="/prova-modelli">Prova AI</Link>
             <Link href="/screener">Screener</Link>
             <Link href="/portafogli">Portafogli</Link>

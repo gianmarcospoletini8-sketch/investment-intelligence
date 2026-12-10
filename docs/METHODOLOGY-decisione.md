@@ -181,7 +181,21 @@ Il commento AI riceve azione e scaglioni come evidenze: puo' confermare l'azione
 una piu' prudente, mai una piu' aggressiva (un controllo la riporta a quella della
 piattaforma e lo segnala).
 
-## 12. Limiti
+## 12. Taratura storica (ADR 0031)
+
+Pagina Taratura o `iip taratura --anni 5`: le schede si rigiocano a fine mese con i soli
+dati noti allora (nulla viene salvato tranne il riepilogo). Per ogni scheda: azione del
+piano, distanza dall'ingresso, rendimento a 12 mesi e differenza con l'indice del titolo.
+Il riepilogo dice quante volte sarebbe uscito "compra", quanto stava di solito il prezzo
+sopra l'ingresso, come sono andate le schede per azione e cosa sarebbe successo con un
+ingresso piu' alto di 10-40 punti. Se la correlazione di Spearman tra distanza e
+rendimento in eccesso e' negativa e significativa, la distanza dall'ingresso ha
+funzionato come segnale.
+
+Limiti: universo di oggi, mesi sovrapposti (12 mesi in avanti), pochi titoli: indizi, non
+prove.
+
+## 13. Limiti
 - I punteggi sono relativi alla watchlist: con pochi titoli per settore il confronto e'
   fragile e la scheda dice con chi e' stato fatto.
 - Il valore dipende dalle ipotesi degli scenari: e' un punto di partenza, non un prezzo

@@ -1073,6 +1073,53 @@ export interface BuyPlan {
   version: string;
 }
 
+export interface CalibrationOutcome {
+  n: number;
+  n_with_outcome: number;
+  mean_return: number | null;
+  median_return: number | null;
+  mean_excess: number | null;
+  hit_rate: number | null;
+}
+
+export interface CalibrationSummary {
+  start: string | null;
+  end: string | null;
+  months: number;
+  observations: number;
+  evaluable: number;
+  by_action: Record<string, number>;
+  by_year: Record<string, Record<string, number>>;
+  by_instrument: Record<string, Record<string, number | null>>;
+  distance_quantiles: Record<string, number | null>;
+  outcome_by_action: Record<string, CalibrationOutcome>;
+  outcome_all: CalibrationOutcome;
+  what_if: { entry_raised_by: number; buys: number; share: number; months_with_buy: number; outcome: CalibrationOutcome }[];
+  spearman: number | null;
+  spearman_p: number | null;
+  spearman_n: number;
+  findings: string[];
+  version: string;
+}
+
+export interface CalibrationResult {
+  creata: string;
+  anni: number;
+  erp: number;
+  riepilogo: CalibrationSummary;
+  errori: string[];
+  avvertenza: string;
+  calc_run_id: number;
+}
+
+export interface CalibrationState {
+  ultima: CalibrationResult | null;
+  in_corso: boolean;
+  errore: string | null;
+  fatti: number;
+  totale: number;
+}
+
 export interface OperationalRow {
   id: string;
   sector: string | null;
@@ -1181,6 +1228,9 @@ export const api = {
     call<AiComment>("/ai/comment", { method: "POST", body: JSON.stringify({ titolo, forza }) }),
   aiDevil: (titolo: string, approfondito = false) =>
     call<AiComment>("/ai/devil", { method: "POST", body: JSON.stringify({ titolo, approfondito }) }),
+  calibration: () => call<CalibrationState>("/calibration"),
+  calibrationStart: (anni: number) =>
+    call<{ avviata: boolean; anni: number }>("/calibration", { method: "POST", body: JSON.stringify({ anni }) }),
   aiTrial: (mostra = false) => call<Trial>(`/ai/trial${q({ mostra: mostra ? "true" : undefined })}`),
   aiTrialStart: (titoli = 10) =>
     call<{ avviata: boolean; titoli: number; costo_massimo_usd: number }>("/ai/trial", {

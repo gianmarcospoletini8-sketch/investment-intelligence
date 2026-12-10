@@ -23,7 +23,7 @@ from iip.ai import decision_ai
 from iip.ai.analyst import BudgetExceededError, month_start, run_analysis
 from iip.ai.client import AnthropicClient, LlmClient
 from iip.ai.llm import AnthropicStructured, StructuredClient
-from iip.analysis import alerts, decision, operational, paper, portfolio, reports
+from iip.analysis import alerts, calibration, decision, operational, paper, portfolio, reports
 from iip.analysis.backtest import MODEL, run_backtest, strategies_catalog
 from iip.analysis.screener import MODEL as SCREEN_MODEL
 from iip.analysis.screener import fields_catalog, run_screener
@@ -818,6 +818,56 @@ def ai_devil(
     except (BudgetExceededError, LookupError, ValueError) as exc:
         raise _ai_errors(exc) from exc
     return decision_ai.comment_json(row)
+
+
+_calibration_lock = threading.Lock()
+_calibration_state: dict[str, Any] = {"in_corso": False, "errore": None, "fatti": 0, "totale": 0}
+
+
+class CalibrationRequest(BaseModel):
+    anni: int = 5
+
+
+@app.get("/api/v1/calibration")
+def calibration_view(session: SessionDep) -> dict[str, Any]:
+    """Ultima taratura storica salvata e stato di quella in corso (ADR 0031)."""
+    return {
+        "ultima": calibration.latest_calibration(Repository(session)),
+        **_calibration_state,
+    }
+
+
+def _run_calibration_background(settings: Settings, wl: Watchlist, years: int) -> None:
+    def progress(i: int, n: int) -> None:
+        _calibration_state.update(fatti=i, totale=n)
+
+    try:
+        with sessionmaker(_engine(settings.database_url))() as s, s.begin():
+            calibration.run_calibration(
+                Repository(s), wl, now, years, settings.equity_risk_premium, progress
+            )
+        _calibration_state["errore"] = None
+    except Exception as exc:  # l'errore si mostra nella pagina
+        _calibration_state["errore"] = str(exc)
+    finally:
+        _calibration_state["in_corso"] = False
+        _calibration_lock.release()
+
+
+@app.post("/api/v1/calibration", status_code=202)
+def calibration_start(
+    body: CalibrationRequest,
+    settings: SettingsDep,
+    wl: WatchlistDep,
+    background: BackgroundTasks,
+) -> dict[str, Any]:
+    """Avvia la taratura (alcuni minuti): la pagina controlla quando e' finita."""
+    years = max(1, min(body.anni, calibration.MAX_YEARS))
+    if not _calibration_lock.acquire(blocking=False):
+        raise HTTPException(409, "una taratura e' gia' in corso")
+    _calibration_state.update(in_corso=True, errore=None, fatti=0, totale=years * 12)
+    background.add_task(_run_calibration_background, settings, wl, years)
+    return {"avviata": True, "anni": years}
 
 
 @app.get("/api/v1/ai/trial")
