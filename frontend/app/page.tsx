@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ErrorNote, useLoad } from "@/components/bits";
+import type { WatchItem } from "@/lib/api";
 import { api } from "@/lib/api";
 import { dateTime, num } from "@/lib/format";
 
@@ -11,18 +12,26 @@ export default function Home() {
   const wl = useLoad(() => api.watchlist(), []);
   const ai = useLoad(() => api.aiStatus(), []);
   const runs = useLoad(() => api.calcRuns({ limit: 8 }), []);
+  const all = wl.data ?? [];
+  const kind = (w: WatchItem) => w.tipo ?? (w.valutabile ? "titolo" : "indice");
+  const stocks = all.filter((w) => kind(w) === "titolo");
+  const etfs = all.filter((w) => kind(w) === "etf");
+  const indices = all.filter((w) => kind(w) === "indice");
   return (
     <>
-      <h1>Titoli seguiti</h1>
+      <h1>Titoli, ETF e indici seguiti</h1>
       <p className="muted">
-        Elenco dalla watchlist (config/watchlist.json). I titoli con l&apos;emittente indicato si possono valutare.
+        Elenco dalla watchlist (config/watchlist.json), diviso in tre sezioni. I titoli con l&apos;emittente indicato si
+        possono valutare; ETF e indici servono per confronti e per i soldi non usati dai segnali.
       </p>
       <ErrorNote error={wl.error} />
       <div className="card">
+        <h2>Titoli ({stocks.length})</h2>
         <table>
           <thead>
             <tr>
               <th>Titolo</th>
+              <th>Settore</th>
               <th>Valuta</th>
               <th>Fonti dei prezzi</th>
               <th>Indice per il beta</th>
@@ -30,13 +39,14 @@ export default function Home() {
             </tr>
           </thead>
           <tbody>
-            {(wl.data ?? []).map((w) => (
+            {stocks.map((w) => (
               <tr key={w.id}>
                 <td>
                   <Link href={`/titolo/${encodeURIComponent(w.id)}`}>
                     <strong>{w.id}</strong>
                   </Link>
                 </td>
+                <td className="small">{w.settore ?? <span className="muted">-</span>}</td>
                 <td>{w.currency}</td>
                 <td className="small">{w.sources.join(", ")}</td>
                 <td>{w.benchmark ?? <span className="muted">-</span>}</td>
@@ -48,6 +58,18 @@ export default function Home() {
           </tbody>
         </table>
         {wl.loading ? <p className="muted small">Caricamento...</p> : null}
+      </div>
+      <div className="card">
+        <h2>ETF ({etfs.length})</h2>
+        <p className="small muted">Candidati del modello per i soldi non usati: se ne scaricano i prezzi, non si valutano.</p>
+        <OtherTable rows={etfs} index={false} />
+      </div>
+      <div className="card">
+        <h2>Indici di riferimento ({indices.length})</h2>
+        <p className="small muted">
+          Seguiti tramite il loro ETF: indice per il beta dei titoli e termine di confronto delle simulazioni.
+        </p>
+        <OtherTable rows={indices} index />
       </div>
       <div className="grid2">
         <div className="card">
@@ -81,5 +103,46 @@ export default function Home() {
         </div>
       </div>
     </>
+  );
+}
+
+function OtherTable({ rows, index }: { rows: WatchItem[]; index: boolean }) {
+  if (!rows.length) return <p className="muted small">Nessuno.</p>;
+  return (
+    <table>
+      <thead>
+        <tr>
+          <th>{index ? "Indice (ETF)" : "ETF"}</th>
+          <th>Cosa segue</th>
+          <th>Area</th>
+          <th>Valuta</th>
+          <th>Fonti dei prezzi</th>
+          <th>Usato per</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((w) => {
+          const uses = [
+            w.titoli_collegati ? `beta di ${w.titoli_collegati} titoli` : null,
+            w.in_modello_etf ? "modello ETF" : null,
+            index ? "confronti" : null,
+          ].filter(Boolean);
+          return (
+            <tr key={w.id}>
+              <td>
+                <Link href={`/titolo/${encodeURIComponent(w.id)}`}>
+                  <strong>{w.id}</strong>
+                </Link>
+              </td>
+              <td className="small">{w.nome ?? <span className="muted">-</span>}</td>
+              <td className="small">{w.paese ?? <span className="muted">-</span>}</td>
+              <td>{w.currency}</td>
+              <td className="small">{w.sources.join(", ")}</td>
+              <td className="small">{uses.join(", ") || <span className="muted">-</span>}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
   );
 }

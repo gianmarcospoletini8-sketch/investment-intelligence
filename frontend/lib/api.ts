@@ -15,6 +15,12 @@ export interface WatchItem {
   benchmark: string | null;
   peers: string[];
   valutabile: boolean;
+  tipo?: "titolo" | "etf" | "indice";
+  nome?: string | null;
+  settore?: string | null;
+  paese?: string | null;
+  titoli_collegati?: number;
+  in_modello_etf?: boolean;
 }
 
 export interface Prices {

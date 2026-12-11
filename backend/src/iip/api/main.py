@@ -28,7 +28,7 @@ from iip.analysis.backtest import MODEL, run_backtest, strategies_catalog
 from iip.analysis.screener import MODEL as SCREEN_MODEL
 from iip.analysis.screener import fields_catalog, run_screener
 from iip.config import Settings
-from iip.core.watchlist import Watchlist, load_watchlist
+from iip.core.watchlist import WatchedInstrument, Watchlist, load_watchlist
 from iip.dal.adapters import (
     ecb_fx,
     ecb_yc,
@@ -142,7 +142,20 @@ def sources() -> list[ProviderInfo]:
 
 @app.get("/api/v1/watchlist")
 def watchlist(wl: WatchlistDep) -> list[dict[str, Any]]:
-    """Titoli seguiti; 'valutabile' indica se c'e' l'emittente per bilanci e DCF."""
+    """Titoli seguiti; 'valutabile' indica se c'e' l'emittente per bilanci e DCF. 'tipo':
+    titolo (con emittente), indice (usato come riferimento: beta dei titoli o confronto della
+    simulazione) oppure etf (gli altri)."""
+    bench: dict[str, int] = {}
+    for i in wl.instruments:
+        if i.subject and i.benchmark:
+            bench[i.benchmark] = bench.get(i.benchmark, 0) + 1
+    names = {**calibration.REFERENCES, **calibration.CORE_ETFS}
+
+    def kind(i: WatchedInstrument) -> str:
+        if i.subject:
+            return "titolo"
+        return "indice" if i.id in bench or i.id in calibration.REFERENCES else "etf"
+
     return [
         {
             "id": i.id,
@@ -152,6 +165,12 @@ def watchlist(wl: WatchlistDep) -> list[dict[str, Any]]:
             "benchmark": i.benchmark,
             "peers": i.peers,
             "valutabile": i.subject is not None,
+            "tipo": kind(i),
+            "nome": names.get(i.id),
+            "settore": i.sector,
+            "paese": i.exposure_country(),
+            "titoli_collegati": bench.get(i.id, 0),
+            "in_modello_etf": i.id in calibration.CORE_ETFS,
         }
         for i in wl.instruments
     ]
