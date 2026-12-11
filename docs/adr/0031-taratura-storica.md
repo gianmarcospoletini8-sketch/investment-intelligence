@@ -141,3 +141,24 @@ La liquidita' (in ogni variante) rende il tasso BCE AAA a 3 mesi noto a quella d
 Confronti aggiunti: il modello da solo e i 5 ETF a pesi uguali comprati e tenuti. Limite: per
 gli ETF non ci sono rapporti prezzo/utili storici gratuiti, quindi la convenienza si misura
 solo dal prezzo.
+
+### Varianti del modello ETF, piu' ETF e piu' titoli (modello 1.1, simulazione 2.2)
+
+Prima taratura reale a 10 anni: con i soldi non usati sempre in SPY tutte le regole battono
+l'indice (+15,1/+16,4% l'anno contro +14,1%), mentre il modello ETF da solo fa +7,4%. Con
+solo SPY ed EXSA disponibili il modello non sceglie (ne tiene 3), e il filtro di tendenza
+costa (pesi uguali delle stesse 2 ETF: +11,8%). Decisione:
+
+- tre varianti fissate prima di vedere i nuovi risultati, simulate e mostrate affiancate:
+  `modello` (regole sopra), `modello_senza_filtro` (senza la regola 3), `modello_forza`
+  (i 2 ETF con l'andamento 12-1 piu' alto, pesi uguali, nessun filtro);
+- per ogni risultato il rendimento annualizzato nella prima e nella seconda meta' del
+  periodo: si sceglie la variante che tiene in entrambe, non quella che vince di piu';
+- piu' ETF candidati con storia lunga: MSCI World (IWDA), piccole societa' USA (IWM), titoli
+  di Stato USA 7-10 anni (IEF), oro (GLD), tutti `riferimento`;
+- piu' titoli, scelti con una regola e non a posteriori: le maggiori societa' del S&P 500 per
+  capitalizzazione a fine 2016 non ancora presenti (AMZN, HD, BRK-B, JPM, WFC, BAC, V, JNJ,
+  PFE, MRK, UNH, META, VZ, CMCSA, INTC, ORCL, CSCO, IBM, PM) piu' ABBV per completare il
+  settore Sanita'. Escluse GE e T (scorpori che i prezzi non trattano come dividendi) e DIS
+  (cambio di CIK nel 2019, bilanci precedenti sotto un altro codice). Restano piccoli
+  scorpori non corretti (IBM 2021, PFE 2020, MRK 2021): rendimenti leggermente sottostimati.

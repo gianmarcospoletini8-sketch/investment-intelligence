@@ -204,3 +204,14 @@ def test_weighted_core_follows_model_weights() -> None:
     # mese 0: 60% E1, 20% E2, 20% liquidita'; mese 2: tutto su E2 (vendo E1, compro E2)
     assert r.core_switches == 4
     assert r.end_value == pytest.approx(10_000 - r.costs_eur, abs=0.01)
+
+
+def test_half_returns_show_each_half() -> None:
+    d = _months(25)  # 24 mesi: 12 di crescita, poi 12 fermi
+    path = [100 * 1.21 ** (k / 12) if k <= 12 else 121.0 for k in range(25)]
+    lv = {"A": dict(zip(d, path, strict=True))}
+    r = simulate_buy_and_hold("i", "I", d, {"A": 1.0}, lv, lv)
+    assert r is not None
+    first, second = r.half_returns
+    assert first == pytest.approx(0.21, abs=0.01)
+    assert second == pytest.approx(0.0, abs=1e-9)

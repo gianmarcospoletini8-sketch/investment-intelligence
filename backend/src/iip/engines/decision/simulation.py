@@ -32,7 +32,8 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
 
-SIM_VERSION = "2.1"  # 2.1: soldi non usati in ETF (fisso o a rotazione)
+SIM_VERSION = "2.2"  # 2.2: rendimento nelle due meta' del periodo
+# 2.1: soldi non usati in ETF (fisso o a rotazione)
 # 2.0: regole di vendita a confronto
 TRANCHE = 0.025
 MAX_WEIGHT = 0.10
@@ -72,6 +73,8 @@ class SimResult(BaseModel):
     avg_hold_months: float | None = None
     core: str | None = None  # ETF o regola dei soldi non usati (None = liquidita')
     core_switches: int = 0  # operazioni sugli ETF dei soldi non usati
+    # rendimento annualizzato nella prima e nella seconda meta' del periodo (tenuta nel tempo)
+    half_returns: list[float | None] = []
 
 
 def _fee(amount: float) -> float:
@@ -90,6 +93,15 @@ def _stats(points: Sequence[SimPoint]) -> tuple[float, float | None, float]:
     return total, annual, mdd
 
 
+def _halves(points: Sequence[SimPoint]) -> list[float | None]:
+    """Rendimento annualizzato nelle due meta' (il punto centrale chiude la prima e apre la
+    seconda)."""
+    if len(points) < 3:
+        return []
+    mid = (len(points) - 1) // 2
+    return [_stats(points[: mid + 1])[1], _stats(points[mid:])[1]]
+
+
 def _result(key: str, label: str, points: list[SimPoint], trades: int, costs: float) -> SimResult:
     total, annual, mdd = _stats(points)
     return SimResult(
@@ -104,6 +116,7 @@ def _result(key: str, label: str, points: list[SimPoint], trades: int, costs: fl
         costs_eur=costs,
         avg_cash_share=sum(p.cash_share for p in points) / len(points),
         points=points,
+        half_returns=_halves(points),
     )
 
 

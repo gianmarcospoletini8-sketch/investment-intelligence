@@ -15,6 +15,13 @@ Regole fissate prima di guardare i risultati, nessun parametro ottimizzato sul p
    compra: la sua quota resta in liquidita' (che rende il tasso a breve);
 5. prima di avere 13 mesi di storia: tutto sul primo ETF disponibile nell'ordine dato.
 
+Varianti (1.1), fissate prima di vedere i risultati e mostrate affiancate:
+
+- ``modello``: le regole qui sopra;
+- ``modello_senza_filtro``: le stesse senza il filtro di tendenza (regola 4);
+- ``modello_forza``: forza relativa pura, i 2 ETF con l'andamento 12-1 piu' alto a pesi
+  uguali, senza sconto, volatilita' ne' filtro.
+
 Solo livelli di fine mese fino alla data della scelta: niente prezzi futuri.
 """
 
@@ -24,10 +31,11 @@ import math
 import statistics
 from collections.abc import Mapping, Sequence
 from datetime import date
+from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
 
-ALLOCATION_VERSION = "1.0"
+ALLOCATION_VERSION = "1.1"  # 1.1: varianti senza filtro e forza relativa
 TOP_N = 3
 MAX_ETF_WEIGHT = 0.60
 MOMENTUM_MONTHS = 12
@@ -36,6 +44,20 @@ DISCOUNT_MONTHS = 36
 VOL_MONTHS = 12
 TREND_MONTHS = 10
 REBALANCE_BAND = 0.05  # si scambia solo se un peso si sposta di piu' di 5 punti
+STRENGTH_TOP_N = 2  # variante forza relativa
+
+
+class Variant(StrEnum):
+    FULL = "modello"
+    NO_FILTER = "modello_senza_filtro"
+    STRENGTH = "modello_forza"
+
+
+VARIANT_LABELS = {
+    Variant.FULL: "nel modello ETF",
+    Variant.NO_FILTER: "nel modello ETF senza filtro di tendenza",
+    Variant.STRENGTH: "nei 2 ETF piu' forti (forza relativa)",
+}
 
 Levels = Mapping[str, Mapping[date, float]]
 
@@ -127,7 +149,10 @@ def cap_weights(raw: dict[str, float], cap: float = MAX_ETF_WEIGHT) -> dict[str,
 
 
 def allocate(
-    dates: Sequence[date], levels: Levels, candidates: Sequence[str]
+    dates: Sequence[date],
+    levels: Levels,
+    candidates: Sequence[str],
+    variant: Variant = Variant.FULL,
 ) -> dict[date, Allocation]:
     """Pesi a ogni fine mese con i soli livelli fino a quella data."""
     out: dict[date, Allocation] = {}
@@ -143,6 +168,20 @@ def allocate(
                 note="meno di 13 mesi di storia: primo ETF disponibile",
             )
             continue
+        if variant is Variant.STRENGTH:
+            mom = _ranks({s.etf: s.momentum for s in usable if s.momentum is not None}, True)
+            ranked = sorted(
+                (s.model_copy(update={"score": mom[s.etf]}) for s in usable),
+                key=lambda s: (-(s.momentum or 0), candidates.index(s.etf)),
+            )
+            chosen = ranked[:STRENGTH_TOP_N]
+            by_etf = {s.etf: s for s in ranked}
+            out[d] = Allocation(
+                as_of=d,
+                weights={s.etf: round(1 / len(chosen), 6) for s in chosen},
+                scores=[by_etf.get(s.etf, s) for s in scores],
+            )
+            continue
         parts = [
             _ranks({s.etf: s.momentum for s in usable if s.momentum is not None}, True),
             _ranks({s.etf: s.discount for s in usable if s.discount is not None}, False),
@@ -156,11 +195,12 @@ def allocate(
         top = scored[:TOP_N]
         raw = {s.etf: 1 / s.volatility if s.volatility else 1.0 for s in top}
         weights = cap_weights(raw)
-        weights = {
-            k: v
-            for k, v in weights.items()
-            if next(s for s in top if s.etf == k).above_trend is not False
-        }
+        if variant is Variant.FULL:
+            weights = {
+                k: v
+                for k, v in weights.items()
+                if next(s for s in top if s.etf == k).above_trend is not False
+            }
         by_etf = {s.etf: s for s in scored}
         out[d] = Allocation(
             as_of=d,

@@ -245,3 +245,12 @@ liquidita' ferma.
 
 Se il valore Base di un metodo e' oltre 10 volte il prezzo o sotto un decimo, quel metodo si
 scarta (motivo scritto nella scheda): e' quasi sempre un errore nei dati.
+
+### Varianti del modello ETF (modello 1.1)
+
+Tre modi di investire i soldi non usati, fissati prima di vedere i risultati e confrontati
+anche da soli (senza titoli): il modello completo; lo stesso senza filtro di tendenza
+(sempre tutto investito); la forza relativa (ogni mese i 2 ETF con l'andamento a 12 mesi,
+escluso l'ultimo, piu' alto, a pesi uguali). ETF candidati: VWRL, SPY, IWDA, EXSA, QQQ, EEM,
+IWM, IEF, GLD (quelli con prezzi). Ogni risultato mostra anche il rendimento annualizzato
+nelle due meta' del periodo: una regola che funziona solo in una meta' non e' affidabile.
