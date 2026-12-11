@@ -37,6 +37,7 @@ INFO = ProviderInfo(
 )
 
 URL = "https://api.tiingo.com/tiingo/daily/{ticker}/prices"
+META_URL = "https://api.tiingo.com/tiingo/daily/{ticker}"
 
 
 def _dec(row: dict[str, Any], key: str) -> Decimal | None:
@@ -143,3 +144,17 @@ class TiingoAdapter:
             raise ProviderError(f"tiingo: formato inatteso ({type(rows).__name__})")
         # Il piano gratuito Tiingo copre i titoli USA, quotati in USD.
         return parse_prices(instrument or symbol.upper(), rows, "USD", self._clock)
+
+    def meta(self, symbol: str) -> dict[str, Any] | None:
+        """Nome e date di quotazione del ticker (anche di titoli non piu' quotati); None se
+        Tiingo non lo conosce. Conta come richiesta sullo stesso simbolo dei prezzi."""
+        resp = self._client.get(META_URL.format(ticker=symbol.lower()), not_found_ok=True)
+        if resp.status_code == 404:
+            return None
+        try:
+            data = resp.json()
+        except ValueError as exc:
+            raise ProviderError(f"tiingo: risposta non JSON ({exc})") from exc
+        if not isinstance(data, dict) or not data.get("ticker"):
+            return None
+        return data

@@ -36,6 +36,11 @@
 - ``taratura [--anni N]``: rigioca le schede a fine mese degli ultimi N anni (10 se non
   indicato) con i soli dati noti allora e misura quante volte le regole avrebbero detto
   "compra" e cosa e' successo nei 12 mesi dopo (ADR 0031).
+- ``taratura --storico``: come sopra ma con l'universo storico (ADR 0032): a ogni fine
+  mese i titoli del campione che erano nell'S&P 500 e gli ETF dell'elenco (fino a 16 anni).
+- ``universo-storico [--campione N] [--limite-tiingo N] [--riprova]``: sceglie 300 titoli
+  tra gli ex e attuali componenti dell'S&P 500 dal 2010, scarica prezzi (Tiingo entro il
+  limite mensile gratuito, Yahoo), bilanci SEC ed ETF dell'elenco. Si puo' rilanciare.
 - ``storico-decisioni TITOLO``: schede salvate del titolo e perche' il valore Base e'
   cambiato (crescita, margini, WACC, ...).
 - ``operativa [--as-of AAAA-MM-GG]``: watchlist operativa (ADR 0026): prezzo di ingresso
@@ -120,6 +125,61 @@ def _run_once(settings: Settings, force: bool = False, report_health: bool = Fal
         _health(settings, sf, jobs, disabled)
     engine.dispose()
     return 1 if failures else 0
+
+
+def _storico_dir(settings: Settings) -> Path:
+    return Path(settings.watchlist_path).parent / "storico"
+
+
+def _historical(settings: Settings, args: argparse.Namespace) -> int:
+    """``iip universo-storico``: scarica a rate titoli, bilanci ed ETF (ADR 0032)."""
+    from iip.dal.adapters import sec_edgar, sec_listings, tiingo, yahoo  # noqa: PLC0415
+    from iip.dal.contracts import Provider  # noqa: PLC0415
+    from iip.jobs.historical import (  # noqa: PLC0415
+        ETF_FILE,
+        MEMBERSHIP_FILE,
+        HistoricalDownloader,
+        format_summary,
+    )
+
+    if "@" not in settings.sec_user_agent:
+        print("Serve IIP_SEC_USER_AGENT con un contatto email nel file .env", file=sys.stderr)  # noqa: T201
+        return 1
+    prices: dict[str, Provider] = {"yfinance": yahoo.YahooAdapter()}
+    if settings.tiingo_token:
+        prices["tiingo"] = tiingo.TiingoAdapter(settings.tiingo_token)
+    else:
+        print("IIP_TIINGO_TOKEN mancante: solo titoli ancora quotati (Yahoo)", file=sys.stderr)  # noqa: T201
+    folder = _storico_dir(settings)
+    engine = create_engine(settings.database_url, pool_pre_ping=True)
+    try:
+        with sessionmaker(engine)() as session:
+            repo = Repository(session)
+            for adapter in prices.values():
+                repo.upsert_source(adapter.info)
+            repo.upsert_source(sec_edgar.INFO)
+            dl = HistoricalDownloader(
+                repo,
+                load_watchlist(Path(settings.watchlist_path)),
+                prices,
+                sec_edgar.SecEdgarAdapter(settings.sec_user_agent),
+                sec_listings.SecListingsAdapter(settings.sec_user_agent),
+                _now,
+                args.limite_tiingo,
+                lambda line: print(line, flush=True),  # noqa: T201
+            )
+            out = dl.run(
+                folder / MEMBERSHIP_FILE,
+                folder / ETF_FILE,
+                args.campione,
+                retry=args.riprova,
+                checkpoint=session.commit,
+            )
+            session.commit()
+    finally:
+        engine.dispose()
+    print(format_summary(out))  # noqa: T201
+    return 0
 
 
 def _health(
@@ -282,7 +342,25 @@ def main(argv: list[str] | None = None) -> int:
     ing.add_argument("--nota", default="")
     ing.add_argument("--togli", action="store_true", help="togli il tuo prezzo di ingresso")
     ta = sub.add_parser("taratura")
-    ta.add_argument("--anni", type=int, default=10, help="anni da rigiocare (1-10)")
+    ta.add_argument(
+        "--anni", type=int, default=10, help="anni da rigiocare (1-10, 16 con --storico)"
+    )
+    ta.add_argument(
+        "--storico",
+        action="store_true",
+        help="universo storico: titoli dell'S&P 500 alla data ed ETF dell'elenco (ADR 0032)",
+    )
+    us = sub.add_parser("universo-storico")
+    us.add_argument("--campione", type=int, default=300, help="titoli del campione (300)")
+    us.add_argument(
+        "--limite-tiingo",
+        type=int,
+        default=480,
+        help="simboli Tiingo al mese in tutto, watchlist compresa (piano gratuito: 500)",
+    )
+    us.add_argument(
+        "--riprova", action="store_true", help="riprova anche i titoli scartati in precedenza"
+    )
     sd = sub.add_parser("storico-decisioni")
     sd.add_argument("instrument", help="id del titolo nella watchlist")
     so = sub.add_parser("sotp")
@@ -400,12 +478,21 @@ def main(argv: list[str] | None = None) -> int:
             engine.dispose()
         print(operational.format_table(table))  # noqa: T201
         return 0
+    if args.cmd == "universo-storico":
+        return _historical(settings, args)
     if args.cmd == "taratura":
         engine = create_engine(settings.database_url, pool_pre_ping=True)
         try:
             with sessionmaker(engine)() as session, session.begin():
+                repo = Repository(session)
+                hist = None
+                if args.storico:
+                    hist = calibration.load_historical(repo, _storico_dir(settings))
+                    if hist is None:
+                        print("Prima esegui: iip universo-storico", file=sys.stderr)  # noqa: T201
+                        return 1
                 cal = calibration.run_calibration(
-                    Repository(session),
+                    repo,
                     load_watchlist(Path(settings.watchlist_path)),
                     _now,
                     args.anni,
@@ -413,6 +500,7 @@ def main(argv: list[str] | None = None) -> int:
                     lambda i, n: print(f"\r{i}/{n} fine mese", end="", file=sys.stderr),  # noqa: T201
                     None,
                     settings.paper_capital_eur,
+                    hist,
                 )
         finally:
             engine.dispose()

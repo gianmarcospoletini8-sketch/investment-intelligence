@@ -845,25 +845,39 @@ _calibration_state: dict[str, Any] = {"in_corso": False, "errore": None, "fatti"
 
 class CalibrationRequest(BaseModel):
     anni: int = 10
+    # ADR 0032: titoli dell'S&P 500 alla data ed ETF dell'elenco (dopo iip universo-storico)
+    universo_storico: bool = False
 
 
 @app.get("/api/v1/calibration")
 def calibration_view(session: SessionDep) -> dict[str, Any]:
     """Ultima taratura storica salvata e stato di quella in corso (ADR 0031)."""
+    repo = Repository(session)
+    plan = calibration.load_historical_plan(repo)
     return {
-        "ultima": calibration.latest_calibration(Repository(session)),
+        "ultima": calibration.latest_calibration(repo),
+        "universo_storico_pronto": plan is not None,
         **_calibration_state,
     }
 
 
-def _run_calibration_background(settings: Settings, wl: Watchlist, years: int) -> None:
+def _run_calibration_background(
+    settings: Settings, wl: Watchlist, years: int, historical: bool = False
+) -> None:
     def progress(i: int, n: int) -> None:
         _calibration_state.update(fatti=i, totale=n)
 
     try:
         with sessionmaker(_engine(settings.database_url))() as s, s.begin():
+            repo = Repository(s)
+            hist = None
+            if historical:
+                folder = Path(settings.watchlist_path).parent / "storico"
+                hist = calibration.load_historical(repo, folder)
+                if hist is None:
+                    raise ValueError("universo storico non ancora scaricato: iip universo-storico")
             calibration.run_calibration(
-                Repository(s),
+                repo,
                 wl,
                 now,
                 years,
@@ -871,6 +885,7 @@ def _run_calibration_background(settings: Settings, wl: Watchlist, years: int) -
                 progress,
                 None,
                 settings.paper_capital_eur,
+                hist,
             )
         _calibration_state["errore"] = None
     except Exception as exc:  # l'errore si mostra nella pagina
@@ -888,12 +903,13 @@ def calibration_start(
     background: BackgroundTasks,
 ) -> dict[str, Any]:
     """Avvia la taratura (alcuni minuti): la pagina controlla quando e' finita."""
-    years = max(1, min(body.anni, calibration.MAX_YEARS))
+    cap = calibration.MAX_YEARS_HISTORICAL if body.universo_storico else calibration.MAX_YEARS
+    years = max(1, min(body.anni, cap))
     if not _calibration_lock.acquire(blocking=False):
         raise HTTPException(409, "una taratura e' gia' in corso")
     _calibration_state.update(in_corso=True, errore=None, fatti=0, totale=years * 12)
-    background.add_task(_run_calibration_background, settings, wl, years)
-    return {"avviata": True, "anni": years}
+    background.add_task(_run_calibration_background, settings, wl, years, body.universo_storico)
+    return {"avviata": True, "anni": years, "universo_storico": body.universo_storico}
 
 
 @app.get("/api/v1/ai/trial")

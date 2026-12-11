@@ -1172,10 +1172,17 @@ export interface CalibrationResult {
   errori: string[];
   avvertenza: string;
   calc_run_id: number;
+  universo_storico?: {
+    campione: number;
+    stati: Record<string, number>;
+    etf: number;
+    copertura: { data: string; titoli: number; esclusi: number }[];
+  };
 }
 
 export interface CalibrationState {
   ultima: CalibrationResult | null;
+  universo_storico_pronto?: boolean;
   in_corso: boolean;
   errore: string | null;
   fatti: number;
@@ -1291,8 +1298,11 @@ export const api = {
   aiDevil: (titolo: string, approfondito = false) =>
     call<AiComment>("/ai/devil", { method: "POST", body: JSON.stringify({ titolo, approfondito }) }),
   calibration: () => call<CalibrationState>("/calibration"),
-  calibrationStart: (anni: number) =>
-    call<{ avviata: boolean; anni: number }>("/calibration", { method: "POST", body: JSON.stringify({ anni }) }),
+  calibrationStart: (anni: number, universo_storico = false) =>
+    call<{ avviata: boolean; anni: number }>("/calibration", {
+      method: "POST",
+      body: JSON.stringify({ anni, universo_storico }),
+    }),
   aiTrial: (mostra = false) => call<Trial>(`/ai/trial${q({ mostra: mostra ? "true" : undefined })}`),
   aiTrialStart: (titoli = 10) =>
     call<{ avviata: boolean; titoli: number; costo_massimo_usd: number }>("/ai/trial", {

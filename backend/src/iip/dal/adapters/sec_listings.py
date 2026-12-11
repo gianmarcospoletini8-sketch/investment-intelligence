@@ -37,6 +37,8 @@ INFO = ProviderInfo(
 TICKERS_URL = "https://www.sec.gov/files/company_tickers_exchange.json"
 SUBMISSIONS_URL = "https://data.sec.gov/submissions/CIK{cik:010d}.json"
 DELISTING_FORMS = {"25", "25-NSE"}
+# Tutti i nomi di societa' (anche non piu' quotate) con il loro CIK, una riga per nome.
+CIK_LOOKUP_URL = "https://www.sec.gov/Archives/edgar/cik-lookup-data.txt"
 
 
 def parse_tickers(
@@ -57,6 +59,18 @@ def parse_tickers(
         keys.add(key)
         tickers[key] = str(row[idx["ticker"]])
     return keys, tickers
+
+
+def parse_ticker_ciks(payload: dict[str, Any]) -> dict[str, str]:
+    fields = payload.get("fields")
+    if fields is None or not {"cik", "ticker"} <= set(fields):
+        raise ProviderError("sec_listings: formato inatteso dell'elenco titoli")
+    idx = {f: i for i, f in enumerate(fields)}
+    return {
+        str(row[idx["ticker"]]).upper().replace(".", "-"): f"CIK{int(row[idx['cik']]):010d}"
+        for row in payload.get("data", [])
+        if row[idx["ticker"]]
+    }
 
 
 def delisting_events(payload: dict[str, Any], clock: Clock = utcnow) -> list[ListingEvent]:
@@ -110,3 +124,11 @@ class SecListingsAdapter:
     def delistings(self, cik: str) -> list[ListingEvent]:
         url = SUBMISSIONS_URL.format(cik=normalize_cik(cik))
         return delisting_events(self._client.get(url).json(), self._clock)
+
+    def ticker_ciks(self) -> dict[str, str]:
+        """Ticker oggi quotati -> CIK, tutte le classi di azioni (es. BRK-A e BRK-B)."""
+        return parse_ticker_ciks(self._client.get(TICKERS_URL).json())
+
+    def cik_lookup_text(self) -> str:
+        """Elenco completo nomi -> CIK della SEC (decine di MB, testo latin-1)."""
+        return self._client.get(CIK_LOOKUP_URL).content.decode("latin-1")
