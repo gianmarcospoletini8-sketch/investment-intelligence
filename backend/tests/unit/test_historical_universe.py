@@ -14,6 +14,7 @@ from iip.dal.historical_universe import (
     excluded_at,
     extended_watchlist,
     instrument_id,
+    last_known_date,
     load_etfs,
     load_membership,
     members_at,
@@ -42,6 +43,14 @@ def test_membership_file_is_complete() -> None:
     # Lehman Brothers (ticker dopo il fallimento) era nell'indice a inizio 2008, non a fine
     assert "LEHMQ" in members_at(ms, date(2008, 1, 2))
     assert "LEHMQ" not in members_at(ms, date(2008, 12, 31))
+
+
+def test_last_known_date() -> None:
+    ms = load_membership(CONFIG / "sp500_membri.csv")
+    assert last_known_date(ms) == date(2026, 8, 18)
+    assert last_known_date([m("A", "2020-01-01", "2021-05-03"), m("B", "2021-02-01")]) == date(
+        2021, 5, 3
+    )
 
 
 def test_sample_is_fixed_and_independent_of_order() -> None:

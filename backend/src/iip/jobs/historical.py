@@ -36,6 +36,7 @@ from iip.dal.historical_universe import (
     etf_instrument,
     instrument_id,
     intervals_by_ticker,
+    last_known_date,
     load_etfs,
     load_membership,
     name_key,
@@ -171,7 +172,10 @@ class HistoricalDownloader:
 
     # --- un titolo ----------------------------------------------------------------------
     def _resolve(self, s: HistoricalStock, plan: HistoricalPlan, today: date) -> None:
-        window = required_window(s.periods, plan.since, today)
+        # i prezzi devono arrivare fino a oggi, o fino all'ultima data dell'elenco se e' piu'
+        # vecchia: un titolo comprato dopo quella data non e' "senza prezzi"
+        until = min(today, plan.known_until) if plan.known_until else today
+        window = required_window(s.periods, plan.since, until)
         if s.listed is None or (s.cik is None and s.listed):
             cik = self._current_cik(s.id)
             s.listed = cik is not None
@@ -206,9 +210,14 @@ class HistoricalDownloader:
         start = max(start, plan.since - timedelta(days=400))  # un anno prima per i calcoli
         if start <= today:
             ingest_prices(self.repo, item, self.prices, start, today, self.now)
-        if not covers(self.repo.bar_date_range(s.id), window):
+        stored = self.repo.bar_date_range(s.id)
+        if not covers(stored, window):
             s.status = "senza_prezzi"
-            s.note = "i prezzi trovati non coprono i periodi nell'indice"
+            found = f"{stored[0]} - {stored[1]}" if stored[0] else "nessuno"
+            s.note = (
+                f"i prezzi trovati ({found}) non coprono il periodo nell'indice "
+                f"({window[0]} - {window[1]})"
+            )
             return
         # bilanci
         if s.listed and s.cik:
@@ -243,6 +252,7 @@ class HistoricalDownloader:
         by = intervals_by_ticker(ms)
         plan = load_plan(self.repo) or HistoricalPlan(since=since)
         plan.since = since
+        plan.known_until = last_known_date(ms)
         month = today.strftime("%Y-%m")
         if plan.tiingo_month != month:
             plan.tiingo_month, plan.tiingo_symbols = month, []
