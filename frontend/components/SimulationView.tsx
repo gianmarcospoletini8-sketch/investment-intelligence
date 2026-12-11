@@ -32,16 +32,11 @@ const REF_STYLE: Record<string, Style> = {
   etf_pesi_uguali: { color: "#b0b0ab", dash: "dot", width: 2 },
 };
 // nel grafico, oltre alle regole: solo questi riferimenti (gli altri restano in tabella)
-const CHART_REFS = new Set([
-  "indice_SPY",
-  "indice_VWRL",
-  "solo_modello_etf",
-  "solo_modello_senza_filtro",
-  "solo_modello_forza",
-]);
+const CHART_REFS = new Set(["indice_SPY", "indice_VWRL"]);
 // le varianti del modello ETF da sole (senza titoli), confrontate in una tabella a parte
 const SOLO_KEYS = ["solo_modello_etf", "solo_modello_senza_filtro", "solo_modello_forza"];
-const COMPARE_KEYS = [...SOLO_KEYS, "etf_pesi_uguali", "indice_SPY", "indice_VWRL"];
+// righe della sezione ETF che non sono strategie con i titoli
+const isEtfRow = (r: SimResult) => SOLO_KEYS.includes(r.key) || r.key.startsWith("etf_");
 // pesi del modello ETF: un colore fisso per ETF, liquidita' in grigio
 const ETF_COLORS = [
   "#257de0",
@@ -132,14 +127,9 @@ export function SimulationView({
 
   const idle = mode === "liquidita" ? null : mode;
   const isModel = !!idle && idle.startsWith("modello");
-  // il modello ETF da solo: quello della modalita' scelta (il modello base nelle altre)
-  const soloShown = (r: SimResult) =>
-    !SOLO_KEYS.includes(r.key) || (r.core ?? "modello") === (isModel ? idle : "modello");
-  const variant = results.filter((r) => (!r.buy_signal && soloShown(r)) || (r.buy_signal && (r.core ?? null) === idle));
-  const compare = COMPARE_KEYS.map((k) => results.find((r) => r.key === k)).filter(
-    (r): r is SimResult => !!r,
-  );
-  const shownWeights = isModel ? (variantWeights?.[idle] ?? (idle === "modello" ? weights : undefined)) : weights;
+  // gli ETF da soli stanno nella loro sezione, qui solo strategie con i titoli e indici
+  const variant = results.filter((r) => (!r.buy_signal && !isEtfRow(r)) || (r.buy_signal && (r.core ?? null) === idle));
+  const etfRows = results.filter(isEtfRow);
   const shown = withRules ? variant.filter((r) => !r.buy_signal || r.buy_signal === sel) : results;
   const charted = withRules ? shown.filter((r) => r.buy_signal || CHART_REFS.has(r.key)) : shown;
   const name = (r: SimResult) =>
@@ -305,54 +295,11 @@ export function SimulationView({
         </>
       ) : null}
 
-      {compare.some((r) => SOLO_KEYS.includes(r.key)) ? (
-        <>
-          <h4>Confronto dei modelli per i soldi non usati (senza titoli)</h4>
-          <table className="small">
-            <thead>
-              <tr>
-                <th>Solo ETF</th>
-                <th style={{ textAlign: "right" }}>Rendimento annualizzato</th>
-                <th style={{ textAlign: "right" }}>Prima meta'</th>
-                <th style={{ textAlign: "right" }}>Seconda meta'</th>
-                <th style={{ textAlign: "right" }}>Calo massimo</th>
-                <th style={{ textAlign: "right" }}>Operazioni</th>
-              </tr>
-            </thead>
-            <tbody>
-              {compare.map((r) => (
-                <tr key={r.key}>
-                  <td>{r.label}</td>
-                  <td style={{ textAlign: "right" }}>{signed(r.annual_return)}</td>
-                  <td style={{ textAlign: "right" }}>{signed(r.half_returns?.[0])}</td>
-                  <td style={{ textAlign: "right" }}>{signed(r.half_returns?.[1])}</td>
-                  <td style={{ textAlign: "right" }}>{pct(r.max_drawdown, 1)}</td>
-                  <td style={{ textAlign: "right" }}>{num(r.trades, 0)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="small muted">
-            Le tre varianti sono fissate prima di guardare i risultati. Si sceglie quella che tiene in entrambe le
-            meta&apos; del periodo, non quella che vince di piu&apos;: scegliere la migliore a posteriori vorrebbe dire
-            usare il futuro.
-          </p>
-        </>
-      ) : null}
-
-      {shownWeights?.length && etfs ? (
-        <ModelWeights
-          weights={shownWeights}
-          etfs={etfs}
-          title={modes?.[isModel ? idle : "modello"] ?? "nel modello ETF"}
-          note={VARIANT_NOTES[isModel ? idle : "modello"] ?? VARIANT_NOTES.modello}
-        />
-      ) : null}
 
       <p className="small muted">
         Ogni combinazione parte con {amount(capital, "EUR")}
         {isModel
-          ? ` ${modes?.[idle] ?? "nel modello ETF"} (pesi qui sotto): per comprare un titolo vende ETF in proporzione, i soldi delle vendite tornano negli ETF al ribilanciamento.`
+          ? ` ${modes?.[idle] ?? "nel modello ETF"} (sezione ETF qui sotto): per comprare un titolo vende ETF in proporzione, i soldi delle vendite tornano negli ETF al ribilanciamento.`
           : idle
             ? ` investiti nell'ETF ${idle}: per comprare un titolo vende ETF, i soldi delle vendite tornano nell'ETF al ribilanciamento.`
             : " in liquidita'."}{" "}
@@ -368,6 +315,19 @@ export function SimulationView({
         comprati all'inizio e tenuti. Titoli di oggi, quindi senza quelli usciti dal listino: il passato e' piu'
         favorevole del vero. Non e' una promessa di rendimento e non e' consulenza finanziaria.
       </p>
+
+      {etfRows.length ? (
+        <EtfSection
+          rows={etfRows}
+          refs={results.filter((r) => CHART_REFS.has(r.key))}
+          capital={capital}
+          modes={modes}
+          initial={isModel ? idle : "modello"}
+          etfs={etfs}
+          weights={weights}
+          variantWeights={variantWeights}
+        />
+      ) : null}
     </>
   );
 }
@@ -430,3 +390,142 @@ function ModelWeights({
   );
 }
 
+
+const ETF_LINE_COLORS: Record<string, string> = {
+  solo_modello_etf: "#008a17",
+  solo_modello_senza_filtro: "#257de0",
+  solo_modello_forza: "#f47230",
+  etf_pesi_uguali: "#8a8a8a",
+};
+
+function EtfSection({
+  rows,
+  refs,
+  capital,
+  modes,
+  initial,
+  etfs,
+  weights,
+  variantWeights,
+}: {
+  rows: SimResult[];
+  refs: SimResult[];
+  capital: number;
+  modes?: Record<string, string>;
+  initial: string;
+  etfs?: Record<string, string>;
+  weights?: { data: string; pesi: Record<string, number>; nota: string | null }[];
+  variantWeights?: Record<string, { data: string; pesi: Record<string, number>; nota: string | null }[]>;
+}) {
+  const variants = Object.keys(variantWeights ?? {}).length ? Object.keys(variantWeights ?? {}) : ["modello"];
+  const [v, setV] = useState<string>(variants.includes(initial) ? initial : variants[0]);
+  const models = SOLO_KEYS.map((k) => rows.find((r) => r.key === k)).filter((r): r is SimResult => !!r);
+  const eq = rows.find((r) => r.key === "etf_pesi_uguali");
+  // ogni ETF comprato e tenuto (quelli gia' fra gli indici di riferimento non si ripetono)
+  const singles = rows.filter(
+    (r) =>
+      r.key.startsWith("etf_") &&
+      r.key !== "etf_pesi_uguali" &&
+      !refs.some((x) => x.key === `indice_${r.key.slice(4)}`),
+  );
+  const charted = [...models, ...(eq ? [eq] : []), ...refs];
+  const data: Data[] = charted.map((r) => {
+    const st = REF_STYLE[r.key] ?? GRAY;
+    const color = ETF_LINE_COLORS[r.key] ?? st.color;
+    const dash = SOLO_KEYS.includes(r.key) ? undefined : st.dash;
+    return {
+      type: "scatter",
+      mode: "lines",
+      name: `${r.label} (${signed(r.annual_return)} l'anno)`,
+      x: r.points.map((p) => p.as_of),
+      y: r.points.map((p) => p.value),
+      line: { color, width: 2, dash },
+      hovertemplate: `${r.label}<br>%{x|%b %Y}: %{y:,.0f} €<extra></extra>`,
+    };
+  });
+  const row = (r: SimResult, bold = false) => (
+    <tr key={r.key} style={bold ? { fontWeight: 650 } : undefined}>
+      <td>{r.label}</td>
+      <td style={{ textAlign: "right" }}>{amount(r.end_value, "EUR")}</td>
+      <td style={{ textAlign: "right" }}>{signed(r.annual_return)}</td>
+      <td style={{ textAlign: "right" }}>{signed(r.half_returns?.[0])}</td>
+      <td style={{ textAlign: "right" }}>{signed(r.half_returns?.[1])}</td>
+      <td style={{ textAlign: "right" }}>{pct(r.max_drawdown, 1)}</td>
+      <td style={{ textAlign: "right" }}>{num(r.trades + (r.core_switches ?? 0), 0)}</td>
+    </tr>
+  );
+  const shownWeights = variantWeights?.[v] ?? (v === "modello" ? weights : undefined);
+  return (
+    <>
+      <h3>ETF per i soldi non usati: {amount(capital, "EUR")} solo in ETF</h3>
+      <p className="small muted">
+        Qui gli ETF da soli, senza titoli: le tre strategie di scelta fra gli ETF, ogni ETF comprato all&apos;inizio e
+        tenuto, e gli indici di riferimento.
+      </p>
+      <Chart
+        data={data}
+        layout={{
+          height: 340,
+          margin: { l: 84, r: 16, t: 16, b: 44 },
+          xaxis: { ...AXIS },
+          yaxis: { ...AXIS, title: { text: "Valore (€)" }, tickformat: ",.0f" },
+          legend: { orientation: "h", y: -0.15 },
+          hovermode: "x unified",
+        }}
+      />
+      <table className="small">
+        <thead>
+          <tr>
+            <th>Solo ETF</th>
+            <th style={{ textAlign: "right" }}>Valore finale</th>
+            <th style={{ textAlign: "right" }}>Rendimento annualizzato</th>
+            <th style={{ textAlign: "right" }}>Prima meta&apos;</th>
+            <th style={{ textAlign: "right" }}>Seconda meta&apos;</th>
+            <th style={{ textAlign: "right" }}>Calo massimo</th>
+            <th style={{ textAlign: "right" }}>Operazioni</th>
+          </tr>
+        </thead>
+        <tbody>
+          {models.map((r) => row(r, true))}
+          {eq ? row(eq) : null}
+          {refs.map((r) => row(r))}
+          {singles.length ? (
+            <tr>
+              <td colSpan={7} className="muted">
+                Ogni ETF comprato e tenuto
+              </td>
+            </tr>
+          ) : null}
+          {singles.map((r) => row(r))}
+        </tbody>
+      </table>
+      <p className="small muted">
+        Le tre strategie sono fissate prima di guardare i risultati. Si sceglie quella che tiene in entrambe le
+        meta&apos; del periodo, non quella che vince di piu&apos;: scegliere la migliore a posteriori vorrebbe dire
+        usare il futuro.
+      </p>
+      {shownWeights?.length && etfs ? (
+        <>
+          {variants.length > 1 ? (
+            <label>
+              Pesi nel tempo{" "}
+              <select value={v} onChange={(e) => setV(e.target.value)}>
+                {variants.map((k) => (
+                  <option key={k} value={k}>
+                    {modes?.[k] ?? k}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          <ModelWeights
+            weights={shownWeights}
+            etfs={etfs}
+            title={modes?.[v] ?? "nel modello ETF"}
+            note={VARIANT_NOTES[v] ?? VARIANT_NOTES.modello}
+          />
+        </>
+      ) : null}
+    </>
+  );
+}

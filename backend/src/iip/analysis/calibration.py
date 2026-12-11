@@ -285,6 +285,12 @@ def simulations(
         )
         if eq_etf is not None:
             out.append(eq_etf)
+    for c in candidates:  # ogni ETF candidato comprato all'inizio e tenuto
+        one = simulate_buy_and_hold(
+            f"etf_{c}", f"{c} · {CORE_ETFS[c]}", dates, {c: 1.0}, exec_lv, mark_lv, capital
+        )
+        if one is not None:
+            out.append(one)
     for ref, label in references.items():
         idx = simulate_buy_and_hold(
             f"indice_{ref}", label, dates, {ref: 1.0}, exec_lv, mark_lv, capital

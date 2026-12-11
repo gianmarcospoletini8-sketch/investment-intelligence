@@ -1143,6 +1143,7 @@ export interface SimResult {
   avg_hold_months?: number | null;
   core?: string | null;
   half_returns?: (number | null)[];
+  core_switches?: number;
 }
 
 export interface CalibrationResult {
