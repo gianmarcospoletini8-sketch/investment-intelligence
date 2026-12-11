@@ -100,6 +100,8 @@ def client(loaded: Repository) -> Iterator[TestClient]:  # noqa: F811
 def test_watchlist_and_prices(client: TestClient) -> None:
     wl = client.get("/api/v1/watchlist").json()
     assert [w["id"] for w in wl] == ["EXMPL", "BENCH"] and wl[0]["valutabile"]
+    assert [w["tipo"] for w in wl] == ["titolo", "indice"]  # BENCH e' l'indice del beta
+    assert wl[1]["titoli_collegati"] == 1
     p = client.get("/api/v1/instruments/EXMPL/prices", params={"days": 30}).json()
     assert p["source"] == "tiingo" and p["currency"] == "USD"
     assert len(p["dates"]) == len(p["close"]) > 10 and p["last_date"] <= "2025-12-31"

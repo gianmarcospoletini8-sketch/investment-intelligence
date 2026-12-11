@@ -289,6 +289,339 @@
       "sec_cik": "CIK0000879764"
     },
     {
+      "id": "AMZN",
+      "currency": "USD",
+      "sources": {
+        "tiingo": "AMZN",
+        "yfinance": "AMZN"
+      },
+      "subject": "CIK0001018724",
+      "benchmark": "SPY",
+      "sector": "Consumi discrezionali",
+      "peers": [
+        "HD"
+      ]
+    },
+    {
+      "id": "HD",
+      "currency": "USD",
+      "sources": {
+        "tiingo": "HD",
+        "yfinance": "HD"
+      },
+      "subject": "CIK0000354950",
+      "benchmark": "SPY",
+      "sector": "Consumi discrezionali",
+      "peers": [
+        "AMZN"
+      ]
+    },
+    {
+      "id": "BRK-B",
+      "currency": "USD",
+      "sources": {
+        "tiingo": "BRK-B",
+        "yfinance": "BRK-B"
+      },
+      "subject": "CIK0001067983",
+      "benchmark": "SPY",
+      "sector": "Finanza",
+      "peers": [
+        "JPM",
+        "WFC",
+        "BAC",
+        "V"
+      ]
+    },
+    {
+      "id": "JPM",
+      "currency": "USD",
+      "sources": {
+        "tiingo": "JPM",
+        "yfinance": "JPM"
+      },
+      "subject": "CIK0000019617",
+      "benchmark": "SPY",
+      "sector": "Finanza",
+      "peers": [
+        "BRK-B",
+        "WFC",
+        "BAC",
+        "V"
+      ]
+    },
+    {
+      "id": "WFC",
+      "currency": "USD",
+      "sources": {
+        "tiingo": "WFC",
+        "yfinance": "WFC"
+      },
+      "subject": "CIK0000072971",
+      "benchmark": "SPY",
+      "sector": "Finanza",
+      "peers": [
+        "BRK-B",
+        "JPM",
+        "BAC",
+        "V"
+      ]
+    },
+    {
+      "id": "BAC",
+      "currency": "USD",
+      "sources": {
+        "tiingo": "BAC",
+        "yfinance": "BAC"
+      },
+      "subject": "CIK0000070858",
+      "benchmark": "SPY",
+      "sector": "Finanza",
+      "peers": [
+        "BRK-B",
+        "JPM",
+        "WFC",
+        "V"
+      ]
+    },
+    {
+      "id": "V",
+      "currency": "USD",
+      "sources": {
+        "tiingo": "V",
+        "yfinance": "V"
+      },
+      "subject": "CIK0001403161",
+      "benchmark": "SPY",
+      "sector": "Finanza",
+      "peers": [
+        "BRK-B",
+        "JPM",
+        "WFC",
+        "BAC"
+      ]
+    },
+    {
+      "id": "JNJ",
+      "currency": "USD",
+      "sources": {
+        "tiingo": "JNJ",
+        "yfinance": "JNJ"
+      },
+      "subject": "CIK0000200406",
+      "benchmark": "SPY",
+      "sector": "Sanita'",
+      "peers": [
+        "PFE",
+        "MRK",
+        "UNH",
+        "ABBV"
+      ]
+    },
+    {
+      "id": "PFE",
+      "currency": "USD",
+      "sources": {
+        "tiingo": "PFE",
+        "yfinance": "PFE"
+      },
+      "subject": "CIK0000078003",
+      "benchmark": "SPY",
+      "sector": "Sanita'",
+      "peers": [
+        "JNJ",
+        "MRK",
+        "UNH",
+        "ABBV"
+      ]
+    },
+    {
+      "id": "MRK",
+      "currency": "USD",
+      "sources": {
+        "tiingo": "MRK",
+        "yfinance": "MRK"
+      },
+      "subject": "CIK0000310158",
+      "benchmark": "SPY",
+      "sector": "Sanita'",
+      "peers": [
+        "JNJ",
+        "PFE",
+        "UNH",
+        "ABBV"
+      ]
+    },
+    {
+      "id": "UNH",
+      "currency": "USD",
+      "sources": {
+        "tiingo": "UNH",
+        "yfinance": "UNH"
+      },
+      "subject": "CIK0000731766",
+      "benchmark": "SPY",
+      "sector": "Sanita'",
+      "peers": [
+        "JNJ",
+        "PFE",
+        "MRK",
+        "ABBV"
+      ]
+    },
+    {
+      "id": "ABBV",
+      "currency": "USD",
+      "sources": {
+        "tiingo": "ABBV",
+        "yfinance": "ABBV"
+      },
+      "subject": "CIK0001551152",
+      "benchmark": "SPY",
+      "sector": "Sanita'",
+      "peers": [
+        "JNJ",
+        "PFE",
+        "MRK",
+        "UNH"
+      ]
+    },
+    {
+      "id": "META",
+      "currency": "USD",
+      "sources": {
+        "tiingo": "META",
+        "yfinance": "META"
+      },
+      "subject": "CIK0001326801",
+      "benchmark": "SPY",
+      "sector": "Comunicazioni",
+      "peers": [
+        "VZ",
+        "CMCSA"
+      ]
+    },
+    {
+      "id": "VZ",
+      "currency": "USD",
+      "sources": {
+        "tiingo": "VZ",
+        "yfinance": "VZ"
+      },
+      "subject": "CIK0000732712",
+      "benchmark": "SPY",
+      "sector": "Comunicazioni",
+      "peers": [
+        "META",
+        "CMCSA"
+      ]
+    },
+    {
+      "id": "CMCSA",
+      "currency": "USD",
+      "sources": {
+        "tiingo": "CMCSA",
+        "yfinance": "CMCSA"
+      },
+      "subject": "CIK0001166691",
+      "benchmark": "SPY",
+      "sector": "Comunicazioni",
+      "peers": [
+        "META",
+        "VZ"
+      ]
+    },
+    {
+      "id": "INTC",
+      "currency": "USD",
+      "sources": {
+        "tiingo": "INTC",
+        "yfinance": "INTC"
+      },
+      "subject": "CIK0000050863",
+      "benchmark": "SPY",
+      "sector": "Tecnologia",
+      "peers": [
+        "AAPL",
+        "MSFT",
+        "NVDA",
+        "GOOGL",
+        "SAP"
+      ]
+    },
+    {
+      "id": "ORCL",
+      "currency": "USD",
+      "sources": {
+        "tiingo": "ORCL",
+        "yfinance": "ORCL"
+      },
+      "subject": "CIK0001341439",
+      "benchmark": "SPY",
+      "sector": "Tecnologia",
+      "peers": [
+        "AAPL",
+        "MSFT",
+        "NVDA",
+        "GOOGL",
+        "SAP"
+      ]
+    },
+    {
+      "id": "CSCO",
+      "currency": "USD",
+      "sources": {
+        "tiingo": "CSCO",
+        "yfinance": "CSCO"
+      },
+      "subject": "CIK0000858877",
+      "benchmark": "SPY",
+      "sector": "Tecnologia",
+      "peers": [
+        "AAPL",
+        "MSFT",
+        "NVDA",
+        "GOOGL",
+        "SAP"
+      ]
+    },
+    {
+      "id": "IBM",
+      "currency": "USD",
+      "sources": {
+        "tiingo": "IBM",
+        "yfinance": "IBM"
+      },
+      "subject": "CIK0000051143",
+      "benchmark": "SPY",
+      "sector": "Tecnologia",
+      "peers": [
+        "AAPL",
+        "MSFT",
+        "NVDA",
+        "GOOGL",
+        "SAP"
+      ]
+    },
+    {
+      "id": "PM",
+      "currency": "USD",
+      "sources": {
+        "tiingo": "PM",
+        "yfinance": "PM"
+      },
+      "subject": "CIK0001413329",
+      "benchmark": "SPY",
+      "sector": "Beni di consumo",
+      "peers": [
+        "KO",
+        "PEP",
+        "PG",
+        "WMT",
+        "COST"
+      ]
+    },
+    {
       "id": "SPY",
       "currency": "USD",
       "sources": {
@@ -334,6 +667,42 @@
       },
       "country": "Emergenti",
       "riferimento": true
+    },
+    {
+      "id": "IWDA",
+      "currency": "EUR",
+      "sources": {
+        "yfinance": "IWDA.AS"
+      },
+      "country": "Mondo",
+      "riferimento": true
+    },
+    {
+      "id": "IWM",
+      "currency": "USD",
+      "sources": {
+        "yfinance": "IWM"
+      },
+      "country": "US",
+      "riferimento": true
+    },
+    {
+      "id": "IEF",
+      "currency": "USD",
+      "sources": {
+        "yfinance": "IEF"
+      },
+      "country": "US",
+      "riferimento": true
+    },
+    {
+      "id": "GLD",
+      "currency": "USD",
+      "sources": {
+        "yfinance": "GLD"
+      },
+      "country": "Oro",
+      "riferimento": true
     }
   ],
   "fred_series": [
@@ -361,7 +730,27 @@
     "80424",
     "104169",
     "909832",
-    "1000184"
+    "1000184",
+    "1018724",
+    "354950",
+    "1067983",
+    "19617",
+    "72971",
+    "70858",
+    "1403161",
+    "200406",
+    "78003",
+    "310158",
+    "731766",
+    "1551152",
+    "1326801",
+    "732712",
+    "1166691",
+    "50863",
+    "1341439",
+    "858877",
+    "51143",
+    "1413329"
   ],
   "esef_leis": [
     "724500Y6DUVHQD6OXN27",

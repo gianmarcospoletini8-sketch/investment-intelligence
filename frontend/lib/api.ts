@@ -15,6 +15,12 @@ export interface WatchItem {
   benchmark: string | null;
   peers: string[];
   valutabile: boolean;
+  tipo?: "titolo" | "etf" | "indice";
+  nome?: string | null;
+  settore?: string | null;
+  paese?: string | null;
+  titoli_collegati?: number;
+  in_modello_etf?: boolean;
 }
 
 export interface Prices {
@@ -1142,6 +1148,8 @@ export interface SimResult {
   exit_rule?: string | null;
   avg_hold_months?: number | null;
   core?: string | null;
+  half_returns?: (number | null)[];
+  core_switches?: number;
 }
 
 export interface CalibrationResult {
@@ -1157,6 +1165,7 @@ export interface CalibrationResult {
     modi_liquidita?: Record<string, string>;
     etf_candidati?: Record<string, string>;
     pesi_modello?: { data: string; pesi: Record<string, number>; nota: string | null }[];
+    pesi_varianti?: Record<string, { data: string; pesi: Record<string, number>; nota: string | null }[]>;
     tasso_liquidita?: string | null;
     risultati: SimResult[];
   };

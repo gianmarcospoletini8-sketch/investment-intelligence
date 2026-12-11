@@ -137,6 +137,7 @@ export function CalibrationView() {
                 modes={r.simulazione.modi_liquidita}
                 etfs={r.simulazione.etf_candidati}
                 weights={r.simulazione.pesi_modello}
+                variantWeights={r.simulazione.pesi_varianti}
                 cashRate={r.simulazione.tasso_liquidita}
               />
             </>

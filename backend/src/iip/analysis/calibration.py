@@ -36,7 +36,12 @@ from iip.engines.decision.calibration import (
     exit_flags,
     signal_flags,
 )
-from iip.engines.decision.etf_allocation import ALLOCATION_VERSION, allocate
+from iip.engines.decision.etf_allocation import (
+    ALLOCATION_VERSION,
+    VARIANT_LABELS,
+    Variant,
+    allocate,
+)
 from iip.engines.decision.plan import plan_from_card
 from iip.engines.decision.simulation import (
     EXIT_LABELS,
@@ -63,9 +68,18 @@ MODEL_KEY = "modello"
 CORE_ETFS = {
     "VWRL": "FTSE All-World",
     "SPY": "S&P 500",
+    "IWDA": "MSCI World",
     "EXSA": "Europa (Stoxx 600)",
     "QQQ": "Nasdaq-100",
     "EEM": "Mercati emergenti",
+    "IWM": "Piccole societa' USA (Russell 2000)",
+    "IEF": "Titoli di Stato USA 7-10 anni",
+    "GLD": "Oro",
+}
+SOLO_KEYS = {
+    Variant.FULL: ("solo_modello_etf", "Solo modello ETF"),
+    Variant.NO_FILTER: ("solo_modello_senza_filtro", "Solo modello ETF senza filtro"),
+    Variant.STRENGTH: ("solo_modello_forza", "Solo 2 ETF piu' forti"),
 }
 EXEC_LAG_DAYS = 3  # gli ordini decisi a fine mese si eseguono ai prezzi di qualche giorno dopo
 MAX_YEARS = 10
@@ -211,13 +225,14 @@ def simulations(
     modes: dict[str, tuple[str, CoreSpec]] = {"liquidita": ("fermi in liquidita'", None)}
     if core:
         modes[core] = (f"sempre nell'ETF {core}", core)
-    model_weights: list[dict[str, Any]] = []
+    model_weights: dict[str, list[dict[str, Any]]] = {}
     if len(candidates) >= 2:
-        alloc = allocate(dates, mark_lv, candidates)
-        modes[MODEL_KEY] = ("nel modello ETF", {d: a.weights for d, a in alloc.items()})
-        model_weights = [
-            {"data": d.isoformat(), "pesi": a.weights, "nota": a.note} for d, a in alloc.items()
-        ]
+        for v in Variant:
+            alloc = allocate(dates, mark_lv, candidates, v)
+            modes[v.value] = (VARIANT_LABELS[v], {d: a.weights for d, a in alloc.items()})
+            model_weights[v.value] = [
+                {"data": d.isoformat(), "pesi": a.weights, "nota": a.note} for d, a in alloc.items()
+            ]
     out: list[SimResult] = []
     for mode, (mode_label, idle) in modes.items():
         for key, (label, _rule) in SIGNALS.items():
@@ -243,21 +258,22 @@ def simulations(
                         cash_rate,
                     )
                 )
-    if MODEL_KEY in modes:  # il modello ETF da solo, senza titoli
-        out.append(
-            simulate_signal(
-                "solo_modello_etf",
-                "Solo modello ETF",
-                dates,
-                {},
-                exec_lv,
-                mark_lv,
-                capital,
-                core=modes[MODEL_KEY][1],
-                core_name=MODEL_KEY,
-                cash_rate=cash_rate,
+    if MODEL_KEY in modes:  # ogni variante del modello ETF da sola, senza titoli
+        for v, (solo_key, solo_label) in SOLO_KEYS.items():
+            out.append(
+                simulate_signal(
+                    solo_key,
+                    solo_label,
+                    dates,
+                    {},
+                    exec_lv,
+                    mark_lv,
+                    capital,
+                    core=modes[v.value][1],
+                    core_name=v.value,
+                    cash_rate=cash_rate,
+                )
             )
-        )
         eq_etf = simulate_buy_and_hold(
             "etf_pesi_uguali",
             f"{len(candidates)} ETF a pesi uguali",
@@ -269,6 +285,12 @@ def simulations(
         )
         if eq_etf is not None:
             out.append(eq_etf)
+    for c in candidates:  # ogni ETF candidato comprato all'inizio e tenuto
+        one = simulate_buy_and_hold(
+            f"etf_{c}", f"{c} · {CORE_ETFS[c]}", dates, {c: 1.0}, exec_lv, mark_lv, capital
+        )
+        if one is not None:
+            out.append(one)
     for ref, label in references.items():
         idx = simulate_buy_and_hold(
             f"indice_{ref}", label, dates, {ref: 1.0}, exec_lv, mark_lv, capital
@@ -290,7 +312,8 @@ def simulations(
     info: dict[str, Any] = {
         "modi_liquidita": {k: v[0] for k, v in modes.items()},
         "etf_candidati": {c: CORE_ETFS[c] for c in candidates},
-        "pesi_modello": model_weights,
+        "pesi_modello": model_weights.get(MODEL_KEY, []),
+        "pesi_varianti": model_weights,
         "modello_versione": ALLOCATION_VERSION,
         "etf_base": core,
     }
