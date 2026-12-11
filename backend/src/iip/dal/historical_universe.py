@@ -50,6 +50,11 @@ class Membership(BaseModel):
         return self.end is None or self.end >= since
 
 
+def last_known_date(ms: Iterable[Membership]) -> date:
+    """Ultima data citata nell'elenco: fin li' i periodi sono aggiornati."""
+    return max(max(m.start, m.end or m.start) for m in ms)
+
+
 def load_membership(path: Path) -> list[Membership]:
     with path.open(newline="") as fh:
         rows = list(csv.DictReader(fh))
@@ -206,6 +211,9 @@ class HistoricalPlan(BaseModel):
     stocks: list[HistoricalStock] = Field(default_factory=list)
     etfs: list[str] = Field(default_factory=list)  # ETF con prezzi scaricati
     since: date = DEFAULT_SINCE
+    # ultima data dell'elenco dei componenti: dopo, chi era dentro puo' essere uscito
+    # (es. comprato) senza che l'elenco lo sappia ancora
+    known_until: date | None = None
     tiingo_month: str | None = None  # mese (AAAA-MM) del conteggio qui sotto
     tiingo_symbols: list[str] = Field(default_factory=list)  # simboli chiesti a Tiingo
 
