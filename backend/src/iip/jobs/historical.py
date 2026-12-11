@@ -277,7 +277,7 @@ class HistoricalDownloader:
             try:
                 self._resolve(s, plan, today)
             except ProviderError as exc:  # un titolo non ferma gli altri
-                s.note = str(exc)
+                s.note = f"errore della fonte: {exc}"
             done += 1
             self.say(f"[{n}/{len(stocks)}] {s.id}: {s.status}" + (f" ({s.note})" if s.note else ""))
             if checkpoint is not None and done % CHECKPOINT_EVERY == 0:
@@ -325,6 +325,11 @@ def summary(plan: HistoricalPlan, run_id: int | None, budget_left: int) -> dict[
         "tiingo_simboli_usati": len(plan.tiingo_symbols),
         "tiingo_rimasti": max(budget_left, 0),
         "da_rifare": [s.id for s in plan.stocks if s.status == "da_fare"],
+        "motivi": {
+            s.id: s.note or "nessun motivo registrato"
+            for s in plan.stocks
+            if s.status not in ("pronto", "watchlist")
+        },
     }
 
 
@@ -346,6 +351,9 @@ def format_summary(out: dict[str, Any]) -> str:
         f"Tiingo {out['tiingo_mese']}: {out['tiingo_simboli_usati']} simboli usati da questo "
         f"comando, ancora disponibili {out['tiingo_rimasti']}"
     )
+    if out.get("motivi"):
+        lines.append("Titoli non usabili e perche':")
+        lines += [f"  {k}: {v}" for k, v in sorted(out["motivi"].items())]
     if out["da_rifare"]:
         lines.append("Rilancia il comando (anche il mese prossimo) per i titoli da fare.")
     return "\n".join(lines)

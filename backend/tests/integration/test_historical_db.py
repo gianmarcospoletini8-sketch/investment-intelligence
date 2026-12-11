@@ -188,6 +188,7 @@ def test_downloader_resolves_checks_coverage_and_resumes(repo: Repository, tmp_p
     assert st["REUSE"].status == "senza_prezzi"
     assert st["NONAME"].status == "senza_cik"
     assert plan.etfs == ["XLK"]
+    assert set(out["motivi"]) == {"REUSE", "NONAME"}
     assert out["stati"] == {"watchlist": 1, "pronto": 2, "senza_prezzi": 1, "senza_cik": 1}
     # simboli Tiingo del mese: i 4 titoli (meta e prezzi dello stesso simbolo contano una volta)
     assert sorted(plan.tiingo_symbols) == ["DEAD", "LIVE", "NONAME", "REUSE"]
@@ -232,3 +233,4 @@ def test_downloader_respects_tiingo_monthly_limit(repo: Repository, tmp_path: Pa
     assert st["LIVE"].status == "pronto"
     assert sum(1 for s in plan.stocks if s.status == "da_fare") >= 2
     assert out["da_rifare"]
+    assert "limite mensile di Tiingo" in out["motivi"][out["da_rifare"][0]]
