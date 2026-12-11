@@ -44,3 +44,52 @@ def test_calibration_rolls_back_and_saves_one_run(screened: Repository) -> None:
     assert screened.s.scalar(select(func.count()).select_from(DecisionSnapshotRow)) == 0
     latest = latest_calibration(screened)
     assert latest is not None and latest["calc_run_id"] == out["calc_run_id"]
+
+
+def test_calibration_with_historical_universe(screened: Repository) -> None:  # noqa: F811
+    from datetime import date
+
+    from iip.core.watchlist import Watchlist
+    from iip.dal.historical_universe import (
+        HistoricalEtf,
+        HistoricalPlan,
+        HistoricalStock,
+        Membership,
+    )
+    from tests.unit.engines_helpers import US
+
+    # EXMPL non e' nella watchlist: entra dal piano storico, solo da quando e' nell'indice;
+    # NOSUB diventa un ETF dell'elenco.
+    wl = Watchlist(instruments=[i for i in WL.instruments if i.id == "BENCH"])
+    plan = HistoricalPlan(
+        stocks=[
+            HistoricalStock(
+                ticker="EXMPL",
+                id="EXMPL",
+                status="pronto",
+                listed=True,
+                cik=US,
+                sources={"tiingo": "EXMPL"},
+                periods=[Membership(ticker="EXMPL", start=date(2025, 6, 1))],
+            ),
+            HistoricalStock(
+                ticker="GONE",
+                id="GONE",
+                status="senza_prezzi",
+                listed=False,
+                periods=[Membership(ticker="GONE", start=date(2020, 1, 1), end=date(2025, 3, 1))],
+            ),
+        ],
+        etfs=["NOSUB"],
+    )
+    etfs = [HistoricalEtf(id="NOSUB", nome="ETF di prova", categoria="Prova")]
+    out = run_calibration(screened, wl, lambda: AS_OF, 1, 0.05, None, None, 10_000.0, (plan, etfs))
+    exmpl = sorted(o["as_of"] for o in out["osservazioni"] if o["instrument"] == "EXMPL")
+    assert exmpl and exmpl[0] >= "2025-06-30"
+    assert all(o["instrument"] != "NOSUB" for o in out["osservazioni"])  # un ETF non e' un titolo
+    u = out["universo_storico"]
+    assert u["campione"] == 2 and u["stati"] == {"pronto": 1, "senza_prezzi": 1}
+    cov = {c["data"]: c for c in u["copertura"]}
+    assert cov["2025-01-31"]["esclusi"] == 1 and cov["2025-07-31"]["esclusi"] == 0
+    assert u["etf"] == 10  # i 9 ETF del modello piu' quello dell'elenco
+    assert "S&P 500" in out["avvertenza"]

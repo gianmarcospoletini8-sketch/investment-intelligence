@@ -254,3 +254,18 @@ anche da soli (senza titoli): il modello completo; lo stesso senza filtro di ten
 escluso l'ultimo, piu' alto, a pesi uguali). ETF candidati: VWRL, SPY, IWDA, EXSA, QQQ, EEM,
 IWM, IEF, GLD (quelli con prezzi). Ogni risultato mostra anche il rendimento annualizzato
 nelle due meta' del periodo: una regola che funziona solo in una meta' non e' affidabile.
+
+### Universo storico (ADR 0032)
+
+Con `iip taratura --storico` (o la casella nella pagina Taratura) l'universo non e' piu' la
+watchlist di oggi. A ogni fine mese entrano anche i titoli di un campione fisso di 300 ex
+e attuali componenti dell'S&P 500 (scelti dal 2010 con un'impronta del ticker, quindi
+senza guardare i rendimenti) che quel giorno erano nell'indice: chi e' entrato dopo non
+c'e', chi e' uscito o fallito c'e' fino all'uscita. Un titolo uscito dalla borsa prima dei
+12 mesi vale fino all'ultimo prezzo. Gli ETF dell'elenco `config/storico/etf.json` (113)
+sono candidati del modello ETF accanto ai 9 di base. Il portafoglio a pesi uguali usa solo
+i titoli presenti alla prima data. Il periodo arriva a 16 anni (bilanci XBRL dal 2009).
+
+Limite dichiarato: i titoli del campione senza prezzi gratuiti, senza societa' SEC trovata
+o senza bilanci XBRL restano fuori; per ogni mese il risultato riporta quanti erano
+nell'indice e quanti sono stati esclusi.

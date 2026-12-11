@@ -144,6 +144,14 @@ class Repository:
         params = {"instrument": instrument, "source": source_id, "days": wanted}
         return {r.trade_date: (_bar(r), r.reconciliation) for r in self.s.execute(sql, params)}
 
+    def subject_period_range(self, subject: str) -> tuple[date | None, date | None]:
+        """Fine del periodo piu' vecchio e piu' recente tra i fatti salvati del soggetto."""
+        stmt = select(func.min(FactRow.period_end), func.max(FactRow.period_end)).where(
+            FactRow.subject == subject
+        )
+        first, last = self.s.execute(stmt).one()
+        return first, last
+
     def fact_end_range(self, subject: str, metric: str) -> tuple[date | None, date | None]:
         """Fine del primo e dell'ultimo periodo salvati per una serie di fatti."""
         stmt = select(func.min(FactRow.period_end), func.max(FactRow.period_end)).where(

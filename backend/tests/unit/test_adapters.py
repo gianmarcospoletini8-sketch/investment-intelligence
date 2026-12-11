@@ -209,6 +209,28 @@ class TestTiingo:
         a.daily_bars("EXMPL", date(2026, 11, 1), date(2026, 12, 2))
         assert route.calls.last.request.headers["Authorization"] == "Token secret"
 
+    @respx.mock
+    def test_meta_of_delisted_ticker(self, clock: object) -> None:
+        respx.get("https://api.tiingo.com/tiingo/daily/dead").mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "ticker": "DEAD",
+                    "name": "Dead Corp",
+                    "startDate": "1990-01-02",
+                    "endDate": "2015-07-10",
+                },
+            )
+        )
+        respx.get("https://api.tiingo.com/tiingo/daily/zzzz").mock(
+            return_value=httpx.Response(404, json={"detail": "Not found."})
+        )
+        a = tiingo.TiingoAdapter("secret", client=fast_client("tiingo"), clock=clock)  # type: ignore[arg-type]
+        meta = a.meta("DEAD")
+        assert meta is not None and meta["name"] == "Dead Corp"
+        assert meta["endDate"] == "2015-07-10"
+        assert a.meta("ZZZZ") is None
+
 
 class TestEodhd:
     def test_parse_raw_close(self, clock: object) -> None:

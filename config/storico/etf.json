@@ -1,0 +1,570 @@
+{
+  "_nota": "ETF quotati negli USA con storia lunga, scaricati da Yahoo dal comando 'iip universo-storico' e usati come candidati del modello ETF nella taratura con l'universo storico (ADR 0032). Sono strumenti di analisi: dall'Italia si comprano i corrispondenti UCITS. Esclusi gli ETF a leva o inversi. Quelli gia' nella watchlist (SPY, QQQ, IWM, IEF, GLD, EEM) non si ripetono.",
+  "etf": [
+    {
+      "id": "VTI",
+      "nome": "Mercato USA totale",
+      "categoria": "Azioni USA"
+    },
+    {
+      "id": "DIA",
+      "nome": "Dow Jones 30",
+      "categoria": "Azioni USA"
+    },
+    {
+      "id": "MDY",
+      "nome": "S&P MidCap 400",
+      "categoria": "Azioni USA"
+    },
+    {
+      "id": "IJR",
+      "nome": "S&P SmallCap 600",
+      "categoria": "Azioni USA"
+    },
+    {
+      "id": "IWB",
+      "nome": "Russell 1000",
+      "categoria": "Azioni USA"
+    },
+    {
+      "id": "RSP",
+      "nome": "S&P 500 a pesi uguali",
+      "categoria": "Azioni USA"
+    },
+    {
+      "id": "IWD",
+      "nome": "Russell 1000 Value",
+      "categoria": "Stile e fattori"
+    },
+    {
+      "id": "IWF",
+      "nome": "Russell 1000 Growth",
+      "categoria": "Stile e fattori"
+    },
+    {
+      "id": "IWN",
+      "nome": "Russell 2000 Value",
+      "categoria": "Stile e fattori"
+    },
+    {
+      "id": "IWO",
+      "nome": "Russell 2000 Growth",
+      "categoria": "Stile e fattori"
+    },
+    {
+      "id": "VTV",
+      "nome": "Value USA",
+      "categoria": "Stile e fattori"
+    },
+    {
+      "id": "VUG",
+      "nome": "Growth USA",
+      "categoria": "Stile e fattori"
+    },
+    {
+      "id": "VBR",
+      "nome": "Piccole value USA",
+      "categoria": "Stile e fattori"
+    },
+    {
+      "id": "VYM",
+      "nome": "Alto dividendo USA",
+      "categoria": "Stile e fattori"
+    },
+    {
+      "id": "DVY",
+      "nome": "Dividend Select USA",
+      "categoria": "Stile e fattori"
+    },
+    {
+      "id": "SDY",
+      "nome": "Dividend Aristocrats USA",
+      "categoria": "Stile e fattori"
+    },
+    {
+      "id": "VIG",
+      "nome": "Dividendi in crescita USA",
+      "categoria": "Stile e fattori"
+    },
+    {
+      "id": "SPLV",
+      "nome": "Bassa volatilita' S&P 500",
+      "categoria": "Stile e fattori"
+    },
+    {
+      "id": "USMV",
+      "nome": "Minima volatilita' USA",
+      "categoria": "Stile e fattori"
+    },
+    {
+      "id": "MTUM",
+      "nome": "Momentum USA",
+      "categoria": "Stile e fattori"
+    },
+    {
+      "id": "QUAL",
+      "nome": "Qualita' USA",
+      "categoria": "Stile e fattori"
+    },
+    {
+      "id": "XLK",
+      "nome": "Settore tecnologia",
+      "categoria": "Settori USA"
+    },
+    {
+      "id": "XLF",
+      "nome": "Settore finanza",
+      "categoria": "Settori USA"
+    },
+    {
+      "id": "XLE",
+      "nome": "Settore energia",
+      "categoria": "Settori USA"
+    },
+    {
+      "id": "XLV",
+      "nome": "Settore salute",
+      "categoria": "Settori USA"
+    },
+    {
+      "id": "XLY",
+      "nome": "Settore consumi discrezionali",
+      "categoria": "Settori USA"
+    },
+    {
+      "id": "XLP",
+      "nome": "Settore beni di prima necessita'",
+      "categoria": "Settori USA"
+    },
+    {
+      "id": "XLI",
+      "nome": "Settore industria",
+      "categoria": "Settori USA"
+    },
+    {
+      "id": "XLB",
+      "nome": "Settore materiali",
+      "categoria": "Settori USA"
+    },
+    {
+      "id": "XLU",
+      "nome": "Settore servizi pubblici",
+      "categoria": "Settori USA"
+    },
+    {
+      "id": "XLRE",
+      "nome": "Settore immobiliare",
+      "categoria": "Settori USA"
+    },
+    {
+      "id": "XLC",
+      "nome": "Settore comunicazioni",
+      "categoria": "Settori USA"
+    },
+    {
+      "id": "SOXX",
+      "nome": "Semiconduttori",
+      "categoria": "Industrie USA"
+    },
+    {
+      "id": "IGV",
+      "nome": "Software",
+      "categoria": "Industrie USA"
+    },
+    {
+      "id": "IBB",
+      "nome": "Biotecnologie",
+      "categoria": "Industrie USA"
+    },
+    {
+      "id": "XBI",
+      "nome": "Biotecnologie (pesi uguali)",
+      "categoria": "Industrie USA"
+    },
+    {
+      "id": "KBE",
+      "nome": "Banche",
+      "categoria": "Industrie USA"
+    },
+    {
+      "id": "KRE",
+      "nome": "Banche regionali",
+      "categoria": "Industrie USA"
+    },
+    {
+      "id": "KIE",
+      "nome": "Assicurazioni",
+      "categoria": "Industrie USA"
+    },
+    {
+      "id": "ITB",
+      "nome": "Costruttori di case",
+      "categoria": "Industrie USA"
+    },
+    {
+      "id": "XRT",
+      "nome": "Commercio al dettaglio",
+      "categoria": "Industrie USA"
+    },
+    {
+      "id": "IYT",
+      "nome": "Trasporti",
+      "categoria": "Industrie USA"
+    },
+    {
+      "id": "ITA",
+      "nome": "Aerospazio e difesa",
+      "categoria": "Industrie USA"
+    },
+    {
+      "id": "XME",
+      "nome": "Metalli e miniere",
+      "categoria": "Industrie USA"
+    },
+    {
+      "id": "XOP",
+      "nome": "Petrolio: esplorazione e produzione",
+      "categoria": "Industrie USA"
+    },
+    {
+      "id": "OIH",
+      "nome": "Servizi petroliferi",
+      "categoria": "Industrie USA"
+    },
+    {
+      "id": "GDX",
+      "nome": "Miniere d'oro",
+      "categoria": "Industrie USA"
+    },
+    {
+      "id": "VNQ",
+      "nome": "Immobiliare (REIT) USA",
+      "categoria": "Industrie USA"
+    },
+    {
+      "id": "ICLN",
+      "nome": "Energia pulita mondiale",
+      "categoria": "Temi"
+    },
+    {
+      "id": "TAN",
+      "nome": "Energia solare",
+      "categoria": "Temi"
+    },
+    {
+      "id": "ACWI",
+      "nome": "MSCI ACWI (mondo)",
+      "categoria": "Mondo"
+    },
+    {
+      "id": "VT",
+      "nome": "Mercato mondiale totale",
+      "categoria": "Mondo"
+    },
+    {
+      "id": "IOO",
+      "nome": "100 grandi societa' mondiali",
+      "categoria": "Mondo"
+    },
+    {
+      "id": "EFA",
+      "nome": "MSCI EAFE (paesi sviluppati esclusi USA)",
+      "categoria": "Paesi sviluppati"
+    },
+    {
+      "id": "VEA",
+      "nome": "Paesi sviluppati esclusi USA",
+      "categoria": "Paesi sviluppati"
+    },
+    {
+      "id": "SCZ",
+      "nome": "Piccole societa' EAFE",
+      "categoria": "Paesi sviluppati"
+    },
+    {
+      "id": "VGK",
+      "nome": "Europa",
+      "categoria": "Paesi sviluppati"
+    },
+    {
+      "id": "EZU",
+      "nome": "Area euro",
+      "categoria": "Paesi sviluppati"
+    },
+    {
+      "id": "FEZ",
+      "nome": "Euro Stoxx 50",
+      "categoria": "Paesi sviluppati"
+    },
+    {
+      "id": "EWJ",
+      "nome": "Giappone",
+      "categoria": "Paesi sviluppati"
+    },
+    {
+      "id": "EWG",
+      "nome": "Germania",
+      "categoria": "Paesi sviluppati"
+    },
+    {
+      "id": "EWU",
+      "nome": "Regno Unito",
+      "categoria": "Paesi sviluppati"
+    },
+    {
+      "id": "EWQ",
+      "nome": "Francia",
+      "categoria": "Paesi sviluppati"
+    },
+    {
+      "id": "EWI",
+      "nome": "Italia",
+      "categoria": "Paesi sviluppati"
+    },
+    {
+      "id": "EWP",
+      "nome": "Spagna",
+      "categoria": "Paesi sviluppati"
+    },
+    {
+      "id": "EWL",
+      "nome": "Svizzera",
+      "categoria": "Paesi sviluppati"
+    },
+    {
+      "id": "EWN",
+      "nome": "Paesi Bassi",
+      "categoria": "Paesi sviluppati"
+    },
+    {
+      "id": "EWD",
+      "nome": "Svezia",
+      "categoria": "Paesi sviluppati"
+    },
+    {
+      "id": "EWC",
+      "nome": "Canada",
+      "categoria": "Paesi sviluppati"
+    },
+    {
+      "id": "EWA",
+      "nome": "Australia",
+      "categoria": "Paesi sviluppati"
+    },
+    {
+      "id": "EWH",
+      "nome": "Hong Kong",
+      "categoria": "Paesi sviluppati"
+    },
+    {
+      "id": "EWS",
+      "nome": "Singapore",
+      "categoria": "Paesi sviluppati"
+    },
+    {
+      "id": "VWO",
+      "nome": "Mercati emergenti (Vanguard)",
+      "categoria": "Paesi emergenti"
+    },
+    {
+      "id": "EWZ",
+      "nome": "Brasile",
+      "categoria": "Paesi emergenti"
+    },
+    {
+      "id": "FXI",
+      "nome": "Cina (grandi societa')",
+      "categoria": "Paesi emergenti"
+    },
+    {
+      "id": "MCHI",
+      "nome": "Cina (MSCI)",
+      "categoria": "Paesi emergenti"
+    },
+    {
+      "id": "INDA",
+      "nome": "India",
+      "categoria": "Paesi emergenti"
+    },
+    {
+      "id": "EWT",
+      "nome": "Taiwan",
+      "categoria": "Paesi emergenti"
+    },
+    {
+      "id": "EWY",
+      "nome": "Corea del Sud",
+      "categoria": "Paesi emergenti"
+    },
+    {
+      "id": "EWW",
+      "nome": "Messico",
+      "categoria": "Paesi emergenti"
+    },
+    {
+      "id": "EZA",
+      "nome": "Sudafrica",
+      "categoria": "Paesi emergenti"
+    },
+    {
+      "id": "ILF",
+      "nome": "America Latina",
+      "categoria": "Paesi emergenti"
+    },
+    {
+      "id": "THD",
+      "nome": "Thailandia",
+      "categoria": "Paesi emergenti"
+    },
+    {
+      "id": "EIDO",
+      "nome": "Indonesia",
+      "categoria": "Paesi emergenti"
+    },
+    {
+      "id": "TUR",
+      "nome": "Turchia",
+      "categoria": "Paesi emergenti"
+    },
+    {
+      "id": "AGG",
+      "nome": "Obbligazioni USA aggregate",
+      "categoria": "Obbligazioni"
+    },
+    {
+      "id": "BND",
+      "nome": "Obbligazioni USA totali",
+      "categoria": "Obbligazioni"
+    },
+    {
+      "id": "SHY",
+      "nome": "Titoli di Stato USA 1-3 anni",
+      "categoria": "Obbligazioni"
+    },
+    {
+      "id": "IEI",
+      "nome": "Titoli di Stato USA 3-7 anni",
+      "categoria": "Obbligazioni"
+    },
+    {
+      "id": "TLT",
+      "nome": "Titoli di Stato USA oltre 20 anni",
+      "categoria": "Obbligazioni"
+    },
+    {
+      "id": "SHV",
+      "nome": "Titoli di Stato USA a breve (meno di 1 anno)",
+      "categoria": "Obbligazioni"
+    },
+    {
+      "id": "TIP",
+      "nome": "Titoli di Stato USA legati all'inflazione",
+      "categoria": "Obbligazioni"
+    },
+    {
+      "id": "LQD",
+      "nome": "Obbligazioni societarie USA investment grade",
+      "categoria": "Obbligazioni"
+    },
+    {
+      "id": "VCSH",
+      "nome": "Obbligazioni societarie USA a breve",
+      "categoria": "Obbligazioni"
+    },
+    {
+      "id": "HYG",
+      "nome": "Obbligazioni ad alto rendimento USA",
+      "categoria": "Obbligazioni"
+    },
+    {
+      "id": "JNK",
+      "nome": "Obbligazioni ad alto rendimento USA (SPDR)",
+      "categoria": "Obbligazioni"
+    },
+    {
+      "id": "MUB",
+      "nome": "Obbligazioni municipali USA",
+      "categoria": "Obbligazioni"
+    },
+    {
+      "id": "MBB",
+      "nome": "Mutui USA garantiti",
+      "categoria": "Obbligazioni"
+    },
+    {
+      "id": "EMB",
+      "nome": "Obbligazioni dei paesi emergenti in dollari",
+      "categoria": "Obbligazioni"
+    },
+    {
+      "id": "BWX",
+      "nome": "Titoli di Stato internazionali",
+      "categoria": "Obbligazioni"
+    },
+    {
+      "id": "IAU",
+      "nome": "Oro (iShares)",
+      "categoria": "Materie prime"
+    },
+    {
+      "id": "SLV",
+      "nome": "Argento",
+      "categoria": "Materie prime"
+    },
+    {
+      "id": "DBC",
+      "nome": "Materie prime (paniere)",
+      "categoria": "Materie prime"
+    },
+    {
+      "id": "GSG",
+      "nome": "Materie prime S&P GSCI",
+      "categoria": "Materie prime"
+    },
+    {
+      "id": "DBA",
+      "nome": "Agricoltura",
+      "categoria": "Materie prime"
+    },
+    {
+      "id": "DBB",
+      "nome": "Metalli industriali",
+      "categoria": "Materie prime"
+    },
+    {
+      "id": "USO",
+      "nome": "Petrolio (futures)",
+      "categoria": "Materie prime"
+    },
+    {
+      "id": "UNG",
+      "nome": "Gas naturale (futures)",
+      "categoria": "Materie prime"
+    },
+    {
+      "id": "PPLT",
+      "nome": "Platino",
+      "categoria": "Materie prime"
+    },
+    {
+      "id": "UUP",
+      "nome": "Dollaro USA (contro paniere)",
+      "categoria": "Valute"
+    },
+    {
+      "id": "FXE",
+      "nome": "Euro",
+      "categoria": "Valute"
+    },
+    {
+      "id": "FXY",
+      "nome": "Yen giapponese",
+      "categoria": "Valute"
+    },
+    {
+      "id": "FXF",
+      "nome": "Franco svizzero",
+      "categoria": "Valute"
+    }
+  ]
+}

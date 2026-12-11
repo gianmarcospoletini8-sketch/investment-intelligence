@@ -45,6 +45,7 @@ const OUTCOME_HEAD = (
 export function CalibrationView() {
   const s = useLoad(() => api.calibration(), []);
   const [years, setYears] = useState(10);
+  const [historical, setHistorical] = useState(false);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const data = s.data;
@@ -58,7 +59,7 @@ export function CalibrationView() {
     setStarting(true);
     setError(null);
     try {
-      await api.calibrationStart(years);
+      await api.calibrationStart(years, historical);
       s.reload();
     } catch (e) {
       setError((e as Error).message);
@@ -76,13 +77,27 @@ export function CalibrationView() {
         <label>
           Anni da rigiocare{" "}
           <select value={years} onChange={(e) => setYears(Number(e.target.value))} disabled={!!data?.in_corso}>
-            {[3, 5, 8, 10].map((y) => (
+            {(historical ? [3, 5, 8, 10, 12, 16] : [3, 5, 8, 10]).map((y) => (
               <option key={y} value={y}>
                 {y}
               </option>
             ))}
           </select>
         </label>{" "}
+        {data?.universo_storico_pronto ? (
+          <label title="A ogni fine mese i titoli del campione che erano nell'S&P 500 quel giorno (anche quelli usciti), e gli ETF dell'elenco come candidati del modello ETF">
+            <input
+              type="checkbox"
+              checked={historical}
+              disabled={!!data?.in_corso}
+              onChange={(e) => {
+                setHistorical(e.target.checked);
+                if (!e.target.checked && years > 10) setYears(10);
+              }}
+            />{" "}
+            Universo storico (S&P 500 alla data + ETF)
+          </label>
+        ) : null}{" "}
         <button onClick={start} disabled={starting || !!data?.in_corso}>
           {data?.in_corso ? `Taratura in corso: ${data.fatti} di ${data.totale} mesi...` : "Avvia la taratura"}
         </button>
@@ -100,6 +115,9 @@ export function CalibrationView() {
           <p className="small muted">
             Taratura del {dateTime(r.creata)} · {r.anni} anni · premio per il rischio {pct(r.erp, 1)}
             {r.errori.length ? ` · ${r.errori.length} mesi non calcolati` : ""}
+            {r.universo_storico
+              ? ` · universo storico: ${r.universo_storico.stati["pronto"] ?? 0} titoli del campione con dati su ${r.universo_storico.campione}, ${r.universo_storico.etf} ETF candidati`
+              : ""}
           </p>
           <div className="notice">
             <strong>Cosa dice</strong>

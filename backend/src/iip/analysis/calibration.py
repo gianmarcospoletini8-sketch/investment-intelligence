@@ -19,6 +19,7 @@ from __future__ import annotations
 import calendar
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from iip.analysis.decision import run_decisions
@@ -26,6 +27,13 @@ from iip.analysis.quant import RATE_MAX_LAG_DAYS
 from iip.analysis.screener import default_universe
 from iip.analysis.series import load_series
 from iip.core.watchlist import Watchlist
+from iip.dal.historical_universe import (
+    HistoricalEtf,
+    HistoricalPlan,
+    excluded_at,
+    extended_watchlist,
+    load_etfs,
+)
 from iip.db.repository import Repository
 from iip.engines.decision.calibration import (
     CALIBRATION_VERSION,
@@ -57,6 +65,8 @@ from iip.engines.market import RateConvention, annual_effective
 from iip.engines.series.returns import ReturnKind
 
 MODEL = "taratura"
+HISTORICAL_MODEL = "universo_storico"
+HISTORICAL_ETF_FILE = "etf.json"
 HORIZON_DAYS = 365
 # indici di riferimento per la simulazione: ognuno comprato all'inizio e tenuto
 REFERENCES = {"SPY": "S&P 500 (ETF SPY)", "VWRL": "FTSE All-World (ETF VWRL)"}
@@ -83,9 +93,17 @@ SOLO_KEYS = {
 }
 EXEC_LAG_DAYS = 3  # gli ordini decisi a fine mese si eseguono ai prezzi di qualche giorno dopo
 MAX_YEARS = 10
+# Con l'universo storico (ADR 0032) i bilanci XBRL della SEC coprono dal 2009-2010.
+MAX_YEARS_HISTORICAL = 16
 DISCLAIMER = (
     "La taratura rigioca regole meccaniche sul passato con l'universo di oggi: indica se le "
     "soglie sono sensate, non promette rendimenti futuri e non e' consulenza finanziaria."
+)
+DISCLAIMER_HISTORICAL = (
+    "La taratura rigioca regole meccaniche sul passato con i titoli che a ogni data erano "
+    "nell'S&P 500 (campione fisso, societa' uscite comprese dove le fonti gratuite hanno i "
+    "dati): indica se le soglie sono sensate, non promette rendimenti futuri e non e' "
+    "consulenza finanziaria."
 )
 
 Levels = list[tuple[date, float]]
@@ -118,8 +136,15 @@ def level_on(levels: Levels, d: date) -> float | None:
     return best
 
 
-def forward_return(levels: Levels, d: date, days: int = HORIZON_DAYS) -> float | None:
-    if not levels or d + timedelta(days=days) > levels[-1][0]:
+def forward_return(
+    levels: Levels, d: date, days: int = HORIZON_DAYS, ended: bool = False
+) -> float | None:
+    """Rendimento totale nei ``days`` giorni dopo ``d``. Con ``ended`` (titolo non piu'
+    quotato) una serie che finisce prima vale fino all'ultimo prezzo: e' quello che avrebbe
+    incassato chi lo teneva (acquisizione) o perso (fallimento)."""
+    if not levels or (not ended and d + timedelta(days=days) > levels[-1][0]):
+        return None
+    if d > levels[-1][0]:
         return None
     a, b = level_on(levels, d), level_on(levels, d + timedelta(days=days))
     if a is None or b is None or a <= 0:
@@ -128,7 +153,11 @@ def forward_return(levels: Levels, d: date, days: int = HORIZON_DAYS) -> float |
 
 
 def _levels_ccy(
-    repo: Repository, wl: Watchlist, iid: str | None, as_of: datetime
+    repo: Repository,
+    wl: Watchlist,
+    iid: str | None,
+    as_of: datetime,
+    years: int = MAX_YEARS + 1,
 ) -> tuple[Levels, str | None]:
     if not iid:
         return [], None
@@ -136,14 +165,27 @@ def _levels_ccy(
     if item is None:
         return [], None
     try:
-        series, _ = load_series(repo, iid, list(item.sources), as_of, MAX_YEARS + 1)
+        series, _ = load_series(repo, iid, list(item.sources), as_of, years)
         return series.levels(ReturnKind.TOTAL), series.currency
     except ValueError:
         return [], None
 
 
-def _levels(repo: Repository, wl: Watchlist, iid: str | None, as_of: datetime) -> Levels:
-    return _levels_ccy(repo, wl, iid, as_of)[0]
+def load_historical_plan(repo: Repository) -> HistoricalPlan | None:
+    """Ultimo piano salvato da ``iip universo-storico`` (ADR 0032), se c'e'."""
+    runs = repo.calc_runs(limit=1, model_name=HISTORICAL_MODEL)
+    if not runs or not runs[0].output:
+        return None
+    return HistoricalPlan.model_validate(runs[0].output["piano"])
+
+
+def load_historical(
+    repo: Repository, config_dir: Path
+) -> tuple[HistoricalPlan, list[HistoricalEtf]] | None:
+    plan = load_historical_plan(repo)
+    if plan is None:
+        return None
+    return plan, load_etfs(config_dir / HISTORICAL_ETF_FILE)
 
 
 def _fx_levels(repo: Repository, currency: str, as_of: datetime) -> Levels:
@@ -193,9 +235,17 @@ def simulations(
     references: dict[str, str],
     capital: float,
     cash_rate: dict[date, float] | None = None,
+    etf_names: dict[str, str] | None = None,
+    equal_weight_ids: list[str] | None = None,
 ) -> tuple[list[SimResult], dict[str, Any]]:
     """Portafoglio da ``capital`` euro per ogni segnale, ogni indice di riferimento e la
-    watchlist a pesi uguali."""
+    watchlist a pesi uguali.
+
+    ``etf_names``: ETF candidati del modello (di norma ``CORE_ETFS``; con l'universo storico
+    anche gli ETF dell'elenco). ``equal_weight_ids``: titoli del portafoglio a pesi uguali
+    (di norma tutti quelli osservati; con l'universo storico solo quelli presenti alla
+    prima data, per non scegliere col senno di poi)."""
+    etf_names = CORE_ETFS if etf_names is None else etf_names
 
     def conv(lag: int) -> EurLevels:
         out: dict[str, dict[date, float]] = {}
@@ -221,7 +271,7 @@ def simulations(
 
     above_bull = by_date(bull)
     core = next((c for c in CORE_CHOICES if dates and exec_lv.get(c, {}).get(dates[0])), None)
-    candidates = [c for c in CORE_ETFS if mark_lv.get(c)]
+    candidates = [c for c in etf_names if mark_lv.get(c)]
     modes: dict[str, tuple[str, CoreSpec]] = {"liquidita": ("fermi in liquidita'", None)}
     if core:
         modes[core] = (f"sempre nell'ETF {core}", core)
@@ -287,7 +337,7 @@ def simulations(
             out.append(eq_etf)
     for c in candidates:  # ogni ETF candidato comprato all'inizio e tenuto
         one = simulate_buy_and_hold(
-            f"etf_{c}", f"{c} · {CORE_ETFS[c]}", dates, {c: 1.0}, exec_lv, mark_lv, capital
+            f"etf_{c}", f"{c} · {etf_names[c]}", dates, {c: 1.0}, exec_lv, mark_lv, capital
         )
         if one is not None:
             out.append(one)
@@ -297,7 +347,7 @@ def simulations(
         )
         if idx is not None:
             out.append(idx)
-    stocks = {o.instrument for o in obs}
+    stocks = set(equal_weight_ids) if equal_weight_ids is not None else {o.instrument for o in obs}
     eq = simulate_buy_and_hold(
         "pesi_uguali",
         "Watchlist a pesi uguali",
@@ -311,7 +361,7 @@ def simulations(
         out.append(eq)
     info: dict[str, Any] = {
         "modi_liquidita": {k: v[0] for k, v in modes.items()},
-        "etf_candidati": {c: CORE_ETFS[c] for c in candidates},
+        "etf_candidati": {c: etf_names[c] for c in candidates},
         "pesi_modello": model_weights.get(MODEL_KEY, []),
         "pesi_varianti": model_weights,
         "modello_versione": ALLOCATION_VERSION,
@@ -329,32 +379,57 @@ def run_calibration(
     progress: Callable[[int, int], None] | None = None,
     references: dict[str, str] | None = None,
     capital: float = 10_000.0,
+    historical: tuple[HistoricalPlan, list[HistoricalEtf]] | None = None,
 ) -> dict[str, Any]:
+    """Con ``historical`` (piano e ETF di ``iip universo-storico``, ADR 0032) a ogni fine
+    mese entrano anche i titoli del campione che quel giorno erano nell'S&P 500, e gli ETF
+    dell'elenco diventano candidati del modello ETF."""
     started = now()
-    years = max(1, min(years, MAX_YEARS))
+    years = max(1, min(years, MAX_YEARS_HISTORICAL if historical else MAX_YEARS))
     today = now()
     dates = month_ends(today.date(), years)
-    ids = default_universe(wl)
+    wl_all = wl
+    etf_names = dict(CORE_ETFS)
+    ended: set[str] = set()
+    if historical is not None:
+        hplan, etf_list = historical
+        wl_all = extended_watchlist(wl, hplan, etf_list)
+        etf_names |= {e.id: e.nome for e in etf_list if e.id in hplan.etfs}
+        ended = {st.id for st in hplan.stocks if st.listed is False}
+    ids = default_universe(wl_all)
     references = REFERENCES if references is None else references
-    series = {iid: _levels_ccy(repo, wl, iid, today) for iid in ids}
-    for bk in [*references, *CORE_ETFS]:
+    span = years + 1
+    series = {iid: _levels_ccy(repo, wl_all, iid, today, span) for iid in ids}
+    for bk in [*references, *etf_names]:
         if bk not in series:
-            series[bk] = _levels_ccy(repo, wl, bk, today)
+            series[bk] = _levels_ccy(repo, wl_all, bk, today, span)
     levels = {iid: series[iid][0] for iid in ids}
     bench: dict[str, Levels] = {}
     for iid in ids:
-        item = wl.instrument(iid)
+        item = wl_all.instrument(iid)
         b = item.benchmark if item is not None else None
         if b and b not in bench:
-            bench[b] = series[b][0] if b in series else _levels(repo, wl, b, today)
+            bench[b] = series[b][0] if b in series else _levels_ccy(repo, wl_all, b, today, span)[0]
     obs: list[Observation] = []
     errors: list[str] = []
+    coverage: list[dict[str, Any]] = []
     for i, as_of in enumerate(dates):
         if progress is not None:
             progress(i, len(dates))
+        wl_date = wl
+        if historical is not None:
+            wl_date = extended_watchlist(wl, historical[0], [], on=as_of.date())
+            missing = excluded_at(wl, historical[0], as_of.date())
+            coverage.append(
+                {
+                    "data": as_of.date().isoformat(),
+                    "titoli": len(default_universe(wl_date)),
+                    "esclusi": len(missing),
+                }
+            )
         sp = repo.s.begin_nested()
         try:
-            out = run_decisions(repo, wl, as_of, now, equity_risk_premium, save=False)
+            out = run_decisions(repo, wl_date, as_of, now, equity_risk_premium, save=False)
         except Exception as exc:  # una data che non si calcola non ferma le altre
             errors.append(f"{as_of.date()}: {exc}")
             continue
@@ -364,8 +439,8 @@ def run_calibration(
         for card in out["schede"]:
             plan = plan_from_card(card)
             facts = card.get("facts") or {}
-            item = wl.instrument(card["id"])
-            fwd = forward_return(levels.get(card["id"], []), d)
+            item = wl_all.instrument(card["id"])
+            fwd = forward_return(levels.get(card["id"], []), d, ended=card["id"] in ended)
             b = item.benchmark if item is not None else None
             fb = forward_return(bench.get(b, []), d) if b else None
             obs.append(
@@ -396,7 +471,18 @@ def run_calibration(
     fx = {c: _fx_levels(repo, c, today) for c in sorted(currencies)}
     month_dates = [x.date() for x in dates]
     cash_rate = _cash_rate(repo, month_dates, today)
-    sims, sim_info = simulations(obs, month_dates, series, fx, references, capital, cash_rate)
+    first_ids = sorted({o.instrument for o in obs if o.as_of == month_dates[0]})
+    sims, sim_info = simulations(
+        obs,
+        month_dates,
+        series,
+        fx,
+        references,
+        capital,
+        cash_rate,
+        etf_names,
+        first_ids if historical is not None else None,
+    )
     sim_info["tasso_liquidita"] = "curva BCE AAA 3 mesi" if cash_rate else None
     result: dict[str, Any] = {
         "creata": today.isoformat(),
@@ -412,13 +498,28 @@ def run_calibration(
             "risultati": [r.model_dump(mode="json") for r in sims],
         },
         "errori": errors,
-        "avvertenza": DISCLAIMER,
+        "avvertenza": DISCLAIMER_HISTORICAL if historical is not None else DISCLAIMER,
         "versione": CALIBRATION_VERSION,
     }
+    if historical is not None:
+        states: dict[str, int] = {}
+        for st in historical[0].stocks:
+            states[st.status] = states.get(st.status, 0) + 1
+        result["universo_storico"] = {
+            "campione": len(historical[0].stocks),
+            "stati": states,
+            "etf": len(etf_names),
+            "copertura": coverage,
+        }
     run_id = repo.save_calc_run(
         MODEL,
         CALIBRATION_VERSION,
-        {"anni": years, "erp": equity_risk_premium, "titoli": ids},
+        {
+            "anni": years,
+            "erp": equity_risk_premium,
+            "titoli": ids,
+            "universo_storico": historical is not None,
+        },
         {"date": [x.isoformat() for x in dates]},
         result,
         started,
