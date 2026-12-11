@@ -1180,6 +1180,25 @@ export interface CalibrationResult {
   };
 }
 
+export interface HistoricalStockRow {
+  id: string;
+  stato: string;
+  quotato: boolean | null;
+  nome: string | null;
+  cik: string | null;
+  fonti: Record<string, string>;
+  periodi: { dal: string; al: string | null }[];
+  nota: string | null;
+}
+
+export interface HistoricalUniverse {
+  pronto: boolean;
+  dal: string | null;
+  elenco_aggiornato_al: string | null;
+  titoli: HistoricalStockRow[];
+  etf: { id: string; nome: string; categoria: string; prezzi: boolean }[];
+}
+
 export interface CalibrationState {
   ultima: CalibrationResult | null;
   universo_storico_pronto?: boolean;
@@ -1297,6 +1316,7 @@ export const api = {
     call<AiComment>("/ai/comment", { method: "POST", body: JSON.stringify({ titolo, forza }) }),
   aiDevil: (titolo: string, approfondito = false) =>
     call<AiComment>("/ai/devil", { method: "POST", body: JSON.stringify({ titolo, approfondito }) }),
+  historicalUniverse: () => call<HistoricalUniverse>("/historical-universe"),
   calibration: () => call<CalibrationState>("/calibration"),
   calibrationStart: (anni: number, universo_storico = false) =>
     call<{ avviata: boolean; anni: number }>("/calibration", {

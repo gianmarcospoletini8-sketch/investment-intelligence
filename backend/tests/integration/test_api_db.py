@@ -281,3 +281,41 @@ def test_paper_and_journal_endpoints(client: TestClient) -> None:
     assert (
         client.post("/api/v1/journal", json={"titolo": "EXMPL", "azione": "x"}).status_code == 422
     )
+
+
+def test_historical_universe(client: TestClient, loaded: Repository) -> None:  # noqa: F811
+    from pathlib import Path  # noqa: PLC0415
+
+    from iip.dal.historical_universe import (  # noqa: PLC0415
+        HistoricalPlan,
+        HistoricalStock,
+        Membership,
+    )
+    from iip.jobs.historical import save_plan  # noqa: PLC0415
+
+    empty = client.get("/api/v1/historical-universe").json()
+    assert empty["pronto"] is False and empty["titoli"] == []
+    plan = HistoricalPlan(
+        stocks=[
+            HistoricalStock(
+                ticker="OLD",
+                id="OLD",
+                status="senza_prezzi",
+                listed=False,
+                note="nessun prezzo",
+                periods=[Membership(ticker="OLD", start=date(2010, 1, 4), end=date(2015, 6, 1))],
+            )
+        ],
+        etfs=["VTI"],
+        known_until=date(2026, 8, 18),
+    )
+    save_plan(loaded, plan, datetime(2026, 12, 1, tzinfo=UTC), datetime(2026, 12, 1, tzinfo=UTC))
+    config = Path(__file__).resolve().parents[3] / "config" / "watchlist.json"
+    settings = Settings(watchlist_path=str(config))
+    main.app.dependency_overrides[main.get_settings] = lambda: settings
+    out = client.get("/api/v1/historical-universe").json()
+    assert out["pronto"] and out["elenco_aggiornato_al"] == "2026-08-18"
+    t = out["titoli"][0]
+    assert t["stato"] == "senza_prezzi" and t["nota"] == "nessun prezzo"
+    assert t["periodi"] == [{"dal": "2010-01-04", "al": "2015-06-01"}]
+    assert len(out["etf"]) == 113 and sum(e["prezzi"] for e in out["etf"]) == 1
