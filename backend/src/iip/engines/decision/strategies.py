@@ -13,7 +13,13 @@ quella data erano nell'S&P 500 (universo storico, ADR 0032):
 3. ``rotazione_etf``: ogni mese i 3 ETF con l'andamento 12-1 piu' alto a pesi uguali; un ETF
    scelto con rendimento a 12 mesi negativo lascia la sua quota ai titoli di Stato USA
    (``IEF``), o alla liquidita' se mancano (momento assoluto, Antonacci 2014);
-4. ``nucleo_*``: 70% nell'S&P 500 (``SPY``) e 30% in una delle tre strategie sopra.
+4. ``multifattore`` (1.1): a fine trimestre i 40 titoli con il punteggio combinato piu' alto,
+   a pesi uguali; punteggio = media dei ranghi (0-1, fra i titoli nell'indice quel giorno) di
+   qualita' (punteggio della scheda), valore (media dei ranghi di rendimento degli utili 1/PE
+   e rendimento del free cash flow, piu' alto = piu' economico; PE negativo = il meno
+   economico) e momentum 12-1; servono il momentum e almeno un'altra parte (Asness, Frazzini,
+   Pedersen 2019; Fama-French);
+5. ``nucleo_*``: 70% nell'S&P 500 (``SPY``) e 30% in una delle strategie sopra.
 
 L'andamento si misura anche sui 12 mesi prima del periodo simulato, cosi' la prima scelta
 e' alla prima data; se una strategia non puo' ancora scegliere, i soldi restano nell'S&P 500.
@@ -25,10 +31,12 @@ from __future__ import annotations
 import statistics
 from collections.abc import Mapping, Sequence
 from datetime import date
+from typing import NamedTuple
 
-STRATEGY_VERSION = "1.0"
+STRATEGY_VERSION = "1.1"  # 1.1: multifattore qualita' + valore + momentum
 TOP_STOCKS = 20
 TOP_ETFS = 3
+TOP_MULTI = 40
 REBALANCE_MONTHS = (3, 6, 9, 12)  # titoli: ribilanciamento trimestrale (meno commissioni)
 MOMENTUM_MONTHS = 12
 SKIP_MONTHS = 1
@@ -42,9 +50,11 @@ STRATEGY_LABELS = {
     "momentum": "Momentum: 20 titoli piu' forti",
     "qualita_momentum": "Qualita' + momentum",
     "rotazione_etf": "Rotazione fra gli ETF",
+    "multifattore": "Multifattore: qualita' + valore + momentum (40 titoli)",
     "nucleo_momentum": "70% S&P 500 + 30% momentum",
     "nucleo_qualita_momentum": "70% S&P 500 + 30% qualita' + momentum",
     "nucleo_rotazione_etf": "70% S&P 500 + 30% rotazione ETF",
+    "nucleo_multifattore": "70% S&P 500 + 30% multifattore",
 }
 
 Levels = Mapping[str, Mapping[date, float]]  # strumento -> fine mese -> livello
@@ -99,6 +109,75 @@ def stock_momentum(
         if len(ranked) < top:
             continue
         chosen = [s for _, s in sorted(ranked, key=lambda x: (-x[0], x[1]))[:top]]
+        out[d] = dict.fromkeys(chosen, 1.0 / top)
+    return out
+
+
+def _ranks(values: Mapping[str, float]) -> dict[str, float]:
+    """Rango 0-1 (1 = valore piu' alto); a pari merito il rango medio."""
+    if not values:
+        return {}
+    if len(values) == 1:
+        return dict.fromkeys(values, 0.5)
+    order = sorted(values.items(), key=lambda kv: kv[1])
+    out: dict[str, float] = {}
+    i = 0
+    while i < len(order):
+        j = i
+        while j + 1 < len(order) and order[j + 1][1] == order[i][1]:
+            j += 1
+        r = (i + j) / 2 / (len(order) - 1)
+        for k in range(i, j + 1):
+            out[order[k][0]] = r
+        i = j + 1
+    return out
+
+
+class Factors(NamedTuple):
+    quality: float | None
+    pe: float | None
+    fcf_yield: float | None
+
+
+def multifactor(
+    dates: Sequence[date],
+    members: Mapping[date, Sequence[str]],
+    levels: Levels,
+    factors: Mapping[date, Mapping[str, Factors]],
+    top: int = TOP_MULTI,
+) -> Weights:
+    """Pesi a fine trimestre: i ``top`` titoli con la media dei ranghi di qualita', valore e
+    momentum piu' alta. ``factors``: dati della scheda di ogni titolo a ogni data."""
+    out: Weights = {}
+    for i, d in enumerate(dates):
+        if out and d.month not in REBALANCE_MONTHS:
+            continue
+        f = factors.get(d, {})
+        mom = {
+            s: m
+            for s in members.get(d, [])
+            if s in levels and (m := momentum(levels[s], dates, i)) is not None
+        }
+        qual = {s: x.quality for s in mom if (x := f.get(s)) and x.quality is not None}
+        ey = {
+            s: (1 / x.pe if x.pe > 0 else -1.0) for s in mom if (x := f.get(s)) and x.pe is not None
+        }
+        fcf = {s: x.fcf_yield for s in mom if (x := f.get(s)) and x.fcf_yield is not None}
+        r_ey, r_fcf = _ranks(ey), _ranks(fcf)
+        value = {
+            s: statistics.fmean([r[s] for r in (r_ey, r_fcf) if s in r])
+            for s in mom
+            if s in r_ey or s in r_fcf
+        }
+        parts = (_ranks(mom), _ranks(qual), _ranks(value))
+        score = {
+            s: statistics.fmean(vals)
+            for s in mom
+            if len(vals := [p[s] for p in parts if s in p]) >= 2
+        }
+        if len(score) < top:
+            continue
+        chosen = [s for s, _ in sorted(score.items(), key=lambda kv: (-kv[1], kv[0]))[:top]]
         out[d] = dict.fromkeys(chosen, 1.0 / top)
     return out
 

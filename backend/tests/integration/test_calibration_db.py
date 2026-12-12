@@ -96,4 +96,4 @@ def test_calibration_with_historical_universe(screened: Repository) -> None:  # 
     sim = out["simulazione"]
     keys = {r["key"] for r in sim["risultati"]}
     assert {"strategia_momentum", "strategia_rotazione_etf", "strategia_nucleo_momentum"} <= keys
-    assert set(sim["strategie"]["etichette"]) >= {"momentum", "qualita_momentum"}
+    assert set(sim["strategie"]["etichette"]) >= {"momentum", "qualita_momentum", "multifattore"}

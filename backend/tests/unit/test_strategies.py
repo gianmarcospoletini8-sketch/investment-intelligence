@@ -83,3 +83,21 @@ def test_delisted_stock_is_cashed_at_last_price() -> None:
     # dopo l'uscita la quota e' incassata all'ultimo prezzo, non resta ferma per sempre
     assert r.points[-1].cash_share > 0.4
     assert abs(r.end_value - r.points[2].value) < 10
+
+
+def test_multifactor_combines_quality_value_and_momentum() -> None:
+    from iip.engines.decision.strategies import Factors, multifactor  # noqa: PLC0415
+
+    levels = {f"S{k}": _path(0.001 * k) for k in range(6)}  # S5 il piu' forte
+    members = {d: list(levels) for d in D}
+    # S0: debole ma ottimo in qualita' e valore; S4: forte ma caro e scadente
+    f = {
+        "S0": Factors(10.0, 5.0, 0.10),
+        "S1": Factors(2.0, 30.0, 0.02),
+        "S2": Factors(3.0, 25.0, 0.03),
+        "S3": Factors(4.0, 20.0, 0.04),
+        "S4": Factors(1.0, -5.0, 0.01),
+        "S5": Factors(5.0, 15.0, 0.05),
+    }
+    w = multifactor(D, members, levels, {d: f for d in D}, top=2)
+    assert set(w[min(w)]) == {"S5", "S0"}

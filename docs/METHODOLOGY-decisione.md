@@ -206,7 +206,8 @@ prove.
 
 Con l'universo storico la taratura simula anche sei strategie a pesi, senza segnali di
 acquisto: momentum (20 titoli piu' forti a fine trimestre), qualita' + momentum, rotazione
-fra gli ETF (3 piu' forti, IEF se il trend a 12 mesi e' negativo) e le tre versioni nucleo +
+fra gli ETF (3 piu' forti, IEF se il trend a 12 mesi e' negativo), multifattore (40 titoli
+con la media piu' alta di qualita', valore e momentum) e le versioni nucleo +
 satellite (70% S&P 500). Regole fissate prima di vedere i risultati; promossa solo una
 strategia che batte l'S&P 500 in entrambe le meta' del periodo.
 

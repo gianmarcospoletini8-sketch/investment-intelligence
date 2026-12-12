@@ -42,3 +42,11 @@ a 16 anni. Non si sceglie la variante migliore sul totale.
   e' un limite reale, mostrato nella colonna costi.
 - Limiti: un solo campione di 300 titoli; bilanci SEC dal 2009 (qualita' disponibile solo da
   allora); provare sei strategie aumenta la probabilita' di trovarne una vincente per caso.
+
+## Aggiunta 1.1 (2026-12-12): multifattore
+
+Su richiesta dell'utente, regole fissate prima dei risultati: a fine trimestre i 40 titoli
+dell'S&P 500 alla data con la media piu' alta dei ranghi di qualita' (punteggio della
+scheda), valore (rendimento degli utili 1/PE e del free cash flow, PE negativo = il meno
+economico) e momentum 12-1, a pesi uguali; anche la versione 70% SPY + 30%. Stesso criterio
+di promozione (entrambe le meta', 10 e 16 anni).
