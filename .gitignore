@@ -13,3 +13,5 @@ node_modules/
 secrets/
 docker-compose.override.yml
 backups-copia/
+config/watchlist_aggiunti.json
+config/watchlist_aggiunti.tmp

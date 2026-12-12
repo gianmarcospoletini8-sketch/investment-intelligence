@@ -319,3 +319,81 @@ def test_historical_universe(client: TestClient, loaded: Repository) -> None:  #
     assert t["stato"] == "senza_prezzi" and t["nota"] == "nessun prezzo"
     assert t["periodi"] == [{"dal": "2010-01-04", "al": "2015-06-01"}]
     assert len(out["etf"]) == 113 and sum(e["prezzi"] for e in out["etf"]) == 1
+
+
+def test_general_list_and_additions(
+    client: TestClient,
+    loaded: Repository,  # noqa: F811
+    tmp_path: Any,
+) -> None:
+    """Elenco generale (ADR 0034): watchlist + universo storico; l'icona aggiunge un titolo
+    alla watchlist (file config/watchlist_aggiunti.json) e lo toglie."""
+    from iip.dal.historical_universe import (  # noqa: PLC0415
+        HistoricalPlan,
+        HistoricalStock,
+        Membership,
+    )
+    from iip.jobs.historical import save_plan  # noqa: PLC0415
+
+    (tmp_path / "storico").mkdir()
+    (tmp_path / "watchlist.json").write_text(json.dumps(WL.model_dump(mode="json")))
+    (tmp_path / "storico" / "etf.json").write_text(
+        json.dumps(
+            {
+                "etf": [
+                    {"id": "VTI", "nome": "Mercato USA totale", "categoria": "Azioni USA"},
+                    {"id": "XLK", "nome": "Settore tecnologia", "categoria": "Settori USA"},
+                ]
+            }
+        )
+    )
+    period = [Membership(ticker="NEWCO", start=date(2012, 1, 3))]
+    plan = HistoricalPlan(
+        stocks=[
+            HistoricalStock(
+                ticker="NEWCO",
+                id="NEWCO",
+                status="pronto",
+                listed=True,
+                cik="CIK0000000042",
+                name="New Co",
+                sources={"tiingo": "NEWCO", "yfinance": "NEWCO"},
+                periods=period,
+            ),
+            HistoricalStock(ticker="OLD", id="OLD", status="pronto", listed=False, periods=period),
+        ],
+        etfs=["VTI"],
+    )
+    save_plan(loaded, plan, datetime(2026, 12, 1, tzinfo=UTC), datetime(2026, 12, 1, tzinfo=UTC))
+    settings = Settings(watchlist_path=str(tmp_path / "watchlist.json"))
+    main.app.dependency_overrides[main.get_settings] = lambda: settings
+    del main.app.dependency_overrides[main.get_watchlist]
+
+    rows = {r["id"]: r for r in client.get("/api/v1/general-list").json()["strumenti"]}
+    assert set(rows) == {"EXMPL", "BENCH", "NEWCO", "OLD", "VTI", "XLK"}
+    assert rows["EXMPL"]["in_watchlist"] and rows["EXMPL"]["tipo"] == "titolo"
+    assert rows["EXMPL"]["dati_al"] is not None
+    assert rows["NEWCO"]["aggiungibile"] and not rows["NEWCO"]["in_watchlist"]
+    assert not rows["OLD"]["aggiungibile"] and rows["OLD"]["motivo"] == "non piu' quotato"
+    assert rows["VTI"]["tipo"] == "indice" and rows["XLK"]["tipo"] == "etf"
+    assert rows["XLK"]["nota"] == "prezzi non ancora scaricati"
+
+    assert client.post("/api/v1/watchlist/aggiunti", json={"id": "OLD"}).status_code == 422
+    assert client.post("/api/v1/watchlist/aggiunti", json={"id": "ZZZ"}).status_code == 404
+    assert client.post("/api/v1/watchlist/aggiunti", json={"id": "EXMPL"}).status_code == 409
+    assert client.post("/api/v1/watchlist/aggiunti", json={"id": "newco"}).status_code == 200
+    assert client.post("/api/v1/watchlist/aggiunti", json={"id": "VTI"}).status_code == 200
+    saved = json.loads((tmp_path / "watchlist_aggiunti.json").read_text())["instruments"]
+    assert saved[0]["sources"] == {"yfinance": "NEWCO"} and saved[0]["subject"] == "CIK0000000042"
+
+    wl = {w["id"]: w for w in client.get("/api/v1/watchlist").json()}
+    assert wl["NEWCO"]["aggiunto"] and wl["NEWCO"]["tipo"] == "titolo"
+    assert wl["VTI"]["tipo"] == "indice" and wl["VTI"]["nome"] == "Mercato USA totale"
+    assert not wl["EXMPL"]["aggiunto"]
+    rows = {r["id"]: r for r in client.get("/api/v1/general-list").json()["strumenti"]}
+    assert rows["NEWCO"]["in_watchlist"] and rows["NEWCO"]["aggiunto"]
+
+    assert client.delete("/api/v1/watchlist/aggiunti/EXMPL").status_code == 404
+    assert client.delete("/api/v1/watchlist/aggiunti/NEWCO").status_code == 200
+    wl = {w["id"] for w in client.get("/api/v1/watchlist").json()}
+    assert "NEWCO" not in wl and "VTI" in wl

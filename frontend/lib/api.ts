@@ -21,6 +21,25 @@ export interface WatchItem {
   paese?: string | null;
   titoli_collegati?: number;
   in_modello_etf?: boolean;
+  aggiunto?: boolean;
+}
+
+// --- elenco generale di titoli, ETF e indici (ADR 0034) ---
+
+export interface GeneralItem {
+  id: string;
+  nome: string | null;
+  tipo: "titolo" | "etf" | "indice";
+  gruppo: string | null;
+  origine: "watchlist" | "universo_storico";
+  in_watchlist: boolean;
+  aggiunto: boolean;
+  aggiungibile: boolean;
+  motivo: string | null;
+  valuta: string;
+  dati_al: string | null;
+  nota: string | null;
+  stato?: string;
 }
 
 export interface Prices {
@@ -1322,6 +1341,11 @@ export const api = {
   aiDevil: (titolo: string, approfondito = false) =>
     call<AiComment>("/ai/devil", { method: "POST", body: JSON.stringify({ titolo, approfondito }) }),
   historicalUniverse: () => call<HistoricalUniverse>("/historical-universe"),
+  generalList: () => call<{ strumenti: GeneralItem[] }>("/general-list"),
+  addToWatchlist: (id: string) =>
+    call<{ id: string }>("/watchlist/aggiunti", { method: "POST", body: JSON.stringify({ id }) }),
+  removeFromWatchlist: (id: string) =>
+    call<{ id: string }>(`/watchlist/aggiunti/${encodeURIComponent(id)}`, { method: "DELETE" }),
   calibration: () => call<CalibrationState>("/calibration"),
   calibrationStart: (anni: number, universo_storico = false) =>
     call<{ avviata: boolean; anni: number }>("/calibration", {

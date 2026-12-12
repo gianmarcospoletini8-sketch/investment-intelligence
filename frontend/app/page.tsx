@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ErrorNote, useLoad } from "@/components/bits";
+import { GeneralList } from "@/components/GeneralList";
 import type { HistoricalUniverse, WatchItem } from "@/lib/api";
 import { api } from "@/lib/api";
 import { dateTime, num } from "@/lib/format";
@@ -13,6 +14,11 @@ export default function Home() {
   const ai = useLoad(() => api.aiStatus(), []);
   const runs = useLoad(() => api.calcRuns({ limit: 8 }), []);
   const hist = useLoad(() => api.historicalUniverse(), []);
+  const general = useLoad(() => api.generalList(), []);
+  const refresh = () => {
+    general.reload();
+    wl.reload();
+  };
   const all = wl.data ?? [];
   const kind = (w: WatchItem) => w.tipo ?? (w.valutabile ? "titolo" : "indice");
   const stocks = all.filter((w) => kind(w) === "titolo");
@@ -22,8 +28,9 @@ export default function Home() {
     <>
       <h1>Titoli, ETF e indici seguiti</h1>
       <p className="muted">
-        Elenco dalla watchlist (config/watchlist.json), diviso in tre sezioni. I titoli con l&apos;emittente indicato si
-        possono valutare; ETF e indici servono per confronti e per i soldi non usati dai segnali.
+        Elenco dalla watchlist (config/watchlist.json, piu&apos; quelli aggiunti con la stella dall&apos;elenco generale in
+        fondo), diviso in tre sezioni. I titoli con l&apos;emittente indicato si possono valutare; ETF e indici servono per
+        confronti e per i soldi non usati dai segnali.
       </p>
       <ErrorNote error={wl.error} />
       <div className="card">
@@ -73,9 +80,15 @@ export default function Home() {
         <OtherTable rows={indices} index />
       </div>
       <div className="card">
-        <h2>Universo storico (solo per la taratura)</h2>
+        <h2>Titoli, indici ed ETF generali</h2>
+        <p className="small muted">
+          Tutto cio&apos; che la piattaforma conosce: la watchlist e i titoli ed ETF scaricati per la taratura (universo
+          storico). Quelli fuori dalla watchlist servono solo a rigiocare il passato: con la stella ☆ li aggiungi alla
+          watchlist e da quella sera vengono aggiornati, valutati e hanno la loro pagina.
+        </p>
         <ErrorNote error={hist.error} />
-        {hist.data ? <HistoricalSection data={hist.data} /> : null}
+        {hist.data ? <HistoricalSummary data={hist.data} /> : null}
+        <GeneralList items={general.data?.strumenti ?? null} error={general.error} onChange={refresh} />
       </div>
       <div className="grid2">
         <div className="card">
@@ -162,85 +175,27 @@ const STATUS_LABEL: Record<string, string> = {
   senza_bilanci: "senza bilanci",
 };
 
-function HistoricalSection({ data }: { data: HistoricalUniverse }) {
+function HistoricalSummary({ data }: { data: HistoricalUniverse }) {
   if (!data.pronto) {
     return (
       <p className="small muted">
-        Non ancora scaricato. Si crea con <code>docker compose run --rm worker iip universo-storico</code>; poi nella
-        Taratura si spunta &quot;Universo storico&quot;.
+        Universo storico non ancora scaricato: si crea con <code>docker compose run --rm worker iip universo-storico</code>
+        e allora i suoi titoli compaiono qui.
       </p>
     );
   }
   const counts: Record<string, number> = {};
   for (const t of data.titoli) counts[t.stato] = (counts[t.stato] ?? 0) + 1;
   const order = ["pronto", "watchlist", "da_fare", "senza_prezzi", "senza_cik", "senza_bilanci"];
-  const categories = Array.from(new Set(data.etf.map((e) => e.categoria)));
   return (
-    <>
-      <p className="small muted">
-        {data.titoli.length} titoli scelti a caso tra quelli nell&apos;S&amp;P 500 dal {data.dal} (anche quelli usciti o
-        falliti, per non barare) e {data.etf.length} ETF. Non sono nella watchlist: non hanno scheda e non si valutano
-        ogni notte, servono solo a rigiocare il passato. Elenco dei componenti aggiornato al{" "}
-        {data.elenco_aggiornato_al ?? "-"}.
-      </p>
-      <p>
-        {order
-          .filter((k) => counts[k])
-          .map((k) => `${STATUS_LABEL[k]}: ${counts[k]}`)
-          .join(" · ")}
-      </p>
-      <details>
-        <summary>Titoli ({data.titoli.length})</summary>
-        <table>
-          <thead>
-            <tr>
-              <th>Titolo</th>
-              <th>Nome</th>
-              <th>Stato</th>
-              <th>Nell&apos;S&amp;P 500</th>
-              <th>Fonti dei prezzi</th>
-              <th>Note</th>
-            </tr>
-          </thead>
-          <tbody>
-            {[...data.titoli]
-              .sort((a, b) => order.indexOf(a.stato) - order.indexOf(b.stato) || a.id.localeCompare(b.id))
-              .map((t) => (
-                <tr key={t.id}>
-                  <td>
-                    <strong>{t.id}</strong>
-                    {t.quotato === false ? <span className="muted small"> (non piu' quotato)</span> : null}
-                  </td>
-                  <td className="small">{t.nome ?? <span className="muted">-</span>}</td>
-                  <td className="small">{STATUS_LABEL[t.stato] ?? t.stato}</td>
-                  <td className="small">
-                    {t.periodi.map((p) => `${p.dal} - ${p.al ?? "oggi"}`).join("; ")}
-                  </td>
-                  <td className="small">{Object.keys(t.fonti).join(", ") || <span className="muted">-</span>}</td>
-                  <td className="small">{t.nota ?? ""}</td>
-                </tr>
-              ))}
-          </tbody>
-        </table>
-      </details>
-      <details>
-        <summary>ETF ({data.etf.length})</summary>
-        {categories.map((c) => (
-          <div key={c}>
-            <h3>{c}</h3>
-            <p className="small">
-              {data.etf
-                .filter((e) => e.categoria === c)
-                .map((e) => (
-                  <span key={e.id} title={e.nome} className={e.prezzi ? undefined : "muted"}>
-                    {e.id}
-                    {e.prezzi ? "" : " (senza prezzi)"}{" "}
-                  </span>
-                ))}
-            </p>
-          </div>
-        ))}
-      </details>
-    </>
+    <p className="small">
+      Universo storico: {data.titoli.length} titoli scelti a caso tra quelli nell&apos;S&amp;P 500 dal {data.dal} (anche
+      usciti o falliti) e {data.etf.length} ETF; elenco dei componenti al {data.elenco_aggiornato_al ?? "-"}. Titoli:{" "}
+      {order
+        .filter((k) => counts[k])
+        .map((k) => `${STATUS_LABEL[k]} ${counts[k]}`)
+        .join(" · ")}
+      .
+    </p>
   );
 }
