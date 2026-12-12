@@ -60,6 +60,9 @@
   voti si danno nella pagina "Prova modelli".
 - ``commenti-settimanali [--invia]``: registra gli esiti degli invii in blocco; con
   ``--invia`` manda subito in blocco le schede cambiate, anche se non e' venerdi'.
+- ``notizie [TITOLO ...] [--storico] [--anni N]``: scarica le notizie dei titoli (comunicati
+  SEC 8-K/6-K, Finnhub, Yahoo; ADR 0035), come il job notturno. Con ``--storico`` legge
+  anche i comunicati SEC degli ultimi N anni (20 se non indicato).
 - ``sotp FILE``: somma delle parti da un file JSON di segmenti (vedi config/sotp_esempio.json).
 """
 
@@ -70,7 +73,7 @@ import json
 import logging
 import sys
 import time
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -179,6 +182,44 @@ def _historical(settings: Settings, args: argparse.Namespace) -> int:
     finally:
         engine.dispose()
     print(format_summary(out))  # noqa: T201
+    return 0
+
+
+def _news(settings: Settings, args: argparse.Namespace) -> int:
+    """``iip notizie``: scarica le notizie dei titoli (ADR 0035)."""
+    from iip.dal.adapters import finnhub, sec_filings, yahoo_news  # noqa: PLC0415
+    from iip.jobs.news import NewsSources, ingest_news  # noqa: PLC0415
+
+    sources = NewsSources(yahoo=yahoo_news.YahooNewsAdapter())
+    if "@" in settings.sec_user_agent:
+        sources.sec = sec_filings.SecFilingsAdapter(settings.sec_user_agent)
+    else:
+        print("IIP_SEC_USER_AGENT senza email: niente comunicati SEC", file=sys.stderr)  # noqa: T201
+    if settings.finnhub_api_key:
+        sources.finnhub = finnhub.FinnhubAdapter(settings.finnhub_api_key)
+    else:
+        print("IIP_FINNHUB_API_KEY mancante: niente notizie Finnhub", file=sys.stderr)  # noqa: T201
+    since = None
+    if args.storico:
+        since = _now().date() - timedelta(days=round(365.25 * max(1, args.anni)))
+    engine = create_engine(settings.database_url, pool_pre_ping=True)
+    try:
+        with sessionmaker(engine)() as session, session.begin():
+            repo = Repository(session)
+            for info in (sec_filings.INFO, finnhub.INFO, yahoo_news.INFO):
+                repo.upsert_source(info)
+            out = ingest_news(
+                repo,
+                load_watchlist(Path(settings.watchlist_path)),
+                sources,
+                _now,
+                only=args.instruments or None,
+                sec_history_since=since,
+                progress=lambda line: print(line, flush=True),  # noqa: T201
+            )
+    finally:
+        engine.dispose()
+    print(json.dumps({"nuove": out["nuove"], "errori": out["errori"]}, ensure_ascii=False))  # noqa: T201
     return 0
 
 
@@ -363,6 +404,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     sd = sub.add_parser("storico-decisioni")
     sd.add_argument("instrument", help="id del titolo nella watchlist")
+    no = sub.add_parser("notizie")
+    no.add_argument("instruments", nargs="*", help="id dei titoli (tutti se vuoto)")
+    no.add_argument("--storico", action="store_true", help="anche i comunicati SEC piu' vecchi")
+    no.add_argument("--anni", type=int, default=20, help="anni di comunicati SEC (20)")
     so = sub.add_parser("sotp")
     so.add_argument("file", type=Path, help="file JSON con i segmenti")
     args = parser.parse_args(argv)
@@ -372,6 +417,8 @@ def main(argv: list[str] | None = None) -> int:
         for c in results:
             print(f"{c.label} {c.source:14} {c.detail}")  # noqa: T201
         return 0 if all(c.ok for c in results) else 1
+    if args.cmd == "notizie":
+        return _news(settings, args)
     if args.cmd == "sotp":
         try:
             sotp_in = SotpInput.model_validate_json(args.file.read_text())

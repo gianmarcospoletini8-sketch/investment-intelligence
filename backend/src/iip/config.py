@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     stooq_api_key: str = ""
     # EODHD (piano gratuito): seconda fonte per i prezzi europei.
     eodhd_api_key: str = ""
+    # Finnhub (piano gratuito): notizie dei titoli USA, circa un anno di storico (ADR 0035).
+    finnhub_api_key: str = ""
+    # Notizie per titolo ogni notte (SEC 8-K/6-K, Finnhub, Yahoo): false = spente.
+    news_enabled: bool = True
     # Nome del parametro della chiave Stooq: da verificare al primo avvio reale.
     stooq_key_param: str = "apikey"
     # Tipo di rettifica dei prezzi Stooq: 'unknown' finche' `iip check-sources` non lo verifica.

@@ -26,6 +26,7 @@ class Domain(StrEnum):
     FX = "fx"
     REFERENCE_EU = "reference_eu"  # anagrafica strumenti e quotazioni UE
     REFERENCE_US = "reference_us"
+    NEWS = "news"  # notizie e comunicati per titolo (ADR 0035)
 
 
 class ProviderInfo(BaseModel):

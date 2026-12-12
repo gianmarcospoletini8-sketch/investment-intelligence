@@ -323,3 +323,24 @@ class AiRatingRow(Base):
     comment_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("ai_comment.id"))
     score: Mapped[int] = mapped_column(Integer)
     note: Mapped[str] = mapped_column(Text, default="")
+
+
+class NewsItemRow(Base):
+    """Notizia o comunicato su un titolo, com'era nella fonte (ADR 0035)."""
+
+    __tablename__ = "news_item"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    instrument: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(String(12))
+    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    headline: Mapped[str] = mapped_column(Text)
+    summary: Mapped[str] = mapped_column(Text, default="")
+    url: Mapped[str] = mapped_column(Text, default="")
+    publisher: Mapped[str] = mapped_column(Text, default="")
+    categories: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    source_id: Mapped[str] = mapped_column(ForeignKey("data_source.id"))
+    source_ref: Mapped[str] = mapped_column(Text)
+    nature: Mapped[str] = mapped_column(String(16))
+    known_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    known_at_is_estimated: Mapped[bool] = mapped_column(Boolean)
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

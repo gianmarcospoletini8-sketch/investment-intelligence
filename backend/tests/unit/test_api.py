@@ -23,6 +23,9 @@ def test_sources_declare_license_and_tier() -> None:
         "tiingo",
         "stooq",
         "yfinance",
+        "sec_filings",
+        "finnhub",
+        "yahoo_news",
     }
     assert ids["yfinance"]["tier"] == "unofficial"
     assert ids["tiingo"]["license"] == "personal"

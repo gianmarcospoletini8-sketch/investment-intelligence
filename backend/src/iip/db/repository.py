@@ -25,6 +25,7 @@ from iip.dal.models import (
     PriceBar,
     Quarantined,
 )
+from iip.dal.news import NewsItem, NewsKind
 from iip.dal.universe import ListingEvent, ListingEventType
 from iip.db.schema import (
     AiAnalysisRow,
@@ -42,6 +43,7 @@ from iip.db.schema import (
     FactRow,
     JournalEntryRow,
     ListingEventRow,
+    NewsItemRow,
     PaperOrderRow,
     PriceBarRow,
     QuarantineRow,
@@ -271,6 +273,80 @@ class Repository:
                 )
             )
         return self._insert_new(ListingEventRow, rows)
+
+    def add_news(self, items: Iterable[NewsItem]) -> int:
+        """Aggiunge notizie (ADR 0035); quelle gia' salvate (stessa fonte e stesso
+        identificativo per lo stesso titolo) vengono ignorate. Restituisce quante sono nuove."""
+        rows = []
+        seen: set[tuple[str, str, str]] = set()
+        for n in items:
+            p = n.provenance
+            self._check_tier(p.source_id, p.nature)
+            key = (n.instrument, p.source_id, p.source_ref or "")
+            if key in seen:  # la stessa notizia due volte nella stessa risposta
+                continue
+            seen.add(key)
+            rows.append(
+                dict(
+                    instrument=n.instrument,
+                    kind=n.kind.value,
+                    published_at=n.published_at,
+                    headline=n.headline,
+                    summary=n.summary,
+                    url=n.url,
+                    publisher=n.publisher,
+                    categories=list(n.categories),
+                    source_id=p.source_id,
+                    source_ref=p.source_ref,
+                    nature=p.nature.value,
+                    known_at=p.known_at,
+                    known_at_is_estimated=p.known_at_is_estimated,
+                    retrieved_at=p.retrieved_at,
+                )
+            )
+        return self._insert_new(NewsItemRow, rows)
+
+    def news_items(
+        self,
+        instrument: str,
+        as_of: datetime,
+        since: datetime | None = None,
+        limit: int | None = None,
+    ) -> list[NewsItem]:
+        """Notizie del titolo note entro ``as_of`` (e pubblicate da ``since``), dalla piu'
+        recente."""
+        if as_of.tzinfo is None:
+            raise ValueError("as_of deve avere un fuso orario")
+        q = (
+            select(NewsItemRow)
+            .where(NewsItemRow.instrument == instrument, NewsItemRow.known_at <= as_of)
+            .order_by(NewsItemRow.published_at.desc(), NewsItemRow.id)
+        )
+        if since is not None:
+            q = q.where(NewsItemRow.published_at >= since)
+        if limit is not None:
+            q = q.limit(limit)
+        return [_news(r) for r in self.s.scalars(q)]
+
+    def news_last_published(self, instrument: str, source_id: str) -> datetime | None:
+        stmt = select(func.max(NewsItemRow.published_at)).where(
+            NewsItemRow.instrument == instrument, NewsItemRow.source_id == source_id
+        )
+        return self.s.execute(stmt).scalar()
+
+    def news_counts(self) -> dict[str, dict[str, Any]]:
+        """Per titolo e fonte: quante notizie, la prima e l'ultima."""
+        stmt = select(
+            NewsItemRow.instrument,
+            NewsItemRow.source_id,
+            func.count(),
+            func.min(NewsItemRow.published_at),
+            func.max(NewsItemRow.published_at),
+        ).group_by(NewsItemRow.instrument, NewsItemRow.source_id)
+        out: dict[str, dict[str, Any]] = {}
+        for inst, src, n, first, last in self.s.execute(stmt):
+            out.setdefault(inst, {})[src] = {"notizie": n, "prima": first, "ultima": last}
+        return out
 
     def listing_events_known_at(self, as_of: datetime) -> list[ListingEvent]:
         """Eventi di quotazione noti a ``as_of``, da passare a ``universe.universe_as_of``."""
@@ -803,6 +879,27 @@ def _bar(r: Any) -> PriceBar:
             source_ref=r.source_ref,
             nature=Nature(r.nature),
             known_at=r.known_at,
+            retrieved_at=r.retrieved_at,
+        ),
+    )
+
+
+def _news(r: NewsItemRow) -> NewsItem:
+    return NewsItem(
+        instrument=r.instrument,
+        kind=NewsKind(r.kind),
+        published_at=r.published_at,
+        headline=r.headline,
+        summary=r.summary,
+        url=r.url,
+        publisher=r.publisher,
+        categories=list(r.categories or []),
+        provenance=Provenance(
+            source_id=r.source_id,
+            source_ref=r.source_ref,
+            nature=Nature(r.nature),
+            known_at=r.known_at,
+            known_at_is_estimated=r.known_at_is_estimated,
             retrieved_at=r.retrieved_at,
         ),
     )

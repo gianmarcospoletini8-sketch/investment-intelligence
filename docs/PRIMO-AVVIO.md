@@ -25,6 +25,7 @@ cd investment-intelligence
 | FRED | https://fred.stlouisfed.org/docs/api/api_key.html | `IIP_FRED_API_KEY` |
 | Tiingo | registrazione su https://www.tiingo.com, poi pagina API | `IIP_TIINGO_TOKEN` |
 | EODHD | registrazione su https://eodhd.com, poi "API Token" nel profilo (gratuito: 20 richieste al giorno, 1 anno di storico; conferma i prezzi europei di Yahoo) | `IIP_EODHD_API_KEY` |
+| Finnhub | registrazione su https://finnhub.io, poi "API Key" nella dashboard (gratuito: notizie dei titoli USA, circa 1 anno di storico, 60 richieste al minuto) | `IIP_FINNHUB_API_KEY` |
 | Stooq | oggi non disponibile per i programmi (controllo anti-robot): lasciare vuoto | `IIP_STOOQ_API_KEY` |
 
 BCE, ESMA, filings.xbrl.org e Yahoo non richiedono chiavi.
