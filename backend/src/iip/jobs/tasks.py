@@ -27,13 +27,16 @@ from iip.dal.adapters import (
     eodhd,
     esef,
     esma_firds,
+    finnhub,
     fred,
     french,
     sec_edgar,
+    sec_filings,
     sec_listings,
     stooq,
     tiingo,
     yahoo,
+    yahoo_news,
 )
 from iip.dal.contracts import Provider, ProviderError
 from iip.dal.models import CorporateAction, FetchResult, PriceAdjustment, PriceBar
@@ -42,6 +45,7 @@ from iip.dal.universe import diff_snapshots, universe_as_of
 from iip.dal.validation import validate_price_series
 from iip.db.repository import Repository
 from iip.jobs import backup
+from iip.jobs.news import NewsSources, ingest_news
 from iip.jobs.scheduler import JobSpec, Mode
 from iip.jobs.watchlist import WatchedInstrument, Watchlist
 
@@ -265,6 +269,7 @@ def build_jobs(
     disabled: list[str] = []
     infos = [ecb_fx.INFO, ecb_yc.INFO, esef.INFO, esma_firds.INFO, fred.INFO, sec_edgar.INFO]
     infos += [sec_listings.INFO, stooq.INFO, tiingo.INFO, yahoo.INFO, french.INFO, eodhd.INFO]
+    infos += [sec_filings.INFO, finnhub.INFO, yahoo_news.INFO]
 
     def with_repo(
         fn: Callable[[Repository, date], dict[str, Any]],
@@ -435,6 +440,26 @@ def build_jobs(
         return {region: _store(repo, ff.factors(region)) for region in french.DATASETS}
 
     jobs.append(JobSpec("factors_french", Mode.LATEST, with_repo(factors_job)))
+
+    # Notizie per titolo (ADR 0035): comunicati SEC, Finnhub e Yahoo. Ogni fonte e' a se':
+    # il job fallisce solo se nessuna risponde.
+    if settings.news_enabled:
+        news_sources = NewsSources(yahoo=yahoo_news.YahooNewsAdapter())
+        if "@" in settings.sec_user_agent:
+            news_sources.sec = sec_filings.SecFilingsAdapter(settings.sec_user_agent)
+        if settings.finnhub_api_key:
+            news_sources.finnhub = finnhub.FinnhubAdapter(settings.finnhub_api_key)
+        else:
+            disabled.append("notizie Finnhub: IIP_FINNHUB_API_KEY mancante (notizie USA)")
+
+        def news_job(repo: Repository, day: date) -> dict[str, Any]:
+            out = ingest_news(repo, watchlist, news_sources, now)
+            calls = sum(len(r) for r in out["titoli"].values())
+            if calls and out["errori"] == calls:
+                raise ProviderError(f"notizie: nessuna fonte ha risposto ({out['titoli']})")
+            return {"nuove": out["nuove"], "errori": out["errori"]}
+
+        jobs.append(JobSpec("news", Mode.LATEST, with_repo(news_job)))
 
     # Schede decisionali (Fase 5.1, ADR 0025): dopo prezzi, bilanci e tassi della notte.
     # Un titolo non valutabile non fa fallire il job: la sua scheda dice perche'.

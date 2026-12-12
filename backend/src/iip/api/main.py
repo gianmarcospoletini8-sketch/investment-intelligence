@@ -23,7 +23,16 @@ from iip.ai import decision_ai
 from iip.ai.analyst import BudgetExceededError, month_start, run_analysis
 from iip.ai.client import AnthropicClient, LlmClient
 from iip.ai.llm import AnthropicStructured, StructuredClient
-from iip.analysis import alerts, calibration, decision, operational, paper, portfolio, reports
+from iip.analysis import (
+    alerts,
+    calibration,
+    decision,
+    news,
+    operational,
+    paper,
+    portfolio,
+    reports,
+)
 from iip.analysis.backtest import MODEL, run_backtest, strategies_catalog
 from iip.analysis.screener import MODEL as SCREEN_MODEL
 from iip.analysis.screener import fields_catalog, run_screener
@@ -40,12 +49,15 @@ from iip.dal.adapters import (
     ecb_yc,
     esef,
     esma_firds,
+    finnhub,
     fred,
     sec_edgar,
+    sec_filings,
     sec_listings,
     stooq,
     tiingo,
     yahoo,
+    yahoo_news,
 )
 from iip.dal.contracts import ProviderInfo
 from iip.dal.historical_universe import (
@@ -79,6 +91,9 @@ CATALOG: list[ProviderInfo] = [
     tiingo.INFO,
     stooq.INFO,
     yahoo.INFO,
+    sec_filings.INFO,
+    finnhub.INFO,
+    yahoo_news.INFO,
 ]
 
 
@@ -417,6 +432,28 @@ def prices(
     days: Annotated[int, Query(ge=5, le=3650)] = 730,
 ) -> dict[str, Any]:
     return reports.price_history(session, wl, instrument, _as_of(as_of), days)
+
+
+@app.get("/api/v1/instruments/{instrument}/news")
+def instrument_news(
+    instrument: str,
+    session: SessionDep,
+    wl: WatchlistDep,
+    as_of: AsOf = None,
+    days: Annotated[int, Query(ge=1, le=3650)] = 90,
+) -> dict[str, Any]:
+    """Notizie del titolo (ADR 0035): storie senza doppioni, argomento ufficiale, seduta in
+    cui il prezzo puo' reagire. Solo notizie note alla data."""
+    try:
+        return news.news_view(Repository(session), wl, instrument, _as_of(as_of), days)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@app.get("/api/v1/news/status")
+def news_status(session: SessionDep, wl: WatchlistDep) -> dict[str, Any]:
+    """Archivio delle notizie: quante per titolo e fonte, la prima e l'ultima."""
+    return news.news_status(Repository(session), wl)
 
 
 @app.get("/api/v1/instruments/{instrument}/series")
