@@ -104,6 +104,13 @@ class Repository:
         first, last = self.s.execute(stmt).one()
         return first, last
 
+    def last_bar_dates(self) -> dict[str, date]:
+        """Ultimo giorno di borsa salvato per ogni strumento del database, da qualunque fonte."""
+        stmt = select(PriceBarRow.instrument, func.max(PriceBarRow.trade_date)).group_by(
+            PriceBarRow.instrument
+        )
+        return {iid: last for iid, last in self.s.execute(stmt).all()}
+
     def source_bars_since(self, instrument: str, source_id: str, start: date) -> list[PriceBar]:
         """Ultima versione salvata di ogni giorno della fonte da ``start`` in poi, archivio
         'unchecked' compreso: serve a confermare i prezzi senza riscaricarli (ADR 0018)."""

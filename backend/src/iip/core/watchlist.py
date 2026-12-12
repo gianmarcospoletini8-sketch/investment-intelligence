@@ -89,5 +89,64 @@ class Watchlist(BaseModel):
         return next((i for i in self.instruments if i.id == instrument_id), None)
 
 
+# Titoli aggiunti dall'utente dalla pagina "Titoli, ETF e indici generali" (ADR 0034): file
+# accanto alla watchlist, fuori da git, cosi' l'aggiornamento del codice non lo tocca.
+ADDITIONS_FILE = "watchlist_aggiunti.json"
+_ADDITIONS_NOTE = (
+    "Titoli ed ETF aggiunti alla watchlist dalla pagina iniziale (elenco generale). File "
+    "scritto dalla piattaforma: si aggiorna con l'icona nella pagina, non serve modificarlo."
+)
+
+
+class Additions(BaseModel):
+    instruments: list[WatchedInstrument] = Field(default_factory=list)
+
+
+def additions_path(watchlist_path: Path) -> Path:
+    return watchlist_path.parent / ADDITIONS_FILE
+
+
+def load_additions(watchlist_path: Path) -> list[WatchedInstrument]:
+    path = additions_path(watchlist_path)
+    if not path.exists():
+        return []
+    return Additions.model_validate(json.loads(path.read_text())).instruments
+
+
+def save_additions(watchlist_path: Path, items: list[WatchedInstrument]) -> None:
+    """Scrive il file degli aggiunti in modo atomico (file temporaneo e poi rinomina)."""
+    path = additions_path(watchlist_path)
+    data = {
+        "_nota": _ADDITIONS_NOTE,
+        "instruments": [i.model_dump(mode="json", exclude_defaults=True) for i in items],
+    }
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+    tmp.replace(path)
+
+
+def with_additions(wl: Watchlist, extra: list[WatchedInstrument]) -> Watchlist:
+    """Watchlist piu' gli aggiunti dall'utente: chi c'e' gia' resta com'e'; il CIK di un
+    titolo SEC aggiunto entra tra quelli di cui si scaricano i bilanci ogni notte."""
+    have = {i.id for i in wl.instruments}
+    ciks = list(wl.sec_ciks)
+    known = {c.lstrip("0") for c in ciks}
+    added: list[WatchedInstrument] = []
+    for i in extra:
+        if i.id in have:
+            continue
+        added.append(i)
+        have.add(i.id)
+        if i.subject and re.fullmatch(r"CIK\d{10}", i.subject):
+            num = i.subject[3:].lstrip("0")
+            if num not in known:
+                ciks.append(num)
+                known.add(num)
+    if not added:
+        return wl
+    return wl.model_copy(update={"instruments": [*wl.instruments, *added], "sec_ciks": ciks})
+
+
 def load_watchlist(path: Path) -> Watchlist:
-    return Watchlist.model_validate(json.loads(path.read_text()))
+    wl = Watchlist.model_validate(json.loads(path.read_text()))
+    return with_additions(wl, load_additions(path))

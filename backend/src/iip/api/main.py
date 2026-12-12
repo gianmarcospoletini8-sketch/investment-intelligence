@@ -28,7 +28,13 @@ from iip.analysis.backtest import MODEL, run_backtest, strategies_catalog
 from iip.analysis.screener import MODEL as SCREEN_MODEL
 from iip.analysis.screener import fields_catalog, run_screener
 from iip.config import Settings
-from iip.core.watchlist import WatchedInstrument, Watchlist, load_watchlist
+from iip.core.watchlist import (
+    WatchedInstrument,
+    Watchlist,
+    load_additions,
+    load_watchlist,
+    save_additions,
+)
 from iip.dal.adapters import (
     ecb_fx,
     ecb_yc,
@@ -42,7 +48,13 @@ from iip.dal.adapters import (
     yahoo,
 )
 from iip.dal.contracts import ProviderInfo
-from iip.dal.historical_universe import load_etfs
+from iip.dal.historical_universe import (
+    HistoricalEtf,
+    HistoricalStock,
+    etf_instrument,
+    load_etfs,
+    stock_instrument,
+)
 from iip.db.repository import Repository
 from iip.db.schema import AiAnalysisRow, AiRatingRow, CalcRun
 from iip.engines.backtest.study import StudySpec
@@ -142,7 +154,7 @@ def sources() -> list[ProviderInfo]:
 
 
 @app.get("/api/v1/watchlist")
-def watchlist(wl: WatchlistDep) -> list[dict[str, Any]]:
+def watchlist(wl: WatchlistDep, settings: SettingsDep) -> list[dict[str, Any]]:
     """Titoli seguiti; 'valutabile' indica se c'e' l'emittente per bilanci e DCF. 'tipo':
     titolo (con emittente), indice (usato come riferimento: beta dei titoli o confronto della
     simulazione) oppure etf (gli altri)."""
@@ -150,16 +162,22 @@ def watchlist(wl: WatchlistDep) -> list[dict[str, Any]]:
     for i in wl.instruments:
         if i.subject and i.benchmark:
             bench[i.benchmark] = bench.get(i.benchmark, 0) + 1
-    names = {**calibration.REFERENCES, **calibration.CORE_ETFS}
+    hist_etfs = _historical_etfs(settings)
+    names = {e.id: e.nome for e in hist_etfs} | calibration.REFERENCES | calibration.CORE_ETFS
+    index_etfs = {e.id for e in hist_etfs if _etf_kind(e) == "indice"}
 
     def kind(i: WatchedInstrument) -> str:
         if i.subject:
             return "titolo"
-        return "indice" if i.id in bench or i.id in calibration.REFERENCES else "etf"
+        if i.id in bench or i.id in calibration.REFERENCES or i.id in index_etfs:
+            return "indice"
+        return "etf"
 
+    added = {i.id for i in load_additions(Path(settings.watchlist_path))}
     return [
         {
             "id": i.id,
+            "aggiunto": i.id in added,
             "currency": i.currency,
             "sources": list(i.sources),
             "subject": i.subject,
@@ -213,6 +231,178 @@ def historical_universe(session: SessionDep, settings: SettingsDep) -> dict[str,
             for e in etfs
         ],
     }
+
+
+# --- elenco generale e aggiunte alla watchlist (ADR 0034) --------------------------------
+
+# Categorie degli ETF dell'universo storico che seguono un indice di mercato ampio: nella
+# pagina stanno tra gli indici (es. VTI, DIA, MDY), gli altri tra gli ETF.
+INDEX_CATEGORIES = {"Azioni USA", "Mondo"}
+
+
+def _etf_kind(e: HistoricalEtf) -> str:
+    return "indice" if e.categoria in INDEX_CATEGORIES else "etf"
+
+
+def _historical_etfs(settings: Settings) -> list[HistoricalEtf]:
+    folder = Path(settings.watchlist_path).parent / "storico"
+    try:
+        return load_etfs(folder / calibration.HISTORICAL_ETF_FILE)
+    except FileNotFoundError:
+        return []
+
+
+def _general_sources(
+    session: Session, settings: Settings
+) -> tuple[list[HistoricalStock], list[HistoricalEtf], set[str]]:
+    plan = calibration.load_historical_plan(Repository(session))
+    etfs = _historical_etfs(settings)
+    return (plan.stocks if plan else []), etfs, set(plan.etfs) if plan else set()
+
+
+def _stock_blocker(st: HistoricalStock) -> str | None:
+    """Motivo per cui un titolo dell'universo storico non si puo' seguire ogni notte."""
+    if st.listed is False:
+        return "non piu' quotato"
+    return None
+
+
+@app.get("/api/v1/general-list")
+def general_list(session: SessionDep, settings: SettingsDep, wl: WatchlistDep) -> dict[str, Any]:
+    """Tutti i titoli, gli ETF e gli indici noti alla piattaforma: la watchlist, i titoli e
+    gli ETF dell'universo storico. 'in_watchlist' dice se sono gia' seguiti ogni notte,
+    'aggiunto' se li ha aggiunti l'utente (si possono togliere), 'aggiungibile' se si possono
+    aggiungere (con 'motivo' quando no). 'dati_al' e' l'ultimo giorno di prezzi salvato."""
+    stocks, etfs, with_prices = _general_sources(session, settings)
+    last = Repository(session).last_bar_dates()
+    names = {s.id: s.name for s in stocks if s.name}
+    rows: list[dict[str, Any]] = []
+    have: set[str] = set()
+
+    def day(iid: str) -> str | None:
+        d = last.get(iid)
+        return d.isoformat() if d else None
+
+    for w in watchlist(wl, settings):
+        have.add(w["id"])
+        rows.append(
+            {
+                "id": w["id"],
+                "nome": w["nome"] or names.get(w["id"]),
+                "tipo": w["tipo"],
+                "gruppo": w["settore"] or w["paese"],
+                "origine": "watchlist",
+                "in_watchlist": True,
+                "aggiunto": w["aggiunto"],
+                "aggiungibile": False,
+                "motivo": None,
+                "valuta": w["currency"],
+                "dati_al": day(w["id"]),
+                "nota": None,
+            }
+        )
+    for st in sorted(stocks, key=lambda x: x.id):
+        if st.id in have:
+            continue
+        have.add(st.id)
+        reason = _stock_blocker(st)
+        rows.append(
+            {
+                "id": st.id,
+                "nome": st.name,
+                "tipo": "titolo",
+                "gruppo": "S&P 500 (universo storico)",
+                "origine": "universo_storico",
+                "in_watchlist": False,
+                "aggiunto": False,
+                "aggiungibile": reason is None,
+                "motivo": reason,
+                "valuta": "USD",
+                "dati_al": day(st.id),
+                "nota": st.note,
+                "stato": st.status,
+            }
+        )
+    for e in etfs:
+        if e.id in have:
+            continue
+        have.add(e.id)
+        rows.append(
+            {
+                "id": e.id,
+                "nome": e.nome,
+                "tipo": _etf_kind(e),
+                "gruppo": e.categoria,
+                "origine": "universo_storico",
+                "in_watchlist": False,
+                "aggiunto": False,
+                "aggiungibile": True,
+                "motivo": None,
+                "valuta": "USD",
+                "dati_al": day(e.id),
+                "nota": None if e.id in with_prices else "prezzi non ancora scaricati",
+            }
+        )
+    return {"strumenti": rows}
+
+
+class AddRequest(BaseModel):
+    id: str
+
+
+def _addition_for(
+    iid: str, stocks: list[HistoricalStock], etfs: list[HistoricalEtf]
+) -> WatchedInstrument:
+    st = next((s for s in stocks if s.id == iid), None)
+    if st is not None:
+        reason = _stock_blocker(st)
+        if reason:
+            raise HTTPException(422, f"{iid}: {reason}, non si puo' seguire ogni notte")
+        # Solo Yahoo per i prezzi notturni: Tiingo gratuito ha un tetto di simboli al mese,
+        # gia' usato dall'universo storico (ADR 0032).
+        item = stock_instrument(st)
+        return item.model_copy(update={"sources": {"yfinance": st.sources.get("yfinance", iid)}})
+    e = next((x for x in etfs if x.id == iid), None)
+    if e is not None:
+        return etf_instrument(e)
+    raise HTTPException(404, f"{iid} non e' nell'elenco generale")
+
+
+@app.post("/api/v1/watchlist/aggiunti")
+def add_to_watchlist(
+    req: AddRequest, session: SessionDep, settings: SettingsDep, wl: WatchlistDep
+) -> dict[str, Any]:
+    """Aggiunge alla watchlist un titolo o un ETF dell'elenco generale: da quella sera gli
+    aggiornamenti notturni ne scaricano prezzi (Yahoo) e bilanci (SEC), e ha la sua pagina."""
+    iid = req.id.strip().upper()
+    if wl.instrument(iid) is not None:
+        raise HTTPException(409, f"{iid} e' gia' nella watchlist")
+    stocks, etfs, _ = _general_sources(session, settings)
+    item = _addition_for(iid, stocks, etfs)
+    path = Path(settings.watchlist_path)
+    try:
+        save_additions(path, [*load_additions(path), item])
+    except OSError as exc:
+        raise HTTPException(
+            503, f"non riesco a scrivere {path.parent}: la cartella config e' in sola lettura?"
+        ) from exc
+    return {"id": iid, "aggiunto": True}
+
+
+@app.delete("/api/v1/watchlist/aggiunti/{instrument}")
+def remove_from_watchlist(instrument: str, settings: SettingsDep) -> dict[str, Any]:
+    """Toglie un titolo aggiunto dall'utente (quelli di config/watchlist.json restano). I
+    dati gia' scaricati restano nel database."""
+    path = Path(settings.watchlist_path)
+    items = load_additions(path)
+    keep = [i for i in items if i.id != instrument]
+    if len(keep) == len(items):
+        raise HTTPException(404, f"{instrument} non e' tra i titoli aggiunti")
+    try:
+        save_additions(path, keep)
+    except OSError as exc:
+        raise HTTPException(503, f"non riesco a scrivere {path.parent}") from exc
+    return {"id": instrument, "aggiunto": False}
 
 
 # --- dati e calcoli per titolo ----------------------------------------------------------
