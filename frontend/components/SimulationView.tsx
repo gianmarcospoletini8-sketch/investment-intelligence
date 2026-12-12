@@ -46,9 +46,11 @@ const STRATEGY_COLORS: Record<string, string> = {
   strategia_nucleo_momentum: "#7fb3f0",
   strategia_nucleo_qualita_momentum: "#7fd9c3",
   strategia_nucleo_rotazione_etf: "#f7ae84",
+  strategia_multifattore: "#c2185b",
+  strategia_nucleo_multifattore: "#ee7fac",
 };
 const STRATEGY_NOTES =
-  "Regole fissate prima di guardare i risultati. Momentum: a fine marzo, giugno, settembre e dicembre i 20 titoli che a quella data erano nell'S&P 500 con l'andamento piu' alto da 12 mesi fa a 1 mese fa, a pesi uguali. Qualita' + momentum: lo stesso, ma solo fra i titoli con il punteggio di qualita' della scheda nella meta' alta. Rotazione fra gli ETF: ogni mese i 3 ETF piu' forti (stesso andamento), a pesi uguali; uno con rendimento a 12 mesi negativo lascia la sua quota ai titoli di Stato USA (IEF). Nucleo: 70% S&P 500 sempre, 30% nella strategia. Finche' una strategia non puo' scegliere i soldi restano nell'S&P 500. Si ribilancia solo se un peso si sposta di oltre 1 punto; stesse commissioni delle altre simulazioni.";
+  "Regole fissate prima di guardare i risultati. Momentum: a fine marzo, giugno, settembre e dicembre i 20 titoli che a quella data erano nell'S&P 500 con l'andamento piu' alto da 12 mesi fa a 1 mese fa, a pesi uguali. Qualita' + momentum: lo stesso, ma solo fra i titoli con il punteggio di qualita' della scheda nella meta' alta. Rotazione fra gli ETF: ogni mese i 3 ETF piu' forti (stesso andamento), a pesi uguali; uno con rendimento a 12 mesi negativo lascia la sua quota ai titoli di Stato USA (IEF). Multifattore: a fine trimestre i 40 titoli con la media piu' alta di tre punteggi relativi (qualita' della scheda, valore = utili e free cash flow rispetto al prezzo, momentum come sopra), a pesi uguali. Nucleo: 70% S&P 500 sempre, 30% nella strategia. Finche' una strategia non puo' scegliere i soldi restano nell'S&P 500. Si ribilancia solo se un peso si sposta di oltre 1 punto; stesse commissioni delle altre simulazioni.";
 // pesi del modello ETF: un colore fisso per ETF, liquidita' in grigio
 const ETF_COLORS = [
   "#257de0",

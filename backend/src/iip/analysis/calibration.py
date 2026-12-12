@@ -65,10 +65,12 @@ from iip.engines.decision.strategies import (
     BAND,
     STRATEGY_LABELS,
     STRATEGY_VERSION,
+    Factors,
     Weights,
     core_satellite,
     etf_rotation,
     from_start,
+    multifactor,
     stock_momentum,
 )
 from iip.engines.market import RateConvention, annual_effective
@@ -433,19 +435,24 @@ def build_strategies(
         for d in ext
     }
     quality: dict[date, dict[str, float]] = {}
+    factors: dict[date, dict[str, Factors]] = {}
     for o in obs:
         if o.quality_score is not None:
             quality.setdefault(o.as_of, {})[o.instrument] = o.quality_score
+        factors.setdefault(o.as_of, {})[o.instrument] = Factors(o.quality_score, o.pe, o.fcf_yield)
     mom = from_start(stock_momentum(ext, members, grid), sim)
     qmom = from_start(stock_momentum(ext, members, grid, quality), sim)
     rot = from_start(etf_rotation(ext, grid, etfs), sim)
+    multi = from_start(multifactor(ext, members, grid, factors), sim)
     return {
         "momentum": mom,
         "qualita_momentum": qmom,
         "rotazione_etf": rot,
+        "multifattore": multi,
         "nucleo_momentum": core_satellite(mom),
         "nucleo_qualita_momentum": core_satellite(qmom),
         "nucleo_rotazione_etf": core_satellite(rot),
+        "nucleo_multifattore": core_satellite(multi),
     }
 
 
