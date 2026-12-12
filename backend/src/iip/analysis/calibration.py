@@ -61,6 +61,16 @@ from iip.engines.decision.simulation import (
     simulate_buy_and_hold,
     simulate_signal,
 )
+from iip.engines.decision.strategies import (
+    BAND,
+    STRATEGY_LABELS,
+    STRATEGY_VERSION,
+    Weights,
+    core_satellite,
+    etf_rotation,
+    from_start,
+    stock_momentum,
+)
 from iip.engines.market import RateConvention, annual_effective
 from iip.engines.series.returns import ReturnKind
 
@@ -237,6 +247,7 @@ def simulations(
     cash_rate: dict[date, float] | None = None,
     etf_names: dict[str, str] | None = None,
     equal_weight_ids: list[str] | None = None,
+    strategies: dict[str, Weights] | None = None,
 ) -> tuple[list[SimResult], dict[str, Any]]:
     """Portafoglio da ``capital`` euro per ogni segnale, ogni indice di riferimento e la
     watchlist a pesi uguali.
@@ -347,6 +358,22 @@ def simulations(
         )
         if idx is not None:
             out.append(idx)
+    for k, w in (strategies or {}).items():  # strategie a pesi (ADR 0033)
+        out.append(
+            simulate_signal(
+                f"strategia_{k}",
+                STRATEGY_LABELS[k],
+                dates,
+                {},
+                exec_lv,
+                mark_lv,
+                capital,
+                core=w,
+                core_name=k,
+                cash_rate=cash_rate,
+                band=BAND,
+            )
+        )
     stocks = set(equal_weight_ids) if equal_weight_ids is not None else {o.instrument for o in obs}
     eq = simulate_buy_and_hold(
         "pesi_uguali",
@@ -368,6 +395,58 @@ def simulations(
         "etf_base": core,
     }
     return out, info
+
+
+def _grid(levels: Levels, ds: list[date]) -> dict[date, float]:
+    """Livello a ogni fine mese, solo dentro la serie (niente prezzo fermo dopo la fine)."""
+    if not levels:
+        return {}
+    out: dict[date, float] = {}
+    for d in ds:
+        if levels[0][0] <= d <= levels[-1][0] + timedelta(days=10):
+            lv = level_on(levels, d)
+            if lv is not None and lv > 0:
+                out[d] = lv
+    return out
+
+
+def build_strategies(
+    plan: HistoricalPlan,
+    series: dict[str, tuple[Levels, str | None]],
+    obs: list[Observation],
+    today: date,
+    years: int,
+    etfs: list[str],
+) -> dict[str, Weights]:
+    """Pesi delle strategie alternative (ADR 0033) sulle date simulate. L'andamento si misura
+    anche nei 12 mesi prima del periodo; i titoli sono solo quelli del campione che a ogni
+    data erano nell'S&P 500 (la watchlist di oggi no: sarebbe scegliere col senno di poi)."""
+    ext = [x.date() for x in month_ends(today, years + 1)]
+    sim = ext[12:]
+    grid = {iid: _grid(lv, ext) for iid, (lv, _) in series.items()}
+    members = {
+        d: [
+            st.id
+            for st in plan.stocks
+            if st.usable and st.id in grid and any(p.contains(d) for p in st.periods)
+        ]
+        for d in ext
+    }
+    quality: dict[date, dict[str, float]] = {}
+    for o in obs:
+        if o.quality_score is not None:
+            quality.setdefault(o.as_of, {})[o.instrument] = o.quality_score
+    mom = from_start(stock_momentum(ext, members, grid), sim)
+    qmom = from_start(stock_momentum(ext, members, grid, quality), sim)
+    rot = from_start(etf_rotation(ext, grid, etfs), sim)
+    return {
+        "momentum": mom,
+        "qualita_momentum": qmom,
+        "rotazione_etf": rot,
+        "nucleo_momentum": core_satellite(mom),
+        "nucleo_qualita_momentum": core_satellite(qmom),
+        "nucleo_rotazione_etf": core_satellite(rot),
+    }
 
 
 def run_calibration(
@@ -472,6 +551,11 @@ def run_calibration(
     month_dates = [x.date() for x in dates]
     cash_rate = _cash_rate(repo, month_dates, today)
     first_ids = sorted({o.instrument for o in obs if o.as_of == month_dates[0]})
+    strategies = (
+        build_strategies(historical[0], series, obs, today.date(), years, list(etf_names))
+        if historical is not None
+        else None
+    )
     sims, sim_info = simulations(
         obs,
         month_dates,
@@ -482,7 +566,16 @@ def run_calibration(
         cash_rate,
         etf_names,
         first_ids if historical is not None else None,
+        strategies,
     )
+    if strategies:
+        sim_info["strategie"] = {
+            "versione": STRATEGY_VERSION,
+            "etichette": {k: STRATEGY_LABELS[k] for k in strategies},
+            "ultimi_pesi": {
+                k: {"data": max(w).isoformat(), "pesi": w[max(w)]} for k, w in strategies.items()
+            },
+        }
     sim_info["tasso_liquidita"] = "curva BCE AAA 3 mesi" if cash_rate else None
     result: dict[str, Any] = {
         "creata": today.isoformat(),

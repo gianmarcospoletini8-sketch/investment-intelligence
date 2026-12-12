@@ -32,7 +32,8 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
 
-SIM_VERSION = "2.2"  # 2.2: rendimento nelle due meta' del periodo
+SIM_VERSION = "2.3"  # 2.3: strategie a pesi (ADR 0033), uscita dei non quotati
+# 2.2: rendimento nelle due meta' del periodo
 # 2.1: soldi non usati in ETF (fisso o a rotazione)
 # 2.0: regole di vendita a confronto
 TRANCHE = 0.025
@@ -175,6 +176,7 @@ def simulate_signal(
     points: list[SimPoint] = []
     peak: dict[str, float] = {}  # massimo a fine mese da quando il titolo e' in portafoglio
     plan_dates = sorted(core) if isinstance(core, Mapping) else []
+    last_any = max((max(lv) for lv in exec_levels.values() if lv), default=None)
 
     def targets(when: date) -> dict[str, float]:
         if core is None:
@@ -200,6 +202,13 @@ def simulate_signal(
 
     def core_value(lv: EurLevels, when: date) -> float:
         return sum(q * (px_of(lv, e, when) or 0.0) for e, q in units.items())
+
+    def ended_at(e: str, when: date) -> bool:
+        """Serie finita prima di ``when`` mentre altre continuano (non piu' quotato)."""
+        lv = exec_levels.get(e)
+        if not lv or last_any is None:
+            return False
+        return max(lv) < min(when, last_any)
 
     def trade_core(e: str, amount: float, px: float) -> None:
         """amount > 0 compra, < 0 vende (lordo), con la commissione."""
@@ -290,6 +299,11 @@ def simulate_signal(
             gaps = {}
             for e in set(tw) | set(units):
                 px = exec_levels.get(e, {}).get(d)
+                if not px and e in units and ended_at(e, d):
+                    # non piu' quotato: si incassa all'ultimo prezzo (acquisizione o
+                    # fallimento); la quota resta in liquidita' fino al prossimo ribilanciamento
+                    px = exec_levels[e][max(exec_levels[e])]
+                    tw.pop(e, None)
                 if not px:
                     continue
                 now = units.get(e, 0.0) * px

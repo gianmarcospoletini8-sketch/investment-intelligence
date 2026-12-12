@@ -1167,6 +1167,11 @@ export interface CalibrationResult {
     pesi_modello?: { data: string; pesi: Record<string, number>; nota: string | null }[];
     pesi_varianti?: Record<string, { data: string; pesi: Record<string, number>; nota: string | null }[]>;
     tasso_liquidita?: string | null;
+    strategie?: {
+      versione: string;
+      etichette: Record<string, string>;
+      ultimi_pesi: Record<string, { data: string; pesi: Record<string, number> }>;
+    };
     risultati: SimResult[];
   };
   errori: string[];
@@ -1178,6 +1183,25 @@ export interface CalibrationResult {
     etf: number;
     copertura: { data: string; titoli: number; esclusi: number }[];
   };
+}
+
+export interface HistoricalStockRow {
+  id: string;
+  stato: string;
+  quotato: boolean | null;
+  nome: string | null;
+  cik: string | null;
+  fonti: Record<string, string>;
+  periodi: { dal: string; al: string | null }[];
+  nota: string | null;
+}
+
+export interface HistoricalUniverse {
+  pronto: boolean;
+  dal: string | null;
+  elenco_aggiornato_al: string | null;
+  titoli: HistoricalStockRow[];
+  etf: { id: string; nome: string; categoria: string; prezzi: boolean }[];
 }
 
 export interface CalibrationState {
@@ -1297,6 +1321,7 @@ export const api = {
     call<AiComment>("/ai/comment", { method: "POST", body: JSON.stringify({ titolo, forza }) }),
   aiDevil: (titolo: string, approfondito = false) =>
     call<AiComment>("/ai/devil", { method: "POST", body: JSON.stringify({ titolo, approfondito }) }),
+  historicalUniverse: () => call<HistoricalUniverse>("/historical-universe"),
   calibration: () => call<CalibrationState>("/calibration"),
   calibrationStart: (anni: number, universo_storico = false) =>
     call<{ avviata: boolean; anni: number }>("/calibration", {

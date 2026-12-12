@@ -42,6 +42,7 @@ from iip.dal.adapters import (
     yahoo,
 )
 from iip.dal.contracts import ProviderInfo
+from iip.dal.historical_universe import load_etfs
 from iip.db.repository import Repository
 from iip.db.schema import AiAnalysisRow, AiRatingRow, CalcRun
 from iip.engines.backtest.study import StudySpec
@@ -174,6 +175,44 @@ def watchlist(wl: WatchlistDep) -> list[dict[str, Any]]:
         }
         for i in wl.instruments
     ]
+
+
+@app.get("/api/v1/historical-universe")
+def historical_universe(session: SessionDep, settings: SettingsDep) -> dict[str, Any]:
+    """Universo storico della taratura (ADR 0032): i titoli del campione con il loro stato e
+    gli ETF dell'elenco. Vuoto finche' non si esegue ``iip universo-storico``."""
+    plan = calibration.load_historical_plan(Repository(session))
+    folder = Path(settings.watchlist_path).parent / "storico"
+    try:
+        etfs = load_etfs(folder / calibration.HISTORICAL_ETF_FILE)
+    except FileNotFoundError:
+        etfs = []
+    downloaded = set(plan.etfs) if plan else set()
+    return {
+        "pronto": plan is not None,
+        "dal": plan.since.isoformat() if plan else None,
+        "elenco_aggiornato_al": plan.known_until.isoformat() if plan and plan.known_until else None,
+        "titoli": [
+            {
+                "id": st.id,
+                "stato": st.status,
+                "quotato": st.listed,
+                "nome": st.name,
+                "cik": st.cik,
+                "fonti": st.sources,
+                "periodi": [
+                    {"dal": p.start.isoformat(), "al": p.end.isoformat() if p.end else None}
+                    for p in st.periods
+                ],
+                "nota": st.note,
+            }
+            for st in (plan.stocks if plan else [])
+        ],
+        "etf": [
+            {"id": e.id, "nome": e.nome, "categoria": e.categoria, "prezzi": e.id in downloaded}
+            for e in etfs
+        ],
+    }
 
 
 # --- dati e calcoli per titolo ----------------------------------------------------------

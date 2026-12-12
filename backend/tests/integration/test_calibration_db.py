@@ -93,3 +93,7 @@ def test_calibration_with_historical_universe(screened: Repository) -> None:  # 
     assert cov["2025-01-31"]["esclusi"] == 1 and cov["2025-07-31"]["esclusi"] == 0
     assert u["etf"] == 10  # i 9 ETF del modello piu' quello dell'elenco
     assert "S&P 500" in out["avvertenza"]
+    sim = out["simulazione"]
+    keys = {r["key"] for r in sim["risultati"]}
+    assert {"strategia_momentum", "strategia_rotazione_etf", "strategia_nucleo_momentum"} <= keys
+    assert set(sim["strategie"]["etichette"]) >= {"momentum", "qualita_momentum"}
