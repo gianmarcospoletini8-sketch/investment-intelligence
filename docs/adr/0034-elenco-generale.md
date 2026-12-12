@@ -34,7 +34,7 @@ titoli, indici ed ETF, con un'icona cliccabile per portarli nella watchlist.
 - **Non aggiungibili**: i titoli non piu' quotati (nessun prezzo nuovo da scaricare).
 - Il servizio `api` monta `config/` in scrittura (il `worker` resta in sola lettura).
 
-- **Pagina di ogni strumento** (aggiunta il 12 dicembre 2026, PR 56): il simbolo e'
+- **Pagina di ogni strumento** (aggiunta il 12 dicembre 2026): il simbolo e'
   cliccabile per tutti quelli con prezzi salvati, anche fuori dalla watchlist. Le letture
   e i calcoli su richiesta di un solo titolo (prezzi, notizie, serie, tecnica,
   statistiche, bilanci, valutazione, multipli) usano la watchlist allargata a tutto
