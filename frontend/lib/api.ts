@@ -1167,6 +1167,11 @@ export interface CalibrationResult {
     pesi_modello?: { data: string; pesi: Record<string, number>; nota: string | null }[];
     pesi_varianti?: Record<string, { data: string; pesi: Record<string, number>; nota: string | null }[]>;
     tasso_liquidita?: string | null;
+    strategie?: {
+      versione: string;
+      etichette: Record<string, string>;
+      ultimi_pesi: Record<string, { data: string; pesi: Record<string, number> }>;
+    };
     risultati: SimResult[];
   };
   errori: string[];

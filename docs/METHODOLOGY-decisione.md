@@ -202,6 +202,14 @@ in entrambe le meta' del periodo con almeno 30 esiti.
 Limiti: universo di oggi, mesi sovrapposti (12 mesi in avanti), pochi titoli: indizi, non
 prove.
 
+## 12b. Strategie alternative (ADR 0033)
+
+Con l'universo storico la taratura simula anche sei strategie a pesi, senza segnali di
+acquisto: momentum (20 titoli piu' forti a fine trimestre), qualita' + momentum, rotazione
+fra gli ETF (3 piu' forti, IEF se il trend a 12 mesi e' negativo) e le tre versioni nucleo +
+satellite (70% S&P 500). Regole fissate prima di vedere i risultati; promossa solo una
+strategia che batte l'S&P 500 in entrambe le meta' del periodo.
+
 ## 13. Limiti
 - I punteggi sono relativi alla watchlist: con pochi titoli per settore il confronto e'
   fragile e la scheda dice con chi e' stato fatto.

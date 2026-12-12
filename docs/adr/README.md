@@ -34,3 +34,4 @@
 | 0030 | [Azione e acquisto a scaglioni](0030-azione-e-scaglioni.md) | accettata, Fase 5 |
 | 0031 | [Taratura storica delle regole di acquisto](0031-taratura-storica.md) | accettata, Fase 5 |
 | 0032 | [Universo storico gratuito per la taratura](0032-universo-storico.md) | accettata, Fase 5 |
+| 0033 | [Strategie alternative ai segnali di acquisto](0033-strategie-alternative.md) | accettata, Fase 5 |

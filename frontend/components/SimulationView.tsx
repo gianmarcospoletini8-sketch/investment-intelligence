@@ -37,6 +37,18 @@ const CHART_REFS = new Set(["indice_SPY", "indice_VWRL"]);
 const SOLO_KEYS = ["solo_modello_etf", "solo_modello_senza_filtro", "solo_modello_forza"];
 // righe della sezione ETF che non sono strategie con i titoli
 const isEtfRow = (r: SimResult) => SOLO_KEYS.includes(r.key) || r.key.startsWith("etf_");
+// strategie alternative a pesi (ADR 0033), nella loro sezione
+const isStrategyRow = (r: SimResult) => r.key.startsWith("strategia_");
+const STRATEGY_COLORS: Record<string, string> = {
+  strategia_momentum: "#257de0",
+  strategia_qualita_momentum: "#00b894",
+  strategia_rotazione_etf: "#f47230",
+  strategia_nucleo_momentum: "#7fb3f0",
+  strategia_nucleo_qualita_momentum: "#7fd9c3",
+  strategia_nucleo_rotazione_etf: "#f7ae84",
+};
+const STRATEGY_NOTES =
+  "Regole fissate prima di guardare i risultati. Momentum: a fine marzo, giugno, settembre e dicembre i 20 titoli che a quella data erano nell'S&P 500 con l'andamento piu' alto da 12 mesi fa a 1 mese fa, a pesi uguali. Qualita' + momentum: lo stesso, ma solo fra i titoli con il punteggio di qualita' della scheda nella meta' alta. Rotazione fra gli ETF: ogni mese i 3 ETF piu' forti (stesso andamento), a pesi uguali; uno con rendimento a 12 mesi negativo lascia la sua quota ai titoli di Stato USA (IEF). Nucleo: 70% S&P 500 sempre, 30% nella strategia. Finche' una strategia non puo' scegliere i soldi restano nell'S&P 500. Si ribilancia solo se un peso si sposta di oltre 1 punto; stesse commissioni delle altre simulazioni.";
 // pesi del modello ETF: un colore fisso per ETF, liquidita' in grigio
 const ETF_COLORS = [
   "#257de0",
@@ -103,6 +115,7 @@ export function SimulationView({
   weights,
   variantWeights,
   cashRate,
+  strategies,
 }: {
   results: SimResult[];
   capital: number;
@@ -115,6 +128,7 @@ export function SimulationView({
   weights?: { data: string; pesi: Record<string, number>; nota: string | null }[];
   variantWeights?: Record<string, { data: string; pesi: Record<string, number>; nota: string | null }[]>;
   cashRate?: string | null;
+  strategies?: { etichette: Record<string, string>; ultimi_pesi: Record<string, { data: string; pesi: Record<string, number> }> };
 }) {
   const withRules = results.some((r) => r.exit_rule);
   const signals = [...new Set(results.map((r) => r.buy_signal).filter((x): x is string => !!x))];
@@ -128,8 +142,11 @@ export function SimulationView({
   const idle = mode === "liquidita" ? null : mode;
   const isModel = !!idle && idle.startsWith("modello");
   // gli ETF da soli stanno nella loro sezione, qui solo strategie con i titoli e indici
-  const variant = results.filter((r) => (!r.buy_signal && !isEtfRow(r)) || (r.buy_signal && (r.core ?? null) === idle));
+  const variant = results.filter(
+    (r) => (!r.buy_signal && !isEtfRow(r) && !isStrategyRow(r)) || (r.buy_signal && (r.core ?? null) === idle),
+  );
   const etfRows = results.filter(isEtfRow);
+  const strategyRows = results.filter(isStrategyRow);
   const shown = withRules ? variant.filter((r) => !r.buy_signal || r.buy_signal === sel) : results;
   const charted = withRules ? shown.filter((r) => r.buy_signal || CHART_REFS.has(r.key)) : shown;
   const name = (r: SimResult) =>
@@ -315,6 +332,15 @@ export function SimulationView({
         comprati all'inizio e tenuti. Titoli di oggi, quindi senza quelli usciti dal listino: il passato e' piu'
         favorevole del vero. Non e' una promessa di rendimento e non e' consulenza finanziaria.
       </p>
+
+      {strategyRows.length ? (
+        <StrategySection
+          rows={strategyRows}
+          refs={results.filter((r) => CHART_REFS.has(r.key) || r.key === "pesi_uguali")}
+          capital={capital}
+          last={strategies?.ultimi_pesi}
+        />
+      ) : null}
 
       {etfRows.length ? (
         <EtfSection
@@ -526,6 +552,108 @@ function EtfSection({
           />
         </>
       ) : null}
+    </>
+  );
+}
+
+function StrategySection({
+  rows,
+  refs,
+  capital,
+  last,
+}: {
+  rows: SimResult[];
+  refs: SimResult[];
+  capital: number;
+  last?: Record<string, { data: string; pesi: Record<string, number> }>;
+}) {
+  const spy = refs.find((r) => r.key === "indice_SPY");
+  const beats = (r: SimResult) => {
+    const a = r.half_returns ?? [];
+    const b = spy?.half_returns ?? [];
+    return a.length === 2 && b.length === 2 && a.every((h, i) => h !== null && b[i] !== null && h > (b[i] as number));
+  };
+  const data: Data[] = [...rows, ...refs.filter((r) => CHART_REFS.has(r.key))].map((r) => {
+    const st = REF_STYLE[r.key];
+    return {
+      type: "scatter",
+      mode: "lines",
+      name: `${r.label} (${signed(r.annual_return)} l'anno)`,
+      x: r.points.map((p) => p.as_of),
+      y: r.points.map((p) => p.value),
+      line: { color: STRATEGY_COLORS[r.key] ?? st?.color ?? GRAY.color, width: 2, dash: st?.dash },
+      hovertemplate: `${r.label}<br>%{x|%b %Y}: %{y:,.0f} €<extra></extra>`,
+    };
+  });
+  return (
+    <>
+      <h3>Strategie alternative: {amount(capital, "EUR")} senza i segnali di acquisto</h3>
+      <p className="small muted">{STRATEGY_NOTES}</p>
+      <Chart
+        data={data}
+        layout={{
+          height: 360,
+          margin: { l: 84, r: 16, t: 16, b: 44 },
+          xaxis: { ...AXIS },
+          yaxis: { ...AXIS, title: { text: "Valore (€)" }, tickformat: ",.0f" },
+          legend: { orientation: "h", y: -0.15 },
+          hovermode: "x unified",
+        }}
+      />
+      <table className="small">
+        <thead>
+          <tr>
+            <th>Strategia</th>
+            <th style={{ textAlign: "right" }}>Valore finale</th>
+            <th style={{ textAlign: "right" }}>Rendimento annualizzato</th>
+            <th style={{ textAlign: "right" }}>Prima meta&apos;</th>
+            <th style={{ textAlign: "right" }}>Seconda meta&apos;</th>
+            <th style={{ textAlign: "right" }}>Calo massimo</th>
+            <th style={{ textAlign: "right" }}>Operazioni</th>
+            <th style={{ textAlign: "right" }}>Costi</th>
+            <th>Batte l&apos;S&amp;P 500 in entrambe le meta&apos;</th>
+          </tr>
+        </thead>
+        <tbody>
+          {[...rows, ...refs].map((r) => (
+            <tr key={r.key} style={beats(r) ? { fontWeight: 650 } : undefined}>
+              <td>{r.label}</td>
+              <td style={{ textAlign: "right" }}>{amount(r.end_value, "EUR")}</td>
+              <td style={{ textAlign: "right" }}>{signed(r.annual_return)}</td>
+              <td style={{ textAlign: "right" }}>{signed(r.half_returns?.[0])}</td>
+              <td style={{ textAlign: "right" }}>{signed(r.half_returns?.[1])}</td>
+              <td style={{ textAlign: "right" }}>{pct(r.max_drawdown, 1)}</td>
+              <td style={{ textAlign: "right" }}>{num(r.trades + (r.core_switches ?? 0), 0)}</td>
+              <td style={{ textAlign: "right" }}>{amount(r.costs_eur, "EUR")}</td>
+              <td>{isStrategyRow(r) ? (beats(r) ? "si'" : "no") : ""}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {last ? (
+        <details>
+          <summary className="small">Cosa terrebbe ogni strategia all&apos;ultima scelta</summary>
+          <ul className="small">
+            {rows.map((r) => {
+              const w = last[r.key.replace("strategia_", "")];
+              if (!w) return null;
+              const parts = Object.entries(w.pesi)
+                .sort((a, b) => b[1] - a[1])
+                .map(([k, v]) => `${k} ${pct(v, 0)}`);
+              return (
+                <li key={r.key}>
+                  {r.label} ({w.data}): {parts.join(", ")}
+                </li>
+              );
+            })}
+          </ul>
+        </details>
+      ) : null}
+      <p className="small muted">
+        Una strategia e&apos; promossa solo se batte l&apos;S&amp;P 500 sia nella prima sia nella seconda meta&apos; del
+        periodo: vincere solo sul totale puo&apos; essere fortuna. Rigiocare il passato non promette rendimenti futuri e
+        non e&apos; consulenza finanziaria.
+      </p>
     </>
   );
 }
