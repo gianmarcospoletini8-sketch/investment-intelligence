@@ -122,13 +122,14 @@ export function GeneralList({
       {msg ? (
         <p className={msg.ok ? "notice" : "notice error"}>
           {msg.text}{" "}
-          {msg.ok && all.find((i) => i.id === msg.id)?.in_watchlist ? (
+          {msg.ok && all.find((i) => i.id === msg.id)?.dati_al ? (
             <Link href={`/titolo/${encodeURIComponent(msg.id)}`}>Apri la pagina di {msg.id}</Link>
           ) : null}
         </p>
       ) : null}
       <p className="small muted">
-        {rows.length} su {all.length}. La stella vuota ☆ aggiunge alla watchlist; ★ = gia&apos; seguito ogni notte.
+        {rows.length} su {all.length}. Clic sul simbolo = apri la sua pagina (anche fuori dalla watchlist, se ci sono
+        prezzi). La stella vuota ☆ aggiunge alla watchlist; ★ = gia&apos; seguito ogni notte.
       </p>
       <div className="scroll-box">
         <table>
@@ -178,18 +179,20 @@ export function GeneralList({
                   )}
                 </td>
                 <td>
-                  {i.in_watchlist ? (
-                    <Link href={`/titolo/${encodeURIComponent(i.id)}`}>
+                  {i.in_watchlist || i.dati_al ? (
+                    <Link href={`/titolo/${encodeURIComponent(i.id)}`} title={`Apri la pagina di ${i.id}`}>
                       <strong>{i.id}</strong>
                     </Link>
                   ) : (
-                    <strong>{i.id}</strong>
+                    <strong className="muted" title="Nessun prezzo salvato: pagina non disponibile">
+                      {i.id}
+                    </strong>
                   )}
                 </td>
                 <td className="small">{i.nome ?? <span className="muted">-</span>}</td>
                 <td className="small">{KIND_LABEL[i.tipo]}</td>
                 <td className="small">{i.gruppo ?? <span className="muted">-</span>}</td>
-                <td className="small">{i.dati_al ?? <span className="muted">nessuno</span>}</td>
+                <td className="small nowrap">{i.dati_al ?? <span className="muted">nessuno</span>}</td>
                 <td className="small muted">
                   {[i.stato && i.stato !== "pronto" ? STATO[i.stato] ?? i.stato : null, i.motivo, i.nota]
                     .filter(Boolean)

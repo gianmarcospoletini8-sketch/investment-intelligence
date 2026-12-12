@@ -34,6 +34,17 @@ titoli, indici ed ETF, con un'icona cliccabile per portarli nella watchlist.
 - **Non aggiungibili**: i titoli non piu' quotati (nessun prezzo nuovo da scaricare).
 - Il servizio `api` monta `config/` in scrittura (il `worker` resta in sola lettura).
 
+- **Pagina di ogni strumento** (aggiunta il 12 dicembre 2026, PR 56): il simbolo e'
+  cliccabile per tutti quelli con prezzi salvati, anche fuori dalla watchlist. Le letture
+  e i calcoli su richiesta di un solo titolo (prezzi, notizie, serie, tecnica,
+  statistiche, bilanci, valutazione, multipli) usano la watchlist allargata a tutto
+  l'universo storico (`browse_watchlist`); i lavori su tutta la watchlist (decisioni,
+  screener, taratura, notti) no. `GET /api/v1/instruments/{id}/info` dice nome, tipo e
+  se e' nella watchlist; la pagina avvisa quando non lo e' e offre la stella.
+- **Nomi**: dall'elenco SEC corrente (`company_tickers_exchange.json`, una richiesta al
+  giorno tenuta in memoria dall'API, solo se c'e' lo User-Agent SEC); per i titoli non
+  piu' quotati il nome salvato dall'universo storico.
+
 ## Conseguenze
 
 - Un titolo aggiunto entra da subito nelle decisioni, nello screener e nella taratura

@@ -121,6 +121,10 @@ def test_sec_ticker_ciks_keeps_all_share_classes() -> None:
         "AAPL": "CIK0000320193",
     }
     assert instrument_id("BRK.B") == "BRK-B"
+    assert sec_listings.parse_cik_names(payload) == {
+        "CIK0001067983": "BERKSHIRE HATHAWAY INC",
+        "CIK0000320193": "Apple Inc.",
+    }
 
 
 def test_etf_list_is_valid_and_has_no_watchlist_duplicates() -> None:
