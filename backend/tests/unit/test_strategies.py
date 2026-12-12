@@ -38,9 +38,8 @@ def test_momentum_skips_last_month() -> None:
     lv = _path(0.01)
     lv[D[13]] = 1000.0  # salto nell'ultimo mese: escluso dal 12-1
     assert momentum(lv, D, 11) is None
-    assert (
-        abs(momentum(lv, D, 13) - (1.01**11 - 1)) < 1e-9
-    )  # da 12 mesi fa a 1 mese fa  # type: ignore[operator]
+    m = momentum(lv, D, 13)  # da 12 mesi fa a 1 mese fa
+    assert m is not None and abs(m - (1.01**11 - 1)) < 1e-9
 
 
 def test_stock_momentum_picks_strongest_members_quarterly() -> None:
