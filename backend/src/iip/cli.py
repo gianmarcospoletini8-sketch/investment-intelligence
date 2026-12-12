@@ -63,6 +63,9 @@
 - ``notizie [TITOLO ...] [--storico] [--anni N]``: scarica le notizie dei titoli (comunicati
   SEC 8-K/6-K, Finnhub, Yahoo; ADR 0035), come il job notturno. Con ``--storico`` legge
   anche i comunicati SEC degli ultimi N anni (20 se non indicato).
+- ``impatto-notizie [TITOLO] [--anni N]``: quanto i comunicati ufficiali muovono il prezzo
+  (studio degli eventi, ADR 0036): per un titolo, o per tutti insieme (registrato in
+  ``calc_run``).
 - ``sotp FILE``: somma delle parti da un file JSON di segmenti (vedi config/sotp_esempio.json).
 """
 
@@ -220,6 +223,32 @@ def _news(settings: Settings, args: argparse.Namespace) -> int:
     finally:
         engine.dispose()
     print(json.dumps({"nuove": out["nuove"], "errori": out["errori"]}, ensure_ascii=False))  # noqa: T201
+    return 0
+
+
+def _news_impact(settings: Settings, args: argparse.Namespace) -> int:
+    """``iip impatto-notizie``: studio degli eventi sui comunicati (ADR 0036)."""
+    from iip.analysis import news_impact  # noqa: PLC0415
+
+    engine = create_engine(settings.database_url, pool_pre_ping=True)
+    wl = load_watchlist(Path(settings.watchlist_path))
+    try:
+        with sessionmaker(engine)() as session, session.begin():
+            repo = Repository(session)
+            if args.instrument:
+                out = news_impact.impact_report(
+                    repo, wl, args.instrument.upper(), _now(), args.anni
+                )
+                out.pop("eventi_recenti", None)
+            else:
+                out = news_impact.impact_overview(repo, wl, _now(), _now, args.anni)
+    except (LookupError, ValueError) as exc:
+        print(f"non possibile: {exc}", file=sys.stderr)  # noqa: T201
+        return 1
+    finally:
+        engine.dispose()
+    print("\n".join(out["lettura"]))  # noqa: T201
+    print(json.dumps(out, indent=2, ensure_ascii=False))  # noqa: T201
     return 0
 
 
@@ -408,6 +437,9 @@ def main(argv: list[str] | None = None) -> int:
     no.add_argument("instruments", nargs="*", help="id dei titoli (tutti se vuoto)")
     no.add_argument("--storico", action="store_true", help="anche i comunicati SEC piu' vecchi")
     no.add_argument("--anni", type=int, default=20, help="anni di comunicati SEC (20)")
+    im = sub.add_parser("impatto-notizie")
+    im.add_argument("instrument", nargs="?", default=None, help="id del titolo (tutti se vuoto)")
+    im.add_argument("--anni", type=int, default=10, help="anni di prezzi e comunicati (10)")
     so = sub.add_parser("sotp")
     so.add_argument("file", type=Path, help="file JSON con i segmenti")
     args = parser.parse_args(argv)
@@ -419,6 +451,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if all(c.ok for c in results) else 1
     if args.cmd == "notizie":
         return _news(settings, args)
+    if args.cmd == "impatto-notizie":
+        return _news_impact(settings, args)
     if args.cmd == "sotp":
         try:
             sotp_in = SotpInput.model_validate_json(args.file.read_text())

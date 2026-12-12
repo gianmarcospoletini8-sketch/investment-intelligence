@@ -37,3 +37,4 @@
 | 0033 | [Strategie alternative ai segnali di acquisto](0033-strategie-alternative.md) | accettata, Fase 5 |
 | 0034 | [Elenco generale di titoli, ETF e indici](0034-elenco-generale.md) | accettata, Fase 5 |
 | 0035 | [Notizie per titolo e loro peso sul prezzo](0035-notizie-per-titolo.md) | accettata, passo N.1 |
+| 0036 | [Peso dei comunicati sul prezzo (studio degli eventi)](0036-peso-delle-notizie.md) | accettata, passo N.2 |

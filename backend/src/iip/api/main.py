@@ -28,6 +28,7 @@ from iip.analysis import (
     calibration,
     decision,
     news,
+    news_impact,
     operational,
     paper,
     portfolio,
@@ -448,6 +449,37 @@ def instrument_news(
         return news.news_view(Repository(session), wl, instrument, _as_of(as_of), days)
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
+
+
+@app.get("/api/v1/instruments/{instrument}/news-impact")
+def instrument_news_impact(
+    instrument: str,
+    session: SessionDep,
+    wl: WatchlistDep,
+    as_of: AsOf = None,
+    years: Annotated[int, Query(ge=2, le=20)] = 10,
+) -> dict[str, Any]:
+    """Quanto i comunicati ufficiali muovono il prezzo del titolo (studio degli eventi,
+    ADR 0036), per tipo di comunicato, con i soli dati noti alla data."""
+    try:
+        return news_impact.impact_report(Repository(session), wl, instrument, _as_of(as_of), years)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, f"misura non disponibile: {exc}") from exc
+
+
+@app.get("/api/v1/news/impact")
+def news_impact_overview(
+    session: SessionDep,
+    wl: WatchlistDep,
+    as_of: AsOf = None,
+    years: Annotated[int, Query(ge=2, le=20)] = 10,
+) -> dict[str, Any]:
+    """Tutti i titoli insieme: peso di ogni tipo di comunicato e riga per titolo."""
+    return news_impact.impact_overview(
+        Repository(session), wl, _as_of(as_of), now, years, save=False
+    )
 
 
 @app.get("/api/v1/news/status")
