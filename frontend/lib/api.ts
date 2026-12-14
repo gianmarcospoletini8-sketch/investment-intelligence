@@ -40,6 +40,8 @@ export interface GeneralItem {
   dati_al: string | null;
   nota: string | null;
   stato?: string;
+  valutabile: boolean;
+  concorrenti: string[];
 }
 
 export interface Prices {
@@ -1341,6 +1343,7 @@ export const api = {
   aiDevil: (titolo: string, approfondito = false) =>
     call<AiComment>("/ai/devil", { method: "POST", body: JSON.stringify({ titolo, approfondito }) }),
   historicalUniverse: () => call<HistoricalUniverse>("/historical-universe"),
+  instrumentInfo: (id: string) => call<GeneralItem>(`/instruments/${encodeURIComponent(id)}/info`),
   generalList: () => call<{ strumenti: GeneralItem[] }>("/general-list"),
   addToWatchlist: (id: string) =>
     call<{ id: string }>("/watchlist/aggiunti", { method: "POST", body: JSON.stringify({ id }) }),

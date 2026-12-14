@@ -73,6 +73,19 @@ def parse_ticker_ciks(payload: dict[str, Any]) -> dict[str, str]:
     }
 
 
+def parse_cik_names(payload: dict[str, Any]) -> dict[str, str]:
+    """CIK (formato CIK0000000000) -> nome della societa' nell'elenco corrente."""
+    fields = payload.get("fields")
+    if fields is None or not {"cik", "name"} <= set(fields):
+        raise ProviderError("sec_listings: formato inatteso dell'elenco titoli")
+    idx = {f: i for i, f in enumerate(fields)}
+    return {
+        f"CIK{int(row[idx['cik']]):010d}": str(row[idx["name"]])
+        for row in payload.get("data", [])
+        if row[idx["name"]]
+    }
+
+
 def delisting_events(payload: dict[str, Any], clock: Clock = utcnow) -> list[ListingEvent]:
     retrieved_at = clock()
     cik = f"CIK{int(payload['cik']):010d}"
@@ -128,6 +141,10 @@ class SecListingsAdapter:
     def ticker_ciks(self) -> dict[str, str]:
         """Ticker oggi quotati -> CIK, tutte le classi di azioni (es. BRK-A e BRK-B)."""
         return parse_ticker_ciks(self._client.get(TICKERS_URL).json())
+
+    def cik_names(self) -> dict[str, str]:
+        """CIK -> nome delle societa' oggi quotate (per mostrare i nomi nelle pagine)."""
+        return parse_cik_names(self._client.get(TICKERS_URL).json())
 
     def cik_lookup_text(self) -> str:
         """Elenco completo nomi -> CIK della SEC (decine di MB, testo latin-1)."""

@@ -16,8 +16,22 @@ import { api, type Comparables, type Valuation } from "@/lib/api";
 export default function Titolo() {
   const id = decodeURIComponent(useParams<{ id: string }>().id);
   const [asOf, setAsOf] = useState("");
-  const wl = useLoad(() => api.watchlist(), []);
-  const item = wl.data?.find((w) => w.id === id);
+  // Scheda dell'elenco generale: vale anche per titoli ed ETF fuori dalla watchlist (ADR 0034).
+  const info = useLoad(() => api.instrumentInfo(id), [id]);
+  const item = info.data ? { valutabile: info.data.valutabile, peers: info.data.concorrenti } : undefined;
+  const [adding, setAdding] = useState(false);
+  async function addToWatchlist() {
+    setAdding(true);
+    setError(null);
+    try {
+      await api.addToWatchlist(id);
+      info.reload();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setAdding(false);
+    }
+  }
   const prices = useLoad(() => api.prices(id, 730, asOf || undefined), [id, asOf]);
   const tech = useLoad(() => api.technical(id, asOf || undefined), [id, asOf]);
   const stats = useLoad(() => api.statistics(id, asOf || undefined), [id, asOf]);
@@ -65,7 +79,25 @@ export default function Titolo() {
 
   return (
     <>
-      <h1>{id}</h1>
+      <h1>
+        {id}
+        {info.data?.nome ? <span className="muted" style={{ fontWeight: 400 }}> · {info.data.nome}</span> : null}
+      </h1>
+      {info.data && !info.data.in_watchlist ? (
+        <div className="notice">
+          <strong>Non e&apos; nella watchlist.</strong>{" "}
+          {info.data.dati_al
+            ? `Dati scaricati per la taratura (universo storico), prezzi fino al ${info.data.dati_al}: non si aggiornano ogni notte e non ha la scheda decisionale.`
+            : "Nessun prezzo salvato per questo strumento: la pagina resta vuota finche' non si scaricano i dati."}{" "}
+          {info.data.aggiungibile ? (
+            <button className="secondary" onClick={addToWatchlist} disabled={adding} style={{ marginLeft: 6 }}>
+              {adding ? "..." : "☆ Aggiungi alla watchlist"}
+            </button>
+          ) : info.data.motivo ? (
+            <span className="muted">Non si puo&apos; aggiungere: {info.data.motivo}.</span>
+          ) : null}
+        </div>
+      ) : null}
       <div className="actions" style={{ marginBottom: 16 }}>
         <label className="small">
           Dati noti al{" "}
@@ -75,7 +107,7 @@ export default function Titolo() {
           {asOf ? "Vista storica: solo i dati gia' pubblicati entro quella data." : "Vuoto = oggi."}
         </span>
       </div>
-      <ErrorNote error={error ?? wl.error} />
+      <ErrorNote error={error ?? info.error} />
 
       <section className="card">
         <h2>Prezzo</h2>
@@ -136,8 +168,11 @@ export default function Titolo() {
 
       {item && !item.valutabile ? (
         <div className="notice">
-          Per bilanci e valutazione serve l&apos;emittente: aggiungi &quot;subject&quot; (CIK per gli USA, LEI per
-          l&apos;Europa) a questo titolo in config/watchlist.json.
+          {info.data && !info.data.in_watchlist
+            ? info.data.tipo === "titolo"
+              ? "Emittente SEC non trovato: per questo titolo ci sono solo i prezzi."
+              : "Per gli ETF e gli indici ci sono solo prezzi, rischio e analisi tecnica."
+            : "Per bilanci e valutazione serve l'emittente: aggiungi \"subject\" (CIK per gli USA, LEI per l'Europa) a questo titolo in config/watchlist.json."}
         </div>
       ) : null}
 

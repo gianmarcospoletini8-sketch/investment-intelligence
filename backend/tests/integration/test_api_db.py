@@ -378,6 +378,17 @@ def test_general_list_and_additions(
     assert rows["VTI"]["tipo"] == "indice" and rows["XLK"]["tipo"] == "etf"
     assert rows["XLK"]["nota"] == "prezzi non ancora scaricati"
 
+    # pagina apribile anche fuori dalla watchlist (prezzi e bilanci dallo storico)
+    info = client.get("/api/v1/instruments/NEWCO/info").json()
+    assert info["nome"] == "New Co" and info["valutabile"] and not info["in_watchlist"]
+    assert info["dati_al"] is None
+    assert client.get("/api/v1/instruments/ZZZ/info").status_code == 404
+    browse = main.browse_watchlist(loaded.s, settings, WL)
+    newco = browse.instrument("NEWCO")
+    assert newco is not None and newco.subject == "CIK0000000042"
+    assert browse.instrument("XLK") is not None and browse.instrument("OLD") is None
+    assert client.get("/api/v1/instruments/NEWCO/prices").status_code == 200
+
     assert client.post("/api/v1/watchlist/aggiunti", json={"id": "OLD"}).status_code == 422
     assert client.post("/api/v1/watchlist/aggiunti", json={"id": "ZZZ"}).status_code == 404
     assert client.post("/api/v1/watchlist/aggiunti", json={"id": "EXMPL"}).status_code == 409

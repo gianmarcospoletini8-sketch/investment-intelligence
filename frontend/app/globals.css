@@ -128,3 +128,4 @@ select.plain-select { font: inherit; padding: 6px 8px; border: 1px solid var(--b
 .star .link { margin-left: 4px; }
 button.star-btn { background: none; border: 1px solid var(--border); color: var(--accent); font-size: 1.15rem; line-height: 1; padding: 2px 8px; border-radius: 6px; }
 button.star-btn:hover:not(:disabled) { background: var(--accent); color: #fff; }
+.nowrap { white-space: nowrap; }

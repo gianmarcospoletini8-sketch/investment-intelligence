@@ -7,7 +7,7 @@ lanciate da qui sono le stesse di ``iip valuta``/``iip multipli`` e restano in c
 from __future__ import annotations
 
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from functools import lru_cache
@@ -59,7 +59,7 @@ from iip.dal.adapters import (
     yahoo,
     yahoo_news,
 )
-from iip.dal.contracts import ProviderInfo
+from iip.dal.contracts import ProviderError, ProviderInfo
 from iip.dal.historical_universe import (
     HistoricalEtf,
     HistoricalStock,
@@ -148,6 +148,32 @@ SessionDep = Annotated[Session, Depends(get_session)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 WatchlistDep = Annotated[Watchlist, Depends(get_watchlist)]
 AsOf = Annotated[date | None, Query(description="Solo dati noti entro questa data (AAAA-MM-GG)")]
+
+
+def browse_watchlist(session: Session, settings: Settings, wl: Watchlist) -> Watchlist:
+    """Watchlist piu' tutti i titoli e gli ETF dell'universo storico (ADR 0034): per aprire
+    la pagina di qualunque strumento con dati salvati, anche fuori dalla watchlist. Serve
+    solo alle letture e ai calcoli su richiesta di un titolo, mai ai lavori su tutta la
+    watchlist (decisioni, screener, taratura)."""
+    plan = calibration.load_historical_plan(Repository(session))
+    have = {i.id for i in wl.instruments}
+    extra: list[WatchedInstrument] = []
+    for st in plan.stocks if plan else []:
+        if st.id not in have and st.sources:
+            extra.append(stock_instrument(st))
+            have.add(st.id)
+    for e in _historical_etfs(settings):
+        if e.id not in have:
+            extra.append(etf_instrument(e))
+            have.add(e.id)
+    return wl.model_copy(update={"instruments": [*wl.instruments, *extra]})
+
+
+def get_browse_watchlist(session: SessionDep, settings: SettingsDep, wl: WatchlistDep) -> Watchlist:
+    return browse_watchlist(session, settings, wl)
+
+
+BrowseDep = Annotated[Watchlist, Depends(get_browse_watchlist)]
 
 
 def _as_of(d: date | None) -> datetime:
@@ -282,28 +308,59 @@ def _stock_blocker(st: HistoricalStock) -> str | None:
     return None
 
 
-@app.get("/api/v1/general-list")
-def general_list(session: SessionDep, settings: SettingsDep, wl: WatchlistDep) -> dict[str, Any]:
-    """Tutti i titoli, gli ETF e gli indici noti alla piattaforma: la watchlist, i titoli e
-    gli ETF dell'universo storico. 'in_watchlist' dice se sono gia' seguiti ogni notte,
-    'aggiunto' se li ha aggiunti l'utente (si possono togliere), 'aggiungibile' se si possono
-    aggiungere (con 'motivo' quando no). 'dati_al' e' l'ultimo giorno di prezzi salvato."""
+# Nomi delle societa' dall'elenco SEC corrente (una richiesta al giorno, tenuta in memoria):
+# l'universo storico salva il nome solo dei titoli non piu' quotati.
+_SEC_NAMES: dict[str, Any] = {"at": None, "names": {}}
+_SEC_NAMES_TTL_S = 24 * 3600
+_SEC_NAMES_RETRY_S = 3600
+
+
+def _sec_names(settings: Settings) -> dict[str, str]:
+    if "@" not in settings.sec_user_agent:
+        return {}
+    t = now()
+    at = _SEC_NAMES["at"]
+    names: dict[str, str] = _SEC_NAMES["names"]
+    ttl = _SEC_NAMES_TTL_S if names else _SEC_NAMES_RETRY_S
+    if at is not None and (t - at).total_seconds() < ttl:
+        return names
+    try:
+        names = sec_listings.SecListingsAdapter(settings.sec_user_agent).cik_names()
+    except (ProviderError, ValueError, OSError):
+        names = {}
+    _SEC_NAMES.update(at=t, names=names)
+    return names
+
+
+def _general_rows(
+    session: Session,
+    settings: Settings,
+    wl: Watchlist,
+    last_day: Callable[[str], date | None],
+    only: str | None = None,
+) -> list[dict[str, Any]]:
+    """Righe dell'elenco generale (tutte, o solo lo strumento ``only``)."""
     stocks, etfs, with_prices = _general_sources(session, settings)
-    last = Repository(session).last_bar_dates()
-    names = {s.id: s.name for s in stocks if s.name}
+    sec = _sec_names(settings)
+    names = {s.id: s.name or (sec.get(s.cik) if s.cik else None) for s in stocks}
     rows: list[dict[str, Any]] = []
     have: set[str] = set()
 
     def day(iid: str) -> str | None:
-        d = last.get(iid)
+        d = last_day(iid)
         return d.isoformat() if d else None
 
+    by_id = {i.id: i for i in wl.instruments}
     for w in watchlist(wl, settings):
         have.add(w["id"])
+        if only is not None and w["id"] != only:
+            continue
+        item = by_id[w["id"]]
+        cik = item.sec_cik or item.subject or ""
         rows.append(
             {
                 "id": w["id"],
-                "nome": w["nome"] or names.get(w["id"]),
+                "nome": w["nome"] or names.get(w["id"]) or sec.get(cik),
                 "tipo": w["tipo"],
                 "gruppo": w["settore"] or w["paese"],
                 "origine": "watchlist",
@@ -314,17 +371,21 @@ def general_list(session: SessionDep, settings: SettingsDep, wl: WatchlistDep) -
                 "valuta": w["currency"],
                 "dati_al": day(w["id"]),
                 "nota": None,
+                "valutabile": w["valutabile"],
+                "concorrenti": w["peers"],
             }
         )
     for st in sorted(stocks, key=lambda x: x.id):
         if st.id in have:
             continue
         have.add(st.id)
+        if only is not None and st.id != only:
+            continue
         reason = _stock_blocker(st)
         rows.append(
             {
                 "id": st.id,
-                "nome": st.name,
+                "nome": names.get(st.id),
                 "tipo": "titolo",
                 "gruppo": "S&P 500 (universo storico)",
                 "origine": "universo_storico",
@@ -336,12 +397,16 @@ def general_list(session: SessionDep, settings: SettingsDep, wl: WatchlistDep) -
                 "dati_al": day(st.id),
                 "nota": st.note,
                 "stato": st.status,
+                "valutabile": st.cik is not None,
+                "concorrenti": [],
             }
         )
     for e in etfs:
         if e.id in have:
             continue
         have.add(e.id)
+        if only is not None and e.id != only:
+            continue
         rows.append(
             {
                 "id": e.id,
@@ -356,9 +421,36 @@ def general_list(session: SessionDep, settings: SettingsDep, wl: WatchlistDep) -
                 "valuta": "USD",
                 "dati_al": day(e.id),
                 "nota": None if e.id in with_prices else "prezzi non ancora scaricati",
+                "valutabile": False,
+                "concorrenti": [],
             }
         )
-    return {"strumenti": rows}
+    return rows
+
+
+@app.get("/api/v1/general-list")
+def general_list(session: SessionDep, settings: SettingsDep, wl: WatchlistDep) -> dict[str, Any]:
+    """Tutti i titoli, gli ETF e gli indici noti alla piattaforma: la watchlist, i titoli e
+    gli ETF dell'universo storico. 'in_watchlist' dice se sono gia' seguiti ogni notte,
+    'aggiunto' se li ha aggiunti l'utente (si possono togliere), 'aggiungibile' se si possono
+    aggiungere (con 'motivo' quando no). 'dati_al' e' l'ultimo giorno di prezzi salvato:
+    se c'e', la pagina dello strumento si puo' aprire anche fuori dalla watchlist."""
+    last = Repository(session).last_bar_dates()
+    return {"strumenti": _general_rows(session, settings, wl, last.get)}
+
+
+@app.get("/api/v1/instruments/{instrument}/info")
+def instrument_info(
+    instrument: str, session: SessionDep, settings: SettingsDep, wl: WatchlistDep
+) -> dict[str, Any]:
+    """Scheda di uno strumento dell'elenco generale: nome, tipo, se e' nella watchlist."""
+    repo = Repository(session)
+    rows = _general_rows(
+        session, settings, wl, lambda iid: repo.bar_date_range(iid)[1], only=instrument
+    )
+    if not rows:
+        raise HTTPException(404, f"{instrument} non e' tra gli strumenti noti")
+    return rows[0]
 
 
 class AddRequest(BaseModel):
@@ -427,7 +519,7 @@ def remove_from_watchlist(instrument: str, settings: SettingsDep) -> dict[str, A
 def prices(
     instrument: str,
     session: SessionDep,
-    wl: WatchlistDep,
+    wl: BrowseDep,
     as_of: AsOf = None,
     days: Annotated[int, Query(ge=5, le=3650)] = 730,
 ) -> dict[str, Any]:
@@ -438,7 +530,7 @@ def prices(
 def instrument_news(
     instrument: str,
     session: SessionDep,
-    wl: WatchlistDep,
+    wl: BrowseDep,
     as_of: AsOf = None,
     days: Annotated[int, Query(ge=1, le=3650)] = 90,
 ) -> dict[str, Any]:
@@ -460,7 +552,7 @@ def news_status(session: SessionDep, wl: WatchlistDep) -> dict[str, Any]:
 def series(
     instrument: str,
     session: SessionDep,
-    wl: WatchlistDep,
+    wl: BrowseDep,
     as_of: AsOf = None,
     years: Annotated[int, Query(ge=1, le=30)] = 5,
     eur: bool = False,
@@ -476,7 +568,7 @@ def series(
 def technical(
     instrument: str,
     session: SessionDep,
-    wl: WatchlistDep,
+    wl: BrowseDep,
     as_of: AsOf = None,
     years: Annotated[int, Query(ge=1, le=20)] = 3,
 ) -> dict[str, Any]:
@@ -491,7 +583,7 @@ def technical(
 def statistics(
     instrument: str,
     session: SessionDep,
-    wl: WatchlistDep,
+    wl: BrowseDep,
     as_of: AsOf = None,
     years: Annotated[int, Query(ge=1, le=30)] = 5,
 ) -> dict[str, Any]:
@@ -511,7 +603,7 @@ def factor_scores(session: SessionDep, wl: WatchlistDep, as_of: AsOf = None) -> 
 def _subject(wl: Watchlist, instrument: str) -> str:
     item = wl.instrument(instrument)
     if item is None:
-        raise HTTPException(404, f"{instrument} non e' nella watchlist")
+        raise HTTPException(404, f"{instrument} non e' tra gli strumenti noti")
     if not item.subject:
         raise HTTPException(422, f"{instrument}: manca 'subject' (CIK o LEI) nella watchlist")
     return item.subject
@@ -519,7 +611,7 @@ def _subject(wl: Watchlist, instrument: str) -> str:
 
 @app.get("/api/v1/instruments/{instrument}/fundamentals")
 def fundamentals(
-    instrument: str, session: SessionDep, wl: WatchlistDep, as_of: AsOf = None
+    instrument: str, session: SessionDep, wl: BrowseDep, as_of: AsOf = None
 ) -> dict[str, Any]:
     return reports.fundamentals(session, _subject(wl, instrument), _as_of(as_of))
 
@@ -528,7 +620,7 @@ def fundamentals(
 def valuation(
     instrument: str,
     session: SessionDep,
-    wl: WatchlistDep,
+    wl: BrowseDep,
     settings: SettingsDep,
     as_of: AsOf = None,
     erp: Annotated[
@@ -547,7 +639,7 @@ def valuation(
 
 @app.post("/api/v1/instruments/{instrument}/multiples")
 def multiples(
-    instrument: str, session: SessionDep, wl: WatchlistDep, as_of: AsOf = None
+    instrument: str, session: SessionDep, wl: BrowseDep, as_of: AsOf = None
 ) -> dict[str, Any]:
     try:
         return reports.comparables(session, wl, instrument, _as_of(as_of), now)
