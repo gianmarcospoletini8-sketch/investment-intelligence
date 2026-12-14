@@ -1319,6 +1319,84 @@ export interface BuyCheckRequest {
   salva: boolean;
 }
 
+// --- report settimanale (Fase 5.6, ADR 0037) ---
+
+export interface ReportMove {
+  titolo?: string;
+  dal: string;
+  al: string;
+  rendimento: number;
+}
+
+export interface ReportCardChange {
+  titolo: string;
+  nuova: boolean;
+  giudizio: string | null;
+  zona: string | null;
+  base: number | null;
+  valuta: string | null;
+  prima_giudizio?: string | null;
+  prima_zona?: string | null;
+  zona_cambiata?: boolean;
+  giudizio_cambiato?: boolean;
+  variazione_base?: number | null;
+}
+
+export interface ReportFacts {
+  dal: string;
+  al: string;
+  titoli_con_prezzi: number;
+  migliori: ReportMove[];
+  peggiori: ReportMove[];
+  riferimenti: Record<string, ReportMove>;
+  schede_cambiate: ReportCardChange[];
+  in_zona_acquisto: {
+    titolo: string;
+    zona: string;
+    giudizio: string;
+    prezzo: number | null;
+    ingresso: number | null;
+    valuta: string | null;
+  }[];
+  avvisi: { totale: number; per_tipo: Record<string, number>; testi: string[] };
+  simulato: {
+    valore_eur: number | null;
+    totale: number | null;
+    benchmark_totale: number | null;
+    settimana: { portafoglio: number | null; benchmark: number | null };
+  } | null;
+  da_rivedere: { id: number; titolo: string; mesi: number }[];
+  spesa_ai: { spesa: number; limite: number } | null;
+}
+
+export interface ReportStatement {
+  testo: string;
+  evidenze: string[];
+  natura: string;
+}
+
+export interface WeeklyReport {
+  id: number;
+  creato: string;
+  settimana: string;
+  fatti: ReportFacts;
+  ai: {
+    stato: string;
+    testo: { sintesi: ReportStatement[]; da_guardare: ReportStatement[]; conclusione: ReportStatement } | null;
+    modello: string | null;
+    costo_usd: number | null;
+    frasi_tolte: number;
+    nota: string;
+  };
+  invii: { il: string; inviato: boolean; con_ai: boolean; nota: string }[];
+  messaggio: string;
+}
+
+export interface WeeklyReports {
+  report: WeeklyReport[];
+  versione_modello: string;
+}
+
 export const api = {
   watchlist: () => call<WatchItem[]>("/watchlist"),
   prices: (id: string, days = 730, asOf?: string) =>
@@ -1411,4 +1489,7 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ calc_run_id: calcRunId, comparables_run_id: comparablesRunId ?? null }),
     }),
+  weeklyReports: () => call<WeeklyReports>("/weekly-reports"),
+  weeklyReportNow: () =>
+    call<WeeklyReports & { preparato: boolean; nota_ai?: string }>("/weekly-reports", { method: "POST" }),
 };

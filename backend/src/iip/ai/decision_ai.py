@@ -56,7 +56,9 @@ NOT_EVALUABLE = "Non valutabile"
 OK_STATUSES = ("validated", "partial")
 ROME = ZoneInfo("Europe/Rome")
 FRIDAY = 4
-BATCH_SPACING_DAYS = 5  # un solo invio settimanale anche se il PC si riaccende
+# Margine sull'intervallo tra due invii (IIP_AI_COMMENT_EVERY_DAYS): un PC acceso un giorno
+# prima o dopo il venerdi' non fa saltare ne' raddoppiare un invio.
+BATCH_SPACING_MARGIN_DAYS = 2
 BATCH_MAX_AGE_DAYS = 29  # dopo, i risultati non sono piu' disponibili
 TRIAL_MODELS = (HAIKU, SONNET, OPUS)
 TRIAL_SIZE = 10
@@ -127,6 +129,7 @@ MAX_ITEMS: dict[str, int] = {
     "premortem": 3,
     "segnali_di_allarme": 3,
     "domande": 3,
+    "da_guardare": 3,  # report settimanale (ADR 0037)
 }
 SCHEMAS: dict[str, type[BaseModel]] = {
     "commento": CommentoScheda,
@@ -566,9 +569,14 @@ def submit_weekly(
     # dal venerdi' alla domenica, cosi' una notte a PC spento si recupera nel fine settimana
     if not force and local.weekday() < FRIDAY:
         return {"inviato": False, "motivo": "i commenti settimanali partono il venerdi'"}
-    recent = repo.ai_batches_since("commento", t - timedelta(days=BATCH_SPACING_DAYS))
+    spacing = max(1, settings.ai_comment_every_days - BATCH_SPACING_MARGIN_DAYS)
+    recent = repo.ai_batches_since("commento", t - timedelta(days=spacing))
     if recent and not force:
-        return {"inviato": False, "motivo": "commenti di questa settimana gia' inviati"}
+        return {
+            "inviato": False,
+            "motivo": f"commenti gia' inviati negli ultimi {spacing} giorni "
+            f"(ogni {settings.ai_comment_every_days} giorni)",
+        }
     model = settings.ai_model_routine
     spent = repo.ai_spend_since(month_start(t))
     budget = Decimal(str(settings.ai_monthly_budget_usd))

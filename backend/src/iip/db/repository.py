@@ -47,6 +47,8 @@ from iip.db.schema import (
     PaperOrderRow,
     PriceBarRow,
     QuarantineRow,
+    WeeklyReportRow,
+    WeeklyReportSentRow,
 )
 
 # PostgreSQL accetta al massimo 65535 parametri per istruzione: si inserisce a blocchi.
@@ -685,10 +687,59 @@ class Repository:
         q = select(AiBatchRow).where(AiBatchRow.kind == kind, AiBatchRow.created_at >= since)
         return list(self.s.scalars(q))
 
-    def ai_batches_without_results(self) -> list[AiBatchRow]:
-        """Invii in blocco di cui non e' ancora registrato nessun esito."""
+    def ai_batches_without_results(self, kind: str = "commento") -> list[AiBatchRow]:
+        """Invii in blocco di un tipo di cui non e' ancora registrato nessun esito."""
         done = select(AiCommentRow.batch_id).where(AiCommentRow.batch_id.is_not(None))
-        q = select(AiBatchRow).where(AiBatchRow.id.not_in(done)).order_by(AiBatchRow.id)
+        q = (
+            select(AiBatchRow)
+            .where(AiBatchRow.id.not_in(done), AiBatchRow.kind == kind)
+            .order_by(AiBatchRow.id)
+        )
+        return list(self.s.scalars(q))
+
+    def ai_batch(self, batch_id: int) -> AiBatchRow | None:
+        return self.s.get(AiBatchRow, batch_id)
+
+    def ai_comment_for_batch(self, batch_id: int) -> AiCommentRow | None:
+        q = select(AiCommentRow).where(AiCommentRow.batch_id == batch_id).limit(1)
+        return self.s.scalar(q)
+
+    # --- report settimanale (ADR 0037) ------------------------------------------------
+
+    def save_weekly_report(self, row: WeeklyReportRow) -> int:
+        self.s.add(row)
+        self.s.flush()
+        return row.id
+
+    def weekly_reports(self, limit: int = 12) -> list[WeeklyReportRow]:
+        """Report piu' recenti prima (per settimana, poi per id)."""
+        q = (
+            select(WeeklyReportRow)
+            .order_by(WeeklyReportRow.week_end.desc(), WeeklyReportRow.id.desc())
+            .limit(limit)
+        )
+        return list(self.s.scalars(q))
+
+    def weekly_report_for(self, week_end: date) -> WeeklyReportRow | None:
+        q = (
+            select(WeeklyReportRow)
+            .where(WeeklyReportRow.week_end == week_end)
+            .order_by(WeeklyReportRow.id.desc())
+            .limit(1)
+        )
+        return self.s.scalar(q)
+
+    def save_report_sent(self, row: WeeklyReportSentRow) -> int:
+        self.s.add(row)
+        self.s.flush()
+        return row.id
+
+    def report_sends(self, report_id: int) -> list[WeeklyReportSentRow]:
+        q = (
+            select(WeeklyReportSentRow)
+            .where(WeeklyReportSentRow.report_id == report_id)
+            .order_by(WeeklyReportSentRow.id)
+        )
         return list(self.s.scalars(q))
 
     def save_ai_trial(self, row: AiTrialRow) -> int:

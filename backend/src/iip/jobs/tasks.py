@@ -18,6 +18,7 @@ from iip.ai.decision_ai import collect_batches, submit_weekly
 from iip.ai.llm import AnthropicStructured
 from iip.analysis.alerts import run_alerts
 from iip.analysis.decision import run_decisions
+from iip.analysis.weekly_report import deliver_weekly, prepare_weekly
 from iip.config import Settings
 from iip.core.provenance import Nature, Provenance
 from iip.dal import notify
@@ -258,6 +259,17 @@ def _confirm_stored(
     return out
 
 
+def telegram_sender(settings: Settings) -> Callable[[str], None] | None:
+    """Invio su Telegram, se il bot e' configurato nel .env."""
+    if not (settings.telegram_bot_token and settings.telegram_chat_id):
+        return None
+
+    def send(text: str) -> None:
+        notify.send_telegram(settings.telegram_bot_token, settings.telegram_chat_id, text)
+
+    return send
+
+
 def build_jobs(
     settings: Settings,
     watchlist: Watchlist,
@@ -476,12 +488,7 @@ def build_jobs(
     # Avvisi (Fase 5.3, ADR 0027): dopo le schede, un solo messaggio Telegram a notte e
     # solo se c'e' qualcosa di nuovo. Un invio fallito non fa fallire il job.
     def alerts_job(repo: Repository, day: date) -> dict[str, Any]:
-        send = None
-        if settings.alerts_enabled and settings.telegram_bot_token and settings.telegram_chat_id:
-
-            def send(text: str) -> None:
-                notify.send_telegram(settings.telegram_bot_token, settings.telegram_chat_id, text)
-
+        send = telegram_sender(settings) if settings.alerts_enabled else None
         out = run_alerts(repo, watchlist, now(), now, send, settings=settings)
         return {"nuovi": len(out["nuovi"]), "inviato": out["inviato"], "nota": out["nota"]}
 
@@ -503,6 +510,25 @@ def build_jobs(
             return {"esiti": collected, "invio": sent}
 
         jobs.append(JobSpec("ai_comments", Mode.LATEST, with_repo(ai_comments_job)))
+
+    # Report settimanale (Fase 5.6, ADR 0037): il venerdi' sera dopo l'aggiornamento si
+    # preparano i fatti e si invia il commento a Claude; il sabato mattina parte il
+    # messaggio (il worker controlla ogni mezz'ora). Funziona anche senza la chiave di Claude.
+    if settings.weekly_report_enabled:
+
+        def weekly_report_job(repo: Repository, day: date) -> dict[str, Any]:
+            client = (
+                AnthropicStructured(settings.anthropic_api_key)
+                if settings.anthropic_api_key
+                else None
+            )
+            prepared = prepare_weekly(repo, watchlist, settings, client, now)
+            delivered = deliver_weekly(repo, settings, client, now, telegram_sender(settings))
+            return {"preparazione": prepared, "invio": delivered}
+
+        jobs.append(
+            JobSpec("weekly_report", Mode.LATEST, with_repo(weekly_report_job), weekdays_only=False)
+        )
 
     # Backup cifrato, per ultimo, cosi' include gli aggiornamenti della notte.
     passphrase = Path(settings.backup_passphrase_file)

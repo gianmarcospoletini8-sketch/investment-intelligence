@@ -46,7 +46,8 @@ Per spegnerlo basta svuotare la riga della chiave e ripetere il passo 6.
 Con la stessa chiave si accendono anche:
 - **Commento alla scheda** (sezione "Commento AI e avvocato del diavolo" nella pagina del
   titolo): Sonnet 5.5 spiega la scheda in poche frasi. Ogni venerdi' notte i titoli con la
-  scheda cambiata vengono commentati in blocco, a meta' prezzo. Se i dati non sono cambiati
+  scheda cambiata vengono commentati in blocco, a meta' prezzo, ogni due settimane
+  (`IIP_AI_COMMENT_EVERY_DAYS=14`, decisione del 12 dicembre 2026). Se i dati non sono cambiati
   il commento precedente viene riusato senza spendere nulla.
 - **Avvocato del diavolo**: il caso contro il giudizio della scheda e un pre-mortem. Con
   "approfondito" lo scrive Opus 5.5 (circa 0,20 $).
@@ -57,3 +58,16 @@ Con la stessa chiave si accendono anche:
 Il limite di spesa della piattaforma e' 16 $ al mese (`IIP_AI_MONTHLY_BUDGET_USD`). Le chiavi
 nuove della Console possono avere una scadenza: quando scade, crea una nuova chiave,
 sostituiscila nel `.env` e lancia `aggiorna.bat`.
+
+## Report settimanale (Fase 5.6)
+
+Ogni venerdi' sera, dopo l'aggiornamento, la piattaforma calcola cosa e' cambiato nella
+settimana (movimenti, schede decisionali, titoli in zona di acquisto, avvisi, portafoglio
+simulato, decisioni da rivedere) e Sonnet 5.5 scrive un breve commento in blocco (circa
+0,01 $ a settimana). Il sabato mattina dalle 8 il riassunto arriva su Telegram; il report
+completo e' nella pagina **Report**. Senza chiave arriva lo stesso, con i soli numeri.
+
+- Per vederlo subito: pagina Report, pulsante "Rifai il report della settimana chiusa"
+  (non manda niente su Telegram), oppure da PowerShell nella cartella del progetto:
+  `docker compose run --rm worker iip report-settimanale --invia`.
+- Per spegnerlo: `IIP_WEEKLY_REPORT_ENABLED=false` nel `.env`, poi `aggiorna.bat`.
