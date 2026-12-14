@@ -40,6 +40,20 @@ class WatchedInstrument(BaseModel):
     # Solo riferimento (es. un ETF su un indice mondiale): se ne scaricano i prezzi per i
     # confronti, ma non entra tra i titoli analizzati, valutati o simulati.
     riferimento: bool = False
+    # Categoria fiscale italiana (ADR 0038): azione, etf_armonizzato, etf_non_armonizzato,
+    # etc_etn, obbligazione, titolo_di_stato. Vuota = dedotta (emittente -> azione; ETF in
+    # euro -> armonizzato UCITS; ETF in altre valute -> non armonizzato).
+    fiscale: (
+        Literal[
+            "azione",
+            "etf_armonizzato",
+            "etf_non_armonizzato",
+            "etc_etn",
+            "obbligazione",
+            "titolo_di_stato",
+        ]
+        | None
+    ) = None
 
     def exposure_country(self) -> str | None:
         if self.country:

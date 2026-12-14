@@ -91,5 +91,9 @@ class Settings(BaseSettings):
     # Report settimanale (Fase 5.6, ADR 0037): il sabato mattina su Telegram, con il
     # commento di Claude (Sonnet, in blocco) se la chiave c'e'.
     weekly_report_enabled: bool = True
+    # Fiscalita' italiana (ADR 0038): regime del conto (amministrato o dichiarativo) e
+    # minusvalenze gia' nello zainetto, es. {"2023": 1200.5} (anno di realizzo: importo).
+    tax_regime: str = "amministrato"
+    tax_carry_eur: dict[str, float] = Field(default_factory=dict)
     ai_model_report: str = "claude-sonnet-5-5"
     routing: dict[Domain, list[str]] = Field(default_factory=lambda: dict(DEFAULT_ROUTING))

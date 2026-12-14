@@ -1397,6 +1397,81 @@ export interface WeeklyReports {
   versione_modello: string;
 }
 
+// --- fiscalita' italiana (ADR 0038) ---
+
+export interface TaxLine {
+  day: string;
+  instrument: string;
+  category: string;
+  result_eur: number;
+  kind: string;
+  taxable_eur: number;
+  offset_eur: number;
+  tax_eur: number;
+  note: string;
+}
+
+export interface TaxCarry {
+  year: number;
+  amount_eur: number;
+  origin: string;
+  scade: string;
+}
+
+export interface TaxResult {
+  rules: string;
+  regime: string;
+  lines: TaxLine[];
+  by_year: Record<string, { imposta: number; guadagni: number; perdite: number; zainetto_usato: number }>;
+  tax_total_eur: number;
+  zainetto: TaxCarry[];
+  in_scadenza: TaxCarry[];
+  expired: { year: number; amount_eur: number; origin: string }[];
+  warnings: string[];
+  categorie: Record<string, string>;
+  avvertenza: string;
+}
+
+export interface PaperTax extends TaxResult {
+  posizioni: {
+    titolo: string;
+    categoria: string;
+    categoria_dedotta: boolean;
+    valore_eur: number;
+    risultato_eur: number;
+    imposta_eur: number;
+    zainetto_usato_eur: number;
+    netto_eur: number;
+    tipo: string;
+  }[];
+  bollo_stimato_eur?: number;
+  simulato: {
+    capitale_eur: number;
+    valore_eur: number;
+    rendimento_lordo: number | null;
+    imposte_pagate_eur: number;
+    imposte_latenti_eur: number;
+    valore_dopo_imposte_eur: number;
+    rendimento_dopo_imposte: number | null;
+  } | null;
+  nota_dividendi?: string;
+}
+
+export interface TaxOperation {
+  day: string;
+  instrument: string;
+  category: string;
+  side: "acquisto" | "vendita";
+  quantity: number;
+  amount_eur: number;
+  fees_eur: number;
+}
+
+export interface TaxCalc extends TaxResult {
+  vendite: { day: string; instrument: string; result_eur: number; proceeds_eur: number; cost_eur: number }[];
+  posizioni_rimaste: Record<string, { quantita: number; costo_eur: number }>;
+}
+
 export const api = {
   watchlist: () => call<WatchItem[]>("/watchlist"),
   prices: (id: string, days = 730, asOf?: string) =>
@@ -1492,4 +1567,7 @@ export const api = {
   weeklyReports: () => call<WeeklyReports>("/weekly-reports"),
   weeklyReportNow: () =>
     call<WeeklyReports & { preparato: boolean; nota_ai?: string }>("/weekly-reports", { method: "POST" }),
+  taxPaper: (regime?: string) => call<PaperTax>(`/tax/paper${q({ regime })}`),
+  taxCalculate: (regime: string, operazioni: TaxOperation[], zainetto: { year: number; amount_eur: number }[]) =>
+    call<TaxCalc>("/tax/calculate", { method: "POST", body: JSON.stringify({ regime, operazioni, zainetto }) }),
 };

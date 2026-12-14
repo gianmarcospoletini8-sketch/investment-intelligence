@@ -33,6 +33,7 @@ from iip.analysis import (
     paper,
     portfolio,
     reports,
+    tax,
     weekly_report,
 )
 from iip.analysis.backtest import MODEL, run_backtest, strategies_catalog
@@ -1235,6 +1236,37 @@ def ai_devil(
     except (BudgetExceededError, LookupError, ValueError) as exc:
         raise _ai_errors(exc) from exc
     return decision_ai.comment_json(row)
+
+
+# --- fiscalita' italiana (ADR 0038) -------------------------------------------------------
+
+
+class TaxCalcRequest(BaseModel):
+    regime: str = "amministrato"
+    operazioni: list[dict[str, Any]]
+    zainetto: list[dict[str, Any]] = []
+
+
+@app.get("/api/v1/tax/paper")
+def tax_paper(
+    session: SessionDep,
+    settings: SettingsDep,
+    wl: WatchlistDep,
+    regime: Annotated[str | None, Query(pattern="^(amministrato|dichiarativo)$")] = None,
+) -> dict[str, Any]:
+    """Imposte del portafoglio simulato con le regole italiane, zainetto e bollo."""
+    return tax.paper_tax(Repository(session), wl, now(), settings, regime)
+
+
+@app.post("/api/v1/tax/calculate")
+def tax_calculate(body: TaxCalcRequest) -> dict[str, Any]:
+    """Calcolatore: operazioni in euro -> imposte, zainetto con scadenze, posizioni."""
+    if body.regime not in ("amministrato", "dichiarativo"):
+        raise HTTPException(422, "regime: amministrato o dichiarativo")
+    try:
+        return tax.calculate(body.operazioni, body.zainetto, body.regime, now().date())
+    except (ValueError, ValidationError) as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 # --- report settimanale (Fase 5.6, ADR 0037) ---------------------------------------------
