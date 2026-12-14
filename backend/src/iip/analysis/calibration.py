@@ -73,7 +73,13 @@ from iip.engines.decision.strategies import (
     multifactor,
     stock_momentum,
 )
-from iip.engines.decision.trials import is_trial, out_of_sample, trial_report
+from iip.engines.decision.trials import (
+    distribution_keys,
+    is_trial,
+    out_of_sample,
+    outcome_distribution,
+    trial_report,
+)
 from iip.engines.market import RateConvention, annual_effective
 from iip.engines.series.returns import ReturnKind
 
@@ -609,6 +615,9 @@ def run_calibration(
     this_run = {f"{SIM_VERSION}:{r.key}" for r in sims if is_trial(r.key)}
     sim_info["prove"] = trial_report(sims, f"indice_{TRIAL_REFERENCE}", len(seen - this_run))
     sim_info["fuori_campione"] = out_of_sample(sims, f"indice_{TRIAL_REFERENCE}")
+    sim_info["distribuzione"] = outcome_distribution(
+        sims, f"indice_{TRIAL_REFERENCE}", distribution_keys(sims)
+    )
     result: dict[str, Any] = {
         "creata": today.isoformat(),
         "anni": years,

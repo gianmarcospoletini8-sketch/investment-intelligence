@@ -82,3 +82,34 @@ def test_out_of_sample_judges_first_half_choice_on_second_half() -> None:
     assert out["correlazione_di_rango"] == pytest.approx(-0.9)
     assert out["mediana_seconda_meta"] == 0.15
     assert out_of_sample(sims[:4], "indice_SPY") is None  # troppo poche combinazioni
+
+
+def test_outcome_distribution_pairs_months_with_index() -> None:
+    from iip.engines.decision.trials import distribution_keys, outcome_distribution
+
+    rng = np.random.default_rng(3)
+    spy = list(rng.normal(0.008, 0.045, 120))
+    sims = [
+        _result("indice_SPY", spy),
+        _result("indice_VWRL", [x - 0.001 for x in spy]),
+        _result("copia", spy),  # identica all'indice: vantaggio sempre zero
+        _result("strategia_meglio", [x + 0.004 for x in spy]),
+        _result("rumore", [x + rng.normal(0, 0.03) for x in spy]),
+    ]
+    sims = [r.model_copy(update={"annual_return": 0.1}) for r in sims]
+    keys = distribution_keys(sims)
+    assert keys[0] == "strategia_meglio" and "indice_VWRL" in keys and "indice_SPY" not in keys
+    out = outcome_distribution(sims, "indice_SPY", keys + ["copia"], paths=500)
+    assert out is not None
+    rows = out["per_combinazione"]
+    same = rows["copia"]
+    assert same["vantaggio_annuo"]["p5"] == pytest.approx(0, abs=1e-12)
+    assert same["prob_sotto_indice_alla_fine"] == 0
+    better = rows["strategia_meglio"]
+    assert better["prob_sotto_indice_alla_fine"] == 0  # +0,4% ogni mese, gli stessi mesi
+    assert better["prob_tre_anni_sotto_indice"] == 0
+    assert better["storia_finestre_tre_anni_sotto"] == 0
+    noisy = rows["rumore"]
+    assert 0 < noisy["prob_tre_anni_sotto_indice"] <= 1
+    assert noisy["vantaggio_annuo"]["p5"] < noisy["vantaggio_annuo"]["p95"]
+    assert rows["indice_VWRL"]["prob_sotto_indice_alla_fine"] == 1

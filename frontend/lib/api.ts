@@ -1193,6 +1193,25 @@ export interface SimResult {
   exit_tax_eur?: number | null;
 }
 
+export interface OutcomeDistribution {
+  riferimento: string;
+  percorsi: number;
+  blocco_mesi: number;
+  finestra_mesi: number;
+  per_combinazione: Record<
+    string,
+    {
+      mesi: number;
+      rendimento_annuo: { p5: number; p50: number; p95: number };
+      vantaggio_annuo: { p5: number; p50: number; p95: number };
+      prob_sotto_indice_alla_fine: number;
+      prob_perdita_alla_fine: number;
+      prob_tre_anni_sotto_indice: number | null;
+      storia_finestre_tre_anni_sotto: number | null;
+    }
+  >;
+}
+
 export interface OutOfSample {
   periodo_scelta: string[];
   periodo_giudizio: string[];
@@ -1251,6 +1270,7 @@ export interface CalibrationResult {
     imposte?: string | null;
     prove?: TrialReport | null;
     fuori_campione?: OutOfSample | null;
+    distribuzione?: OutcomeDistribution | null;
     strategie?: {
       versione: string;
       etichette: Record<string, string>;

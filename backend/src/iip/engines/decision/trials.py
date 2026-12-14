@@ -143,3 +143,104 @@ def out_of_sample(results: Sequence[SimResult], reference_key: str) -> dict[str,
         "mediana_seconda_meta": float(np.median(list(second.values()))),
         "correlazione_di_rango": rho,
     }
+
+
+PATHS = 2000
+BLOCK = 12  # mesi per blocco: tiene insieme le fasi di mercato
+WINDOW = 36  # "tre anni di fila"
+MAX_DISTRIBUTIONS = 15
+
+
+def _block_index(t: int, n: int, rng: np.random.Generator) -> np.ndarray:
+    blocks = -(-t // BLOCK)
+    starts = rng.integers(0, t, size=(n, blocks))
+    idx = (starts[:, :, None] + np.arange(BLOCK)[None, None, :]) % t
+    out: np.ndarray = idx.reshape(n, blocks * BLOCK)[:, :t]
+    return out
+
+
+def _annual(r: np.ndarray, months: int) -> np.ndarray:
+    out: np.ndarray = np.exp(np.log1p(r).sum(axis=-1) * 12 / months) - 1
+    return out
+
+
+def outcome_distribution(
+    results: Sequence[SimResult],
+    reference_key: str,
+    keys: Sequence[str],
+    paths: int = PATHS,
+    seed: int = 20261212,
+) -> dict[str, Any] | None:
+    """Distribuzione dei risultati possibili (ADR 0044): i mesi della storia rimescolati a
+    blocchi di 12 (circolari), **gli stessi mesi per la combinazione e per l'S&P 500**, cosi'
+    resta il legame tra i due. Per ogni combinazione: rendimento annuo e vantaggio annuo
+    sull'indice ai percentili 5, 50 e 95, probabilita' di finire sotto l'indice e
+    probabilita' di attraversare almeno tre anni di fila sotto l'indice; per confronto la
+    quota di finestre di tre anni sotto l'indice nella storia vera."""
+    ref = next((r for r in results if r.key == reference_key), None)
+    if ref is None:
+        return None
+    ref_m = _monthly(ref)
+    rng = np.random.default_rng(seed)
+    rows: dict[str, dict[str, Any]] = {}
+    for r in results:
+        if r.key not in keys:
+            continue
+        m = _monthly(r)
+        common = sorted(set(m) & set(ref_m))
+        t = len(common)
+        if t < MIN_MONTHS:
+            continue
+        s = np.array([m[d] for d in common], dtype=np.float64)
+        b = np.array([ref_m[d] for d in common], dtype=np.float64)
+        idx = _block_index(t, paths, rng)
+        sp, bp = s[idx], b[idx]
+        ann_s, ann_b = _annual(sp, t), _annual(bp, t)
+        excess = ann_s - ann_b
+        row: dict[str, Any] = {
+            "mesi": t,
+            "rendimento_annuo": _pcts(ann_s),
+            "vantaggio_annuo": _pcts(excess),
+            "prob_sotto_indice_alla_fine": float(np.mean(excess < 0)),
+            "prob_perdita_alla_fine": float(np.mean(ann_s < 0)),
+            "prob_tre_anni_sotto_indice": None,
+            "storia_finestre_tre_anni_sotto": None,
+        }
+        if t >= WINDOW + 12:
+            gap = np.log1p(sp) - np.log1p(bp)
+            cum = np.concatenate([np.zeros((paths, 1)), np.cumsum(gap, axis=1)], axis=1)
+            roll = cum[:, WINDOW:] - cum[:, :-WINDOW]
+            row["prob_tre_anni_sotto_indice"] = float(np.mean(roll.min(axis=1) < 0))
+            real = np.concatenate([[0.0], np.cumsum(np.log1p(s) - np.log1p(b))])
+            real_roll = real[WINDOW:] - real[:-WINDOW]
+            row["storia_finestre_tre_anni_sotto"] = float(np.mean(real_roll < 0))
+        rows[r.key] = row
+    if not rows:
+        return None
+    return {
+        "riferimento": reference_key,
+        "percorsi": paths,
+        "blocco_mesi": BLOCK,
+        "finestra_mesi": WINDOW,
+        "per_combinazione": rows,
+    }
+
+
+def _pcts(x: np.ndarray) -> dict[str, float]:
+    p5, p50, p95 = np.percentile(x, [5, 50, 95])
+    return {"p5": float(p5), "p50": float(p50), "p95": float(p95)}
+
+
+def distribution_keys(results: Sequence[SimResult], top: int = 5) -> list[str]:
+    """Le combinazioni da rimescolare: tutte le strategie a pesi, le migliori ``top`` per
+    rendimento annuo tra le altre prove e gli indici di riferimento diversi dall'S&P 500."""
+    trials = [r for r in results if is_trial(r.key)]
+    strategies = [r.key for r in trials if r.key.startswith("strategia_")]
+    others = sorted(
+        (r for r in trials if not r.key.startswith("strategia_") and r.annual_return is not None),
+        key=lambda r: r.annual_return or 0.0,
+        reverse=True,
+    )
+    refs = [r.key for r in results if r.key.startswith("indice_") and r.key != "indice_SPY"]
+    keys = strategies + [r.key for r in others[:top]] + refs + ["pesi_uguali"]
+    return keys[:MAX_DISTRIBUTIONS]

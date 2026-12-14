@@ -3,7 +3,7 @@
 import type { Data } from "plotly.js";
 import { useState } from "react";
 import Chart, { AXIS } from "@/components/Plot";
-import type { OutOfSample, SimResult, TrialReport } from "@/lib/api";
+import type { OutcomeDistribution, OutOfSample, SimResult, TrialReport } from "@/lib/api";
 import { amount, num, pct } from "@/lib/format";
 
 type Style = { color: string; dash?: "dash" | "dot"; width: number };
@@ -177,6 +177,46 @@ function OutOfSampleView({ o, names }: { o?: OutOfSample | null; names: Record<s
   );
 }
 
+function DistributionView({ d, names }: { d?: OutcomeDistribution | null; names: Record<string, string> }) {
+  if (!d) return null;
+  const range = (x: { p5: number; p50: number; p95: number }) => `${signed(x.p5)} / ${signed(x.p50)} / ${signed(x.p95)}`;
+  return (
+    <div className="card">
+      <h3>Distribuzione dei risultati possibili</h3>
+      <p className="small muted">
+        I mesi della storia rimescolati {num(d.percorsi, 0)} volte a blocchi di {d.blocco_mesi} mesi, gli stessi mesi
+        per la combinazione e per l&apos;S&amp;P 500. Mostra quanto il risultato dipende dall&apos;ordine in cui sono
+        arrivati gli anni buoni e cattivi, e quanto spesso si resta {d.finestra_mesi / 12} anni di fila sotto
+        l&apos;indice: e&apos; il momento in cui si abbandona una strategia.
+      </p>
+      <table className="small">
+        <thead>
+          <tr>
+            <th>Combinazione</th>
+            <th style={{ textAlign: "right" }}>Rendimento annuo (5% / mediana / 95%)</th>
+            <th style={{ textAlign: "right" }}>Vantaggio sull&apos;indice (5% / mediana / 95%)</th>
+            <th style={{ textAlign: "right" }}>Finisce sotto l&apos;indice</th>
+            <th style={{ textAlign: "right" }}>Almeno 3 anni di fila sotto</th>
+            <th style={{ textAlign: "right" }}>Nella storia vera: finestre di 3 anni sotto</th>
+          </tr>
+        </thead>
+        <tbody>
+          {Object.entries(d.per_combinazione).map(([k, r]) => (
+            <tr key={k}>
+              <td>{names[k] ?? k}</td>
+              <td style={{ textAlign: "right" }}>{range(r.rendimento_annuo)}</td>
+              <td style={{ textAlign: "right" }}>{range(r.vantaggio_annuo)}</td>
+              <td style={{ textAlign: "right" }}>{pct(r.prob_sotto_indice_alla_fine, 0)}</td>
+              <td style={{ textAlign: "right" }}>{pct(r.prob_tre_anni_sotto_indice, 0)}</td>
+              <td style={{ textAlign: "right" }}>{pct(r.storia_finestre_tre_anni_sotto, 0)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function taxTotal(r: SimResult): string {
   if (r.taxes_eur == null) return "-";
   return amount((r.taxes_eur ?? 0) + (r.stamp_eur ?? 0) + (r.exit_tax_eur ?? 0), "EUR");
@@ -197,6 +237,7 @@ export function SimulationView({
   taxNote,
   trials,
   outOfSample,
+  distribution,
   strategies,
 }: {
   results: SimResult[];
@@ -213,6 +254,7 @@ export function SimulationView({
   taxNote?: string | null;
   trials?: TrialReport | null;
   outOfSample?: OutOfSample | null;
+  distribution?: OutcomeDistribution | null;
   strategies?: { etichette: Record<string, string>; ultimi_pesi: Record<string, { data: string; pesi: Record<string, number> }> };
 }) {
   const withRules = results.some((r) => r.exit_rule);
@@ -431,6 +473,7 @@ export function SimulationView({
       </p>
       <TrialNote trials={trials} />
       <OutOfSampleView o={outOfSample} names={Object.fromEntries(results.map((r) => [r.key, r.label]))} />
+      <DistributionView d={distribution} names={Object.fromEntries(results.map((r) => [r.key, r.label]))} />
 
       {strategyRows.length ? (
         <StrategySection
