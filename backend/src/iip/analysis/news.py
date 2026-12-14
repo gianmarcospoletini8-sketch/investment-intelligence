@@ -9,7 +9,9 @@ from typing import Any
 
 from iip.core.watchlist import Watchlist
 from iip.db.repository import Repository
+from iip.db.schema import NewsLabelRow
 from iip.engines.news.dedup import Story, group_stories
+from iip.engines.news.selection import key_of
 from iip.engines.news.sessions import exchange_for, reaction_session
 from iip.engines.news.topics import TOPICS, main_topic, official_topics
 
@@ -22,14 +24,35 @@ LIMITS = [
     "Finnhub gratuito: solo titoli USA, circa un anno di storico.",
     "Yahoo: solo le notizie recenti; per i titoli europei l'archivio cresce da quando la "
     "piattaforma le salva.",
-    "Le notizie delle testate restano 'da classificare' finche' non arriva la classificazione AI.",
+    "Le notizie delle testate sono classificate dall'AI (Haiku) solo da quando la funzione e' "
+    "attiva e solo le piu' importanti di ogni giorno; le altre restano 'da classificare'.",
 ]
 
 
-def _story_json(st: Story, sessions: list[Any], currency: str) -> dict[str, Any]:
+TONE_DAYS = 7
+
+
+def _label_json(row: NewsLabelRow) -> dict[str, Any]:
+    return {
+        "riguarda": row.about,
+        "argomento": row.topic,
+        "tono": row.tone,
+        "rilevanza": row.relevance,
+        "modello": row.model,
+        "classificata": row.created_at.isoformat(),
+    }
+
+
+def _story_json(
+    st: Story, sessions: list[Any], currency: str, labels: dict[tuple[str, str], NewsLabelRow]
+) -> dict[str, Any]:
     lead = st.lead
     reaction = reaction_session(st.published_at, sessions, exchange_for(currency))
     topic = main_topic(lead)
+    label = labels.get(key_of(lead))
+    ai = _label_json(label) if label is not None and label.status == "ok" else None
+    if ai is not None and topic == "da_classificare" and ai["argomento"] in TOPICS:
+        topic = ai["argomento"]
     others = [n for n in st.items if n is not lead]
     return {
         "pubblicata": st.published_at.isoformat(),
@@ -45,6 +68,7 @@ def _story_json(st: Story, sessions: list[Any], currency: str) -> dict[str, Any]
         "argomento": topic,
         "argomento_nome": TOPICS[topic],
         "argomenti": official_topics(lead.categories),
+        "ai": ai,
         "categorie": lead.categories,
         "fonti": st.sources,
         "testate": st.publishers,
@@ -73,8 +97,16 @@ def news_view(
     bars = repo.bars_as_of(instrument, since.date() - timedelta(days=7), as_of.date(), as_of)
     source = next((s for s in item.sources if bars.get(s)), None)
     sessions = sorted({b.trade_date for b in bars.get(source, [])}) if source else []
-    out = [_story_json(st, sessions, item.currency) for st in stories]
+    labels = repo.news_labels(instrument, as_of)
+    out = [_story_json(st, sessions, item.currency, labels) for st in stories]
     by_topic = Counter(s["argomento"] for s in out)
+    recent = (as_of - timedelta(days=TONE_DAYS)).isoformat()
+    tones = Counter(
+        s["ai"]["tono"]
+        for s in out
+        if s["ai"] and s["ai"]["riguarda"] == "si" and s["ai"]["rilevanza"] != "bassa"
+        if s["pubblicata"] >= recent
+    )
     return {
         "instrument": instrument,
         "as_of": as_of.isoformat(),
@@ -88,6 +120,15 @@ def news_view(
                 k: {"nome": TOPICS[k], "storie": v} for k, v in by_topic.most_common()
             },
             "per_fonte": dict(Counter(n.provenance.source_id for n in items)),
+            "classificate_ai": sum(1 for s in out if s["ai"]),
+            "tono_ultimi_giorni": {
+                "giorni": TONE_DAYS,
+                "positive": tones.get("positivo", 0),
+                "negative": tones.get("negativo", 0),
+                "neutre": tones.get("neutro", 0),
+                "miste": tones.get("misto", 0),
+                "nota": "Solo notizie che riguardano la societa', con rilevanza media o alta.",
+            },
         },
         "storie": out,
         "limiti": LIMITS,

@@ -346,6 +346,32 @@ class NewsItemRow(Base):
     retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class NewsLabelRow(Base):
+    """Classificazione AI di una notizia delle testate (ADR 0038)."""
+
+    __tablename__ = "news_label"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    instrument: Mapped[str] = mapped_column(Text)
+    source_id: Mapped[str] = mapped_column(ForeignKey("data_source.id"))
+    source_ref: Mapped[str] = mapped_column(Text)
+    batch_id: Mapped[int | None] = mapped_column(ForeignKey("ai_batch.id"), nullable=True)
+    mode: Mapped[str] = mapped_column(String(8))
+    model: Mapped[str] = mapped_column(Text)
+    prompt_version: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(12))
+    about: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    topic: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    tone: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    relevance: Mapped[str | None] = mapped_column(String(6), nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cache_read_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cache_write_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cost_usd: Mapped[Decimal] = mapped_column(Numeric(12, 6), default=Decimal(0))
+
+
 class WeeklyReportRow(Base):
     """Fatti della settimana calcolati da Python, con l'eventuale invio a Claude (ADR 0037)."""
 

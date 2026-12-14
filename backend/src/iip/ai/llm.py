@@ -109,6 +109,9 @@ class Request:
     system: str
     messages: list[dict[str, Any]]
     schema: type[BaseModel]
+    # Ragionamento: None = quello del modello (adattivo). La classificazione delle notizie
+    # lo spegne ({"type": "disabled"}, ammesso da Haiku 5.5 fino allo sforzo "high").
+    thinking: dict[str, Any] | None = None
 
     def prompt_chars(self) -> int:
         return len(self.system) + sum(len(json.dumps(m, ensure_ascii=False)) for m in self.messages)
@@ -144,6 +147,8 @@ def _params(req: Request, immediate: bool) -> dict[str, Any]:
             "format": {"type": "json_schema", "schema": anthropic.transform_schema(req.schema)},
         },
     }
+    if req.thinking is not None:
+        params["thinking"] = req.thinking
     if immediate and req.model in FALLBACK_MODELS:
         params["extra_headers"] = {"anthropic-beta": FALLBACK_BETA}
         params["extra_body"] = {"fallbacks": "default"}
