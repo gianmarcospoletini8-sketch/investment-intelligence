@@ -1728,6 +1728,43 @@ export interface GoalOutcome {
   monthly_for_80: number | null;
 }
 
+export interface UcitsComparison {
+  dal: string;
+  al: string;
+  mesi: number;
+  rendimento_annuo_usa: number;
+  rendimento_annuo_europeo: number;
+  differenza_annua: number;
+  scarto_di_inseguimento: number;
+  correlazione: number | null;
+  per_anno: { anno: number; mesi: number; usa: number; europeo: number; differenza: number }[];
+}
+
+export interface UcitsPair {
+  usa: string;
+  ucits: string;
+  nome: string;
+  isin: string;
+  indice: string;
+  ter: number;
+  replica: string;
+  dividendi: string;
+  dal: string;
+  borsa_italiana: string | null;
+  xetra: string | null;
+  fiscale: string;
+  nota_fiscale?: string;
+  fonte: string;
+  confronto: UcitsComparison | null;
+  motivo: string | null;
+}
+
+export interface UcitsResult {
+  coppie: UcitsPair[];
+  verificato: string | null;
+  avvertenza: string;
+}
+
 export interface RegimeMonth {
   month: string;
   phase: string | null;
@@ -1874,6 +1911,7 @@ export const api = {
     }),
   weeklyReports: () => call<WeeklyReports>("/weekly-reports"),
   regimes: () => call<Regimes>("/regimes"),
+  ucits: () => call<UcitsResult>("/ucits"),
   weeklyReportNow: () =>
     call<WeeklyReports & { preparato: boolean; nota_ai?: string }>("/weekly-reports", { method: "POST" }),
   taxPaper: (regime?: string) => call<PaperTax>(`/tax/paper${q({ regime })}`),

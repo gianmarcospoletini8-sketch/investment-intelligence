@@ -26,6 +26,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Link href="/obiettivi">PAC e obiettivi</Link>
             <Link href="/regimi">Regimi</Link>
             <Link href="/fiscale">Fiscale</Link>
+            <Link href="/ucits">ETF europei</Link>
             <Link href="/taratura">Taratura</Link>
             <Link href="/prova-modelli">Prova AI</Link>
             <Link href="/screener">Screener</Link>
