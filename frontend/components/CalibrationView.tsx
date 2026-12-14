@@ -163,6 +163,7 @@ export function CalibrationView() {
                 variantWeights={r.simulazione.pesi_varianti}
                 cashRate={r.simulazione.tasso_liquidita}
                 taxNote={r.simulazione.imposte}
+                trials={r.simulazione.prove}
                 strategies={r.simulazione.strategie}
               />
             </>

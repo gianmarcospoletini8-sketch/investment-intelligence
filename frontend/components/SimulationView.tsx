@@ -3,7 +3,7 @@
 import type { Data } from "plotly.js";
 import { useState } from "react";
 import Chart, { AXIS } from "@/components/Plot";
-import type { SimResult } from "@/lib/api";
+import type { SimResult, TrialReport } from "@/lib/api";
 import { amount, num, pct } from "@/lib/format";
 
 type Style = { color: string; dash?: "dash" | "dot"; width: number };
@@ -105,6 +105,28 @@ function Swatch({ s }: { s: Style }) {
   );
 }
 
+function merit(trials: TrialReport | null | undefined, key: string): string {
+  const t = trials?.per_combinazione[key];
+  return t ? pct(t.probabilita, 0) : "-";
+}
+
+function TrialNote({ trials }: { trials?: TrialReport | null }) {
+  if (!trials) return null;
+  const best = trials.per_combinazione[trials.migliore];
+  return (
+    <div className="notice small">
+      <strong>Contatore delle prove:</strong> finora {trials.prove_totali} combinazioni provate (
+      {trials.prove_in_questa_taratura} in questa taratura). Con tante prove qualcuna batte l&apos;S&amp;P 500 per
+      fortuna: la colonna &quot;Batte l&apos;indice per merito&quot; corregge per questo. La migliore contro
+      l&apos;indice ({trials.migliore}) ha probabilita&apos; {pct(best.probabilita, 0)} (senza correzione{" "}
+      {pct(best.probabilita_senza_correzione, 0)}):{" "}
+      {trials.migliore_regge
+        ? "il vantaggio regge alla correzione."
+        : "il vantaggio non basta a escludere la fortuna (serve almeno il 95%)."}
+    </div>
+  );
+}
+
 function taxTotal(r: SimResult): string {
   if (r.taxes_eur == null) return "-";
   return amount((r.taxes_eur ?? 0) + (r.stamp_eur ?? 0) + (r.exit_tax_eur ?? 0), "EUR");
@@ -123,6 +145,7 @@ export function SimulationView({
   variantWeights,
   cashRate,
   taxNote,
+  trials,
   strategies,
 }: {
   results: SimResult[];
@@ -137,6 +160,7 @@ export function SimulationView({
   variantWeights?: Record<string, { data: string; pesi: Record<string, number>; nota: string | null }[]>;
   cashRate?: string | null;
   taxNote?: string | null;
+  trials?: TrialReport | null;
   strategies?: { etichette: Record<string, string>; ultimi_pesi: Record<string, { data: string; pesi: Record<string, number> }> };
 }) {
   const withRules = results.some((r) => r.exit_rule);
@@ -250,6 +274,12 @@ export function SimulationView({
               </th>
             ) : null}
             <th style={{ textAlign: "right" }}>Costi</th>
+            <th
+              style={{ textAlign: "right" }}
+              title="Probabilita' che batta l'S&P 500 per merito e non per fortuna, tenendo conto di tutte le combinazioni provate (Sharpe sgonfiato)"
+            >
+              Batte l&apos;indice per merito
+            </th>
             <th style={{ textAlign: "right" }} title="Imposte pagate sulle vendite, bollo e imposta se si vendesse tutto alla fine (gia' tolte dal valore)">
               Imposte e bollo
             </th>
@@ -278,6 +308,7 @@ export function SimulationView({
                 </td>
               ) : null}
               <td style={{ textAlign: "right" }}>{amount(r.costs_eur, "EUR")}</td>
+              <td style={{ textAlign: "right" }}>{merit(trials, r.key)}</td>
               <td style={{ textAlign: "right" }}>{taxTotal(r)}</td>
               <td style={{ textAlign: "right" }}>{pct(r.avg_cash_share, 0)}</td>
             </tr>
@@ -341,11 +372,12 @@ export function SimulationView({
         {withRules
           ? " Vende con una delle quattro regole: dopo 12 mesi; quando il segnale si spegne, con un margine (DCF: prezzo sopra il valore Base; storia: tornato nella meta' bassa della sua storia; ciclo: oltre circa 25 volte gli utili medi; qualita' e andamento: andamento negativo o sotto la media a 200 giorni); quando il prezzo supera il valore Bull; oppure a -25% dal massimo raggiunto dopo l'acquisto."
           : " Rivende ogni acquisto dopo 12 mesi."}{" "}
-        Commissione 0,10% con minimo 2,50 € per ordine, cambio BCE, dividendi reinvestiti, niente tasse. Gli indici di
+        Commissione 0,10% con minimo 2,50 € per ordine, cambio BCE, dividendi reinvestiti{taxNote ? "" : ", niente tasse"}. Gli indici di
         riferimento (S&P 500 e FTSE All-World, tramite i loro ETF a rendimento totale) e la watchlist a pesi uguali sono
         comprati all'inizio e tenuti. Titoli di oggi, quindi senza quelli usciti dal listino: il passato e' piu'
         favorevole del vero. Non e' una promessa di rendimento e non e' consulenza finanziaria.
       </p>
+      <TrialNote trials={trials} />
 
       {strategyRows.length ? (
         <StrategySection
@@ -353,6 +385,7 @@ export function SimulationView({
           refs={results.filter((r) => CHART_REFS.has(r.key) || r.key === "pesi_uguali")}
           capital={capital}
           last={strategies?.ultimi_pesi}
+          trials={trials}
         />
       ) : null}
 
@@ -575,11 +608,13 @@ function StrategySection({
   refs,
   capital,
   last,
+  trials,
 }: {
   rows: SimResult[];
   refs: SimResult[];
   capital: number;
   last?: Record<string, { data: string; pesi: Record<string, number> }>;
+  trials?: TrialReport | null;
 }) {
   const spy = refs.find((r) => r.key === "indice_SPY");
   const beats = (r: SimResult) => {
@@ -625,6 +660,12 @@ function StrategySection({
             <th style={{ textAlign: "right" }}>Calo massimo</th>
             <th style={{ textAlign: "right" }}>Operazioni</th>
             <th style={{ textAlign: "right" }}>Costi</th>
+            <th
+              style={{ textAlign: "right" }}
+              title="Probabilita' che batta l'S&P 500 per merito e non per fortuna, tenendo conto di tutte le combinazioni provate (Sharpe sgonfiato)"
+            >
+              Batte l&apos;indice per merito
+            </th>
             <th style={{ textAlign: "right" }} title="Imposte pagate sulle vendite, bollo e imposta se si vendesse tutto alla fine (gia' tolte dal valore)">
               Imposte e bollo
             </th>
@@ -642,6 +683,7 @@ function StrategySection({
               <td style={{ textAlign: "right" }}>{pct(r.max_drawdown, 1)}</td>
               <td style={{ textAlign: "right" }}>{num(r.trades + (r.core_switches ?? 0), 0)}</td>
               <td style={{ textAlign: "right" }}>{amount(r.costs_eur, "EUR")}</td>
+              <td style={{ textAlign: "right" }}>{merit(trials, r.key)}</td>
               <td style={{ textAlign: "right" }}>{taxTotal(r)}</td>
               <td>{isStrategyRow(r) ? (beats(r) ? "si'" : "no") : ""}</td>
             </tr>

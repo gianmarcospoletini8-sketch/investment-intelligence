@@ -693,6 +693,21 @@ class Repository:
     def calc_run(self, run_id: int) -> CalcRun | None:
         return self.s.get(CalcRun, run_id)
 
+    def calibration_trial_keys(self, model_name: str) -> set[str]:
+        """Combinazioni simulate in tutte le tarature salvate, come "versione:chiave"
+        (contatore delle prove, ADR 0043)."""
+        sql = text(
+            """
+            SELECT DISTINCT coalesce(output->'simulazione'->>'versione', '') || ':' ||
+                   (x->>'key') AS k
+              FROM calc_run,
+                   jsonb_array_elements(
+                       coalesce(output->'simulazione'->'risultati', '[]'::jsonb)) AS x
+             WHERE model_name = :m
+            """
+        )
+        return {r.k for r in self.s.execute(sql, {"m": model_name}) if r.k}
+
     def calc_runs(
         self, limit: int = 50, model_name: str | None = None, instrument: str | None = None
     ) -> list[CalcRun]:

@@ -1193,6 +1193,25 @@ export interface SimResult {
   exit_tax_eur?: number | null;
 }
 
+export interface TrialReport {
+  riferimento: string;
+  prove_totali: number;
+  prove_in_questa_taratura: number;
+  prove_precedenti: number;
+  migliore: string;
+  migliore_regge: boolean;
+  per_combinazione: Record<
+    string,
+    {
+      sharpe_eccesso_annuo: number;
+      soglia_annua: number;
+      probabilita: number;
+      probabilita_senza_correzione: number;
+      mesi: number;
+    }
+  >;
+}
+
 export interface CalibrationResult {
   creata: string;
   anni: number;
@@ -1209,6 +1228,7 @@ export interface CalibrationResult {
     pesi_varianti?: Record<string, { data: string; pesi: Record<string, number>; nota: string | null }[]>;
     tasso_liquidita?: string | null;
     imposte?: string | null;
+    prove?: TrialReport | null;
     strategie?: {
       versione: string;
       etichette: Record<string, string>;
