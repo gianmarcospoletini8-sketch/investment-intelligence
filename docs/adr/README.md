@@ -43,3 +43,4 @@
 | 0039 | [Fiscalita' italiana: zainetto, redditi di capitale e diversi, regimi](0039-fiscalita-italiana.md) | accettata |
 | 0040 | [PAC sullo storico e simulatore di obiettivi](0040-pac-e-obiettivi.md) | accettata |
 | 0041 | [Regimi di mercato](0041-regimi-di-mercato.md) | accettata |
+| 0042 | [Imposte italiane e bollo nella simulazione della taratura](0042-imposte-nella-simulazione.md) | accettata |

@@ -78,6 +78,12 @@ from iip.engines.series.returns import ReturnKind
 
 MODEL = "taratura"
 HISTORICAL_MODEL = "universo_storico"
+TAX_NOTE = (
+    "Imposte italiane (regime amministrato): 26% a ogni vendita in guadagno, minusvalenze "
+    "dei titoli e perdite degli ETF nello zainetto per 4 anni, guadagni degli ETF senza "
+    "compensazione; bollo 0,2% l'anno. Ogni curva vale quanto resterebbe vendendo tutto "
+    "quel giorno. Gli ETF americani contano come ETF europei equivalenti; dividendi lordi."
+)
 HISTORICAL_ETF_FILE = "etf.json"
 HORIZON_DAYS = 365
 # indici di riferimento per la simulazione: ognuno comprato all'inizio e tenuto
@@ -250,6 +256,7 @@ def simulations(
     etf_names: dict[str, str] | None = None,
     equal_weight_ids: list[str] | None = None,
     strategies: dict[str, Weights] | None = None,
+    taxes: bool = True,
 ) -> tuple[list[SimResult], dict[str, Any]]:
     """Portafoglio da ``capital`` euro per ogni segnale, ogni indice di riferimento e la
     watchlist a pesi uguali.
@@ -257,8 +264,11 @@ def simulations(
     ``etf_names``: ETF candidati del modello (di norma ``CORE_ETFS``; con l'universo storico
     anche gli ETF dell'elenco). ``equal_weight_ids``: titoli del portafoglio a pesi uguali
     (di norma tutti quelli osservati; con l'universo storico solo quelli presenti alla
-    prima data, per non scegliere col senno di poi)."""
+    prima data, per non scegliere col senno di poi). ``taxes``: imposte italiane e bollo,
+    curve al netto di quanto si pagherebbe vendendo tutto (ADR 0042)."""
     etf_names = CORE_ETFS if etf_names is None else etf_names
+    etfs = set(etf_names) | set(references) | set(CORE_CHOICES)
+    tx: dict[str, Any] = {"taxes": taxes, "etfs": etfs}
 
     def conv(lag: int) -> EurLevels:
         out: dict[str, dict[date, float]] = {}
@@ -319,6 +329,7 @@ def simulations(
                         idle,
                         mode if idle else None,
                         cash_rate,
+                        **tx,
                     )
                 )
     if MODEL_KEY in modes:  # ogni variante del modello ETF da sola, senza titoli
@@ -335,6 +346,7 @@ def simulations(
                     core=modes[v.value][1],
                     core_name=v.value,
                     cash_rate=cash_rate,
+                    **tx,
                 )
             )
         eq_etf = simulate_buy_and_hold(
@@ -345,18 +357,19 @@ def simulations(
             exec_lv,
             mark_lv,
             capital,
+            **tx,
         )
         if eq_etf is not None:
             out.append(eq_etf)
     for c in candidates:  # ogni ETF candidato comprato all'inizio e tenuto
         one = simulate_buy_and_hold(
-            f"etf_{c}", f"{c} · {etf_names[c]}", dates, {c: 1.0}, exec_lv, mark_lv, capital
+            f"etf_{c}", f"{c} · {etf_names[c]}", dates, {c: 1.0}, exec_lv, mark_lv, capital, **tx
         )
         if one is not None:
             out.append(one)
     for ref, label in references.items():
         idx = simulate_buy_and_hold(
-            f"indice_{ref}", label, dates, {ref: 1.0}, exec_lv, mark_lv, capital
+            f"indice_{ref}", label, dates, {ref: 1.0}, exec_lv, mark_lv, capital, **tx
         )
         if idx is not None:
             out.append(idx)
@@ -374,6 +387,7 @@ def simulations(
                 core_name=k,
                 cash_rate=cash_rate,
                 band=BAND,
+                **tx,
             )
         )
     stocks = set(equal_weight_ids) if equal_weight_ids is not None else {o.instrument for o in obs}
@@ -385,6 +399,7 @@ def simulations(
         exec_lv,
         mark_lv,
         capital,
+        **tx,
     )
     if eq is not None:
         out.append(eq)
@@ -395,6 +410,7 @@ def simulations(
         "pesi_varianti": model_weights,
         "modello_versione": ALLOCATION_VERSION,
         "etf_base": core,
+        "imposte": TAX_NOTE if taxes else None,
     }
     return out, info
 
@@ -466,6 +482,7 @@ def run_calibration(
     references: dict[str, str] | None = None,
     capital: float = 10_000.0,
     historical: tuple[HistoricalPlan, list[HistoricalEtf]] | None = None,
+    taxes: bool = True,
 ) -> dict[str, Any]:
     """Con ``historical`` (piano e ETF di ``iip universo-storico``, ADR 0032) a ogni fine
     mese entrano anche i titoli del campione che quel giorno erano nell'S&P 500, e gli ETF
@@ -574,6 +591,7 @@ def run_calibration(
         etf_names,
         first_ids if historical is not None else None,
         strategies,
+        taxes,
     )
     if strategies:
         sim_info["strategie"] = {
@@ -588,6 +606,7 @@ def run_calibration(
         "creata": today.isoformat(),
         "anni": years,
         "erp": equity_risk_premium,
+        "imposte": taxes,
         "riepilogo": cal.model_dump(mode="json"),
         "osservazioni": [o.model_dump(mode="json") for o in obs],
         "simulazione": {
@@ -619,6 +638,7 @@ def run_calibration(
             "erp": equity_risk_premium,
             "titoli": ids,
             "universo_storico": historical is not None,
+            "imposte": taxes,
         },
         {"date": [x.isoformat() for x in dates]},
         result,

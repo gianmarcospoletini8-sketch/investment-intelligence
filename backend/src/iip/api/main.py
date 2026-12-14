@@ -1389,6 +1389,8 @@ class CalibrationRequest(BaseModel):
     anni: int = 10
     # ADR 0032: titoli dell'S&P 500 alla data ed ETF dell'elenco (dopo iip universo-storico)
     universo_storico: bool = False
+    # ADR 0042: imposte italiane e bollo nella simulazione (False = al lordo)
+    imposte: bool = True
 
 
 @app.get("/api/v1/calibration")
@@ -1404,7 +1406,7 @@ def calibration_view(session: SessionDep) -> dict[str, Any]:
 
 
 def _run_calibration_background(
-    settings: Settings, wl: Watchlist, years: int, historical: bool = False
+    settings: Settings, wl: Watchlist, years: int, historical: bool = False, taxes: bool = True
 ) -> None:
     def progress(i: int, n: int) -> None:
         _calibration_state.update(fatti=i, totale=n)
@@ -1428,6 +1430,7 @@ def _run_calibration_background(
                 None,
                 settings.paper_capital_eur,
                 hist,
+                taxes,
             )
         _calibration_state["errore"] = None
     except Exception as exc:  # l'errore si mostra nella pagina
@@ -1450,8 +1453,15 @@ def calibration_start(
     if not _calibration_lock.acquire(blocking=False):
         raise HTTPException(409, "una taratura e' gia' in corso")
     _calibration_state.update(in_corso=True, errore=None, fatti=0, totale=years * 12)
-    background.add_task(_run_calibration_background, settings, wl, years, body.universo_storico)
-    return {"avviata": True, "anni": years, "universo_storico": body.universo_storico}
+    background.add_task(
+        _run_calibration_background, settings, wl, years, body.universo_storico, body.imposte
+    )
+    return {
+        "avviata": True,
+        "anni": years,
+        "universo_storico": body.universo_storico,
+        "imposte": body.imposte,
+    }
 
 
 @app.get("/api/v1/ai/trial")

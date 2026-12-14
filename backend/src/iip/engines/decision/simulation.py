@@ -13,7 +13,17 @@ Regole, uguali per ogni segnale:
 - gli ordini decisi a fine mese si eseguono alla seduta successiva (livello di qualche
   giorno dopo): niente acquisti al prezzo gia' visto;
 - costi: commissione 0,10% con minimo 2,50 euro per ordine (le regole del backtest);
-- tutto in euro con il cambio BCE del giorno; dividendi reinvestiti (rendimento totale).
+- tutto in euro con il cambio BCE del giorno; dividendi reinvestiti (rendimento totale);
+- con le imposte italiane (``taxes=True``, ADR 0042): 26% a ogni vendita in guadagno, con
+  le regole del regime amministrato. Guadagni dei titoli compensabili con le minusvalenze
+  dello zainetto (entro il 31 dicembre del quarto anno dopo); guadagni degli ETF tassati
+  per intero (redditi di capitale), perdite degli ETF nello zainetto. Bollo 0,2% l'anno
+  sul valore di titoli ed ETF, un dodicesimo a ogni fine mese, pagato con la liquidita' o,
+  se non basta, con una piccola parte di ogni posizione. Ogni punto della curva e' il
+  **valore netto se si vendesse tutto quel giorno** (tolta l'imposta sui guadagni non
+  ancora realizzati): cosi' una strategia che vende spesso paga subito, chi tiene a lungo
+  rinvia, e il confronto con l'indice comprato e tenuto e' alla pari. I dividendi restano
+  lordi (rendimento totale): le ritenute sono un passo successivo della checklist.
 
 Confronti: gli indici di riferimento (S&P 500 e FTSE All-World tramite i loro ETF), ognuno
 comprato all'inizio e tenuto, e la watchlist a pesi uguali comprata all'inizio con i titoli
@@ -27,12 +37,14 @@ from __future__ import annotations
 import math
 import statistics
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
 
-SIM_VERSION = "2.3"  # 2.3: strategie a pesi (ADR 0033), uscita dei non quotati
+SIM_VERSION = "2.4"  # 2.4: imposte italiane e bollo (ADR 0042)
+# 2.3: strategie a pesi (ADR 0033), uscita dei non quotati
 # 2.2: rendimento nelle due meta' del periodo
 # 2.1: soldi non usati in ETF (fisso o a rotazione)
 # 2.0: regole di vendita a confronto
@@ -41,6 +53,9 @@ MAX_WEIGHT = 0.10
 HOLD_MONTHS = 12
 COMMISSION_RATE = 0.001
 COMMISSION_MIN = 2.5
+TAX_RATE = 0.26
+STAMP_DUTY = 0.002  # l'anno, sul valore di titoli ed ETF
+CARRY_YEARS = 4  # minusvalenze usabili fino al 31 dicembre del quarto anno successivo
 
 # titolo -> data di fine mese -> livello di rendimento totale in euro alla seduta
 # successiva (prezzo di esecuzione) e al fine mese (valutazione)
@@ -76,6 +91,73 @@ class SimResult(BaseModel):
     core_switches: int = 0  # operazioni sugli ETF dei soldi non usati
     # rendimento annualizzato nella prima e nella seconda meta' del periodo (tenuta nel tempo)
     half_returns: list[float | None] = []
+    # imposte italiane (ADR 0042): None = simulazione al lordo
+    taxes_eur: float | None = None  # imposte pagate sulle vendite
+    stamp_eur: float | None = None  # bollo pagato
+    exit_tax_eur: float | None = None  # imposta se si vendesse tutto alla fine (gia' tolta)
+
+
+@dataclass
+class _Loss:
+    year: int
+    amount: float
+
+
+class _Taxes:
+    """Imposte italiane del regime amministrato (ADR 0042). Spento: tutto a zero."""
+
+    def __init__(self, on: bool) -> None:
+        self.on = on
+        self.bag: list[_Loss] = []
+        self.paid = 0.0
+        self.stamp = 0.0
+
+    def _alive(self, d: date) -> list[_Loss]:
+        self.bag = [x for x in self.bag if x.year + CARRY_YEARS >= d.year and x.amount > 1e-9]
+        return self.bag
+
+    def stock(self, gain: float, d: date) -> float:
+        """Vendita di un titolo: plusvalenza (redditi diversi) compensabile."""
+        if not self.on:
+            return 0.0
+        bag = self._alive(d)
+        if gain < 0:
+            bag.append(_Loss(d.year, -gain))
+            return 0.0
+        for x in bag:  # prima le minusvalenze piu' vecchie
+            used = min(x.amount, gain)
+            x.amount -= used
+            gain -= used
+        tax = gain * TAX_RATE
+        self.paid += tax
+        return tax
+
+    def etf(self, gain: float, d: date) -> float:
+        """Vendita di un ETF: guadagno tassato per intero, perdita nello zainetto."""
+        if not self.on:
+            return 0.0
+        if gain < 0:
+            self._alive(d).append(_Loss(d.year, -gain))
+            return 0.0
+        tax = gain * TAX_RATE
+        self.paid += tax
+        return tax
+
+    def latent(self, stock_gains: Sequence[float], etf_gains: Sequence[float], d: date) -> float:
+        """Imposta se si vendesse tutto il giorno ``d`` (non cambia lo zainetto)."""
+        if not self.on:
+            return 0.0
+        diversi = sum(stock_gains) + sum(g for g in etf_gains if g < 0)
+        available = sum(x.amount for x in self._alive(d))
+        taxable = max(0.0, diversi - available)
+        return TAX_RATE * (sum(g for g in etf_gains if g > 0) + taxable)
+
+    def stamp_due(self, value: float) -> float:
+        if not self.on or value <= 0:
+            return 0.0
+        due = value * STAMP_DUTY / 12
+        self.stamp += due
+        return due
 
 
 def _fee(amount: float) -> float:
@@ -155,6 +237,8 @@ def simulate_signal(
     core_name: str | None = None,
     cash_rate: Mapping[date, float] | None = None,
     band: float = 0.05,
+    taxes: bool = False,
+    etfs: frozenset[str] | set[str] = frozenset(),
 ) -> SimResult:
     """``signals``: titoli con segnale di acquisto a ogni fine mese. ``exits``: titoli da
     vendere a quella data (regole "segnale spento" e "sopra il Bull"). ``exec_levels``:
@@ -164,13 +248,19 @@ def simulate_signal(
     calendario {data: {ETF: peso}} = pesi del modello (il resto in liquidita'). Per comprare
     un titolo si vendono gli ETF in proporzione; i soldi delle vendite tornano negli ETF al
     ribilanciamento, che scambia un ETF solo se si scosta di piu' di ``band`` dal suo peso.
-    ``cash_rate``: rendimento annuo della liquidita' a ogni data (None = zero)."""
+    ``cash_rate``: rendimento annuo della liquidita' a ogni data (None = zero).
+    ``taxes``: imposte italiane e bollo (vedi sopra); la liquidita' non paga il bollo.
+    ``etfs``: strumenti tassati come ETF; gli altri (anche i titoli scelti dalle strategie
+    a pesi) come azioni."""
     exits = exits or {}
     cash_rate = cash_rate or {}
     cash = capital
     units: dict[str, float] = {}  # quote degli ETF di base
+    basis: dict[str, float] = {}  # costo fiscale delle quote degli ETF (con commissioni)
+    tax = _Taxes(taxes)
     last: dict[str, float] = {}  # ultimo livello di valutazione noto (buchi nei prezzi)
-    lots: list[tuple[str, float, int]] = []  # (titolo, quantita' di livello, mese di acquisto)
+    # (titolo, quantita' di livello, mese di acquisto, costo fiscale con commissione)
+    lots: list[tuple[str, float, int, float]] = []
     trades, costs, core_trades = 0, 0.0, 0
     held_months: list[int] = []
     points: list[SimPoint] = []
@@ -194,7 +284,7 @@ def simulate_signal(
 
     def value_at(lv: EurLevels, when: date) -> float:
         total = 0.0
-        for i, q, _ in lots:
+        for i, q, _, _ in lots:
             px = px_of(lv, i, when)
             if px:
                 total += q * px
@@ -210,18 +300,25 @@ def simulate_signal(
             return False
         return max(lv) < min(when, last_any)
 
-    def trade_core(e: str, amount: float, px: float) -> None:
-        """amount > 0 compra, < 0 vende (lordo), con la commissione."""
+    def trade_core(e: str, amount: float, px: float, day: date) -> None:
+        """amount > 0 compra, < 0 vende (lordo), con la commissione e l'imposta."""
         nonlocal cash, costs, core_trades
         fee = _fee(abs(amount))
         if amount > 0:
             units[e] = units.get(e, 0.0) + (amount - fee) / px
+            basis[e] = basis.get(e, 0.0) + amount
             cash -= amount
         else:
+            share = min(1.0, -amount / px / units[e])
+            sold_basis = basis.get(e, 0.0) * share
+            basis[e] = basis.get(e, 0.0) - sold_basis
             units[e] = units.get(e, 0.0) + amount / px
             cash += -amount - fee
+            gain = -amount - fee - sold_basis
+            cash -= tax.etf(gain, day) if e in etfs else tax.stock(gain, day)
             if units[e] <= 1e-12:
                 del units[e]
+                basis.pop(e, None)
         costs += fee
         core_trades += 1
 
@@ -236,28 +333,29 @@ def simulate_signal(
         if exit_rule in (ExitRule.SIGNAL_OFF, ExitRule.ABOVE_BULL):
             to_sell = set(exits.get(d, set()))
         elif exit_rule is ExitRule.TRAILING:
-            for i in {j for j, _, _ in lots}:
+            for i in {j for j, _, _, _ in lots}:
                 mk = mark_levels.get(i, {}).get(d)
                 if mk:
                     peak[i] = max(peak.get(i, mk), mk)
                     if mk <= (1 - TRAILING_STOP) * peak[i]:
                         to_sell.add(i)
         keep = []
-        for i, q, bought in lots:
+        for i, q, bought, cost in lots:
             px = exec_levels.get(i, {}).get(d)
             due = m - bought >= HOLD_MONTHS if exit_rule is ExitRule.FIXED else i in to_sell
             if due and px:
                 amount = q * px
                 fee = _fee(amount)
                 cash += amount - fee
+                cash -= tax.stock(amount - fee - cost, d)
                 costs += fee
                 trades += 1
                 held_months.append(m - bought)
             else:
-                keep.append((i, q, bought))
+                keep.append((i, q, bought, cost))
         lots = keep
         for i in list(peak):
-            if all(j != i for j, _, _ in lots):
+            if all(j != i for j, _, _, _ in lots):
                 del peak[i]
         cx = {e: exec_levels.get(e, {}).get(d) for e in units}
         sellable = sum(q * (cx[e] or 0.0) for e, q in units.items())
@@ -266,7 +364,7 @@ def simulate_signal(
             px = exec_levels.get(i, {}).get(d)
             if not px:
                 continue
-            held = sum(q * px for j, q, _ in lots if j == i)
+            held = sum(q * px for j, q, _, _ in lots if j == i)
             room = MAX_WEIGHT * total - held
             amount = min(TRANCHE * total, room, cash + sellable)
             if amount <= 0 or amount < 4 * COMMISSION_MIN:
@@ -279,13 +377,13 @@ def simulate_signal(
                         part = units[e] * ex / sellable
                         gross = min(units[e] * ex, part * (need + 2 * _fee(need)))
                         if gross > 0:
-                            trade_core(e, -gross, ex)
+                            trade_core(e, -gross, ex, d)
                 sellable = sum(q * (cx.get(e) or 0.0) for e, q in units.items())
                 amount = min(amount, cash)
                 if amount < 4 * COMMISSION_MIN:
                     continue
             fee = _fee(amount)
-            lots.append((i, (amount - fee) / px, m))
+            lots.append((i, (amount - fee) / px, m, amount))
             cash -= amount
             costs += fee
             trades += 1
@@ -312,14 +410,42 @@ def simulate_signal(
                     gaps[e] = (diff, px)
             for e, (diff, px) in sorted(gaps.items(), key=lambda kv: kv[1][0]):  # prima vendite
                 if diff < 0:
-                    trade_core(e, diff, px)
+                    trade_core(e, diff, px, d)
                 elif min(diff, cash) >= 4 * COMMISSION_MIN:
-                    trade_core(e, min(diff, cash), px)
+                    trade_core(e, min(diff, cash), px, d)
+        if tax.on:  # bollo del mese: dalla liquidita', il resto da ogni posizione
+            invested = value_at(mark_levels, d) + core_value(mark_levels, d)
+            stamp = tax.stamp_due(invested)
+            from_cash = min(stamp, max(cash, 0.0))
+            cash -= from_cash
+            if stamp > from_cash and invested > 0:
+                keep_share = 1 - (stamp - from_cash) / invested
+                lots = [(i, q * keep_share, b, c * keep_share) for i, q, b, c in lots]
+                for e in units:
+                    units[e] *= keep_share
+                    basis[e] = basis.get(e, 0.0) * keep_share
         idle_mark = cash + core_value(mark_levels, d)
         mark = idle_mark + value_at(mark_levels, d)
+        latent = 0.0
+        if tax.on:
+            stock_gains = [
+                q * px - _fee(q * px) - c for i, q, _, c in lots if (px := px_of(mark_levels, i, d))
+            ]
+            etf_gains: list[float] = []
+            for e, q in units.items():
+                epx = px_of(mark_levels, e, d)
+                if epx:
+                    g = q * epx - _fee(q * epx) - basis.get(e, 0.0)
+                    (etf_gains if e in etfs else stock_gains).append(g)
+            latent = tax.latent(stock_gains, etf_gains, d)
+        mark -= latent
         points.append(SimPoint(as_of=d, value=mark, cash_share=idle_mark / mark if mark else 1.0))
-    held_months += [len(dates) - 1 - b for _, _, b in lots]  # ancora aperti alla fine
+    held_months += [len(dates) - 1 - b for _, _, b, _ in lots]  # ancora aperti alla fine
     res = _result(key, label, points, trades, costs)
+    if tax.on:
+        res = res.model_copy(
+            update={"taxes_eur": tax.paid, "stamp_eur": tax.stamp, "exit_tax_eur": latent}
+        )
     return res.model_copy(
         update={
             "buy_signal": buy_signal,
@@ -339,9 +465,12 @@ def simulate_buy_and_hold(
     exec_levels: EurLevels,
     mark_levels: EurLevels,
     capital: float = 10_000.0,
+    taxes: bool = False,
+    etfs: frozenset[str] | set[str] = frozenset(),
 ) -> SimResult | None:
     """Compra all'inizio con i pesi dati (solo titoli con prezzo alla prima data, pesi
-    riscalati) e tiene fino alla fine."""
+    riscalati) e tiene fino alla fine. Con ``taxes``: bollo e valore netto se si vendesse
+    tutto (``etfs``: strumenti tassati come ETF, gli altri come titoli)."""
     if not dates:
         return None
     d0 = dates[0]
@@ -350,20 +479,45 @@ def simulate_buy_and_hold(
         return None
     tot_w = sum(avail.values())
     qty: dict[str, float] = {}
+    cost: dict[str, float] = {}
     costs = 0.0
+    tax = _Taxes(taxes)
     for i, w in avail.items():
         amount = capital * w / tot_w
         fee = _fee(amount)
         qty[i] = (amount - fee) / exec_levels[i][d0]
+        cost[i] = amount
         costs += fee
     points = []
     last: dict[str, float] = {}
+    latent = 0.0
     for d in dates:
         v = 0.0
+        value: dict[str, float] = {}
         for i, q in qty.items():
             lv = mark_levels.get(i, {}).get(d) or last.get(i)
             if lv:
                 last[i] = lv
+                value[i] = q * lv
                 v += q * lv
+        if tax.on and v > 0:
+            keep_share = 1 - tax.stamp_due(v) / v  # bollo pagato vendendo un po' di tutto
+            for i in qty:
+                qty[i] *= keep_share
+                cost[i] *= keep_share
+                value[i] = value.get(i, 0.0) * keep_share
+            v *= keep_share
+            gains = {i: x - _fee(x) - cost[i] for i, x in value.items()}
+            latent = tax.latent(
+                [g for i, g in gains.items() if i not in etfs],
+                [g for i, g in gains.items() if i in etfs],
+                d,
+            )
+            v -= latent
         points.append(SimPoint(as_of=d, value=v, cash_share=0.0))
-    return _result(key, label, points, len(qty), costs)
+    res = _result(key, label, points, len(qty), costs)
+    if tax.on:
+        res = res.model_copy(
+            update={"taxes_eur": 0.0, "stamp_eur": tax.stamp, "exit_tax_eur": latent}
+        )
+    return res

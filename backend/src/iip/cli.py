@@ -38,6 +38,8 @@
   "compra" e cosa e' successo nei 12 mesi dopo (ADR 0031).
 - ``taratura --storico``: come sopra ma con l'universo storico (ADR 0032): a ogni fine
   mese i titoli del campione che erano nell'S&P 500 e gli ETF dell'elenco (fino a 16 anni).
+- ``taratura --lordo``: simulazione senza imposte italiane e bollo (di norma incluse,
+  ADR 0042).
 - ``universo-storico [--campione N] [--limite-tiingo N] [--riprova]``: sceglie 300 titoli
   tra gli ex e attuali componenti dell'S&P 500 dal 2010, scarica prezzi (Tiingo entro il
   limite mensile gratuito, Yahoo), bilanci SEC ed ETF dell'elenco. Si puo' rilanciare.
@@ -513,6 +515,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="universo storico: titoli dell'S&P 500 alla data ed ETF dell'elenco (ADR 0032)",
     )
+    ta.add_argument(
+        "--lordo",
+        action="store_true",
+        help="simulazione senza imposte italiane e bollo (di norma incluse, ADR 0042)",
+    )
     us = sub.add_parser("universo-storico")
     us.add_argument("--campione", type=int, default=300, help="titoli del campione (300)")
     us.add_argument(
@@ -683,6 +690,7 @@ def main(argv: list[str] | None = None) -> int:
                     None,
                     settings.paper_capital_eur,
                     hist,
+                    not args.lordo,
                 )
         finally:
             engine.dispose()
