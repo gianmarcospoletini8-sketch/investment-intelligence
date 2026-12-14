@@ -1,6 +1,7 @@
-# ADR 0043 — Contatore delle prove e Sharpe sgonfiato nella taratura
+# ADR 0043 — Contatore delle prove, Sharpe sgonfiato e prova su dati mai visti
 
-Stato: accettata (checklist N1 "Contatore dei tentativi", 12 dicembre 2026)
+Stato: accettata (checklist N1 "Contatore dei tentativi" e "Prova su dati mai visti",
+12 dicembre 2026)
 
 ## Contesto
 
@@ -22,6 +23,15 @@ backtest della Fase 3 corregge gia' per questo (Sharpe deflazionato, PBO), la ta
   le prove registrate e la varianza degli Sharpe di questa taratura. Servono almeno 24 mesi.
 - Pagina Taratura: riquadro "Contatore delle prove" e colonna "Batte l'indice per merito"
   nelle tabelle; la migliore "regge" da 0,95 in su. Anche nel testo di `iip taratura`.
+
+- **Prova su dati mai visti** (`out_of_sample`): si sceglie la combinazione migliore
+  guardando solo la prima meta' del periodo (con l'universo storico a 16 anni circa
+  2010-2018) e la si giudica sulla seconda (circa 2018-2026): rendimento, posto in
+  classifica, confronto con l'S&P 500; lo stesso per le prime cinque, e correlazione di
+  rango tra le due meta' (vicina a zero = la classifica non si ripete). Riquadro nella
+  pagina Taratura e riga nel testo di `iip taratura`. Le regole restano quelle di oggi:
+  non si ricalibrano le soglie sulla prima meta', quindi e' un controllo della scelta tra
+  combinazioni, non dei loro parametri.
 
 ## Conseguenze
 

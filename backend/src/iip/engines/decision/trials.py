@@ -21,6 +21,7 @@ from collections.abc import Sequence
 from typing import Any
 
 import numpy as np
+from scipy.stats import spearmanr
 
 from iip.engines.backtest.overfit import deflated_sharpe, per_period_sharpe
 from iip.engines.decision.simulation import SimResult
@@ -81,4 +82,64 @@ def trial_report(
         "migliore": best,
         "migliore_regge": rows[best]["probabilita"] >= STRONG,
         "per_combinazione": rows,
+    }
+
+
+MIN_TRIALS_OOS = 5
+TOP_OOS = 5
+
+
+def out_of_sample(results: Sequence[SimResult], reference_key: str) -> dict[str, Any] | None:
+    """Prova su dati mai visti (ADR 0043): si sceglie la combinazione migliore guardando solo
+    la prima meta' del periodo e la si giudica sulla seconda, che nella scelta non ha pesato.
+
+    Riporta la scelta e le prime cinque della prima meta' con il loro rendimento e la loro
+    posizione nella seconda, il confronto con l'S&P 500 nella seconda meta' e la
+    correlazione di rango tra le due meta' (vicina a zero = la classifica non si ripete)."""
+    ref = next((r for r in results if r.key == reference_key), None)
+    if ref is None or len(ref.half_returns) != 2 or ref.half_returns[1] is None:
+        return None
+    ref_second = ref.half_returns[1]
+    rows = [
+        (r.key, r.half_returns[0], r.half_returns[1])
+        for r in results
+        if is_trial(r.key)
+        and len(r.half_returns) == 2
+        and r.half_returns[0] is not None
+        and r.half_returns[1] is not None
+    ]
+    if len(rows) < MIN_TRIALS_OOS:
+        return None
+    first = {k: a for k, a, _ in rows if a is not None}
+    second = {k: b for k, _, b in rows if b is not None}
+    by_first = sorted(first, key=lambda k: first[k], reverse=True)
+    by_second = sorted(second, key=lambda k: second[k], reverse=True)
+    pos = {k: i + 1 for i, k in enumerate(by_second)}
+    corr = spearmanr([first[k] for k in by_first], [second[k] for k in by_first])
+    rho = float(corr.statistic) if corr.statistic == corr.statistic else None
+    top = [
+        {
+            "chiave": k,
+            "prima_meta": first[k],
+            "seconda_meta": second[k],
+            "posto_seconda_meta": pos[k],
+            "batte_indice_seconda_meta": second[k] > ref_second,
+        }
+        for k in by_first[:TOP_OOS]
+    ]
+    mid = (len(ref.points) - 1) // 2
+    chosen = top[0]
+    return {
+        "periodo_scelta": [ref.points[0].as_of.isoformat(), ref.points[mid].as_of.isoformat()],
+        "periodo_giudizio": [ref.points[mid].as_of.isoformat(), ref.points[-1].as_of.isoformat()],
+        "combinazioni": len(rows),
+        "scelta": chosen["chiave"],
+        "scelta_seconda_meta": chosen["seconda_meta"],
+        "indice_seconda_meta": ref_second,
+        "scelta_batte_indice": chosen["batte_indice_seconda_meta"],
+        "scelta_posto": chosen["posto_seconda_meta"],
+        "prime_cinque": top,
+        "prime_cinque_battono_indice": sum(t["batte_indice_seconda_meta"] for t in top),
+        "mediana_seconda_meta": float(np.median(list(second.values()))),
+        "correlazione_di_rango": rho,
     }

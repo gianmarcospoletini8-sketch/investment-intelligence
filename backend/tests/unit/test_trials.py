@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date
 
 import numpy as np
+import pytest
 
 from iip.engines.decision.simulation import SimPoint, SimResult
 from iip.engines.decision.trials import is_trial, trial_report
@@ -54,3 +55,30 @@ def test_needs_reference_and_history() -> None:
     assert trial_report([_result("a", [0.01] * 30)], "indice_SPY") is None
     short = [_result("indice_SPY", [0.01] * 10), _result("a", [0.02] * 10)]
     assert trial_report(short, "indice_SPY") is None
+
+
+def _halves(key: str, a: float, b: float) -> SimResult:
+    return _result(key, [0.01] * 30).model_copy(update={"half_returns": [a, b]})
+
+
+def test_out_of_sample_judges_first_half_choice_on_second_half() -> None:
+    from iip.engines.decision.trials import out_of_sample
+
+    sims = [_halves("indice_SPY", 0.10, 0.12), _halves("etf_VWRL", 0.5, 0.5)]
+    # la migliore della prima meta' (a) crolla nella seconda; e' il classico caso fortunato
+    sims += [
+        _halves("a", 0.30, 0.02),
+        _halves("b", 0.20, 0.15),
+        _halves("c", 0.10, 0.13),
+        _halves("d", 0.05, 0.20),
+        _halves("e", 0.00, 0.25),
+    ]
+    out = out_of_sample(sims, "indice_SPY")
+    assert out is not None
+    assert out["combinazioni"] == 5  # gli ETF singoli sono confronti
+    assert out["scelta"] == "a" and not out["scelta_batte_indice"]
+    assert out["scelta_posto"] == 5
+    assert out["prime_cinque_battono_indice"] == 4
+    assert out["correlazione_di_rango"] == pytest.approx(-0.9)
+    assert out["mediana_seconda_meta"] == 0.15
+    assert out_of_sample(sims[:4], "indice_SPY") is None  # troppo poche combinazioni

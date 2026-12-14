@@ -73,7 +73,7 @@ from iip.engines.decision.strategies import (
     multifactor,
     stock_momentum,
 )
-from iip.engines.decision.trials import is_trial, trial_report
+from iip.engines.decision.trials import is_trial, out_of_sample, trial_report
 from iip.engines.market import RateConvention, annual_effective
 from iip.engines.series.returns import ReturnKind
 
@@ -608,6 +608,7 @@ def run_calibration(
     seen = {k for k in repo.calibration_trial_keys(MODEL) if is_trial(k.split(":", 1)[-1])}
     this_run = {f"{SIM_VERSION}:{r.key}" for r in sims if is_trial(r.key)}
     sim_info["prove"] = trial_report(sims, f"indice_{TRIAL_REFERENCE}", len(seen - this_run))
+    sim_info["fuori_campione"] = out_of_sample(sims, f"indice_{TRIAL_REFERENCE}")
     result: dict[str, Any] = {
         "creata": today.isoformat(),
         "anni": years,
@@ -694,6 +695,15 @@ def format_calibration(out: dict[str, Any]) -> str:
             f"{best['probabilita'] * 100:.0f}% (senza correzione "
             f"{best['probabilita_senza_correzione'] * 100:.0f}%).",
         ]
+    oos = (out.get("simulazione") or {}).get("fuori_campione")
+    if oos:
+        lines.append(
+            f"Prova su dati mai visti: scelta {oos['scelta']} sul periodo "
+            f"{oos['periodo_scelta'][0]} - {oos['periodo_scelta'][1]}; dopo fa "
+            f"{oos['scelta_seconda_meta'] * 100:+.1f}% l'anno contro "
+            f"{oos['indice_seconda_meta'] * 100:+.1f}% dell'S&P 500 "
+            f"(posto {oos['scelta_posto']} su {oos['combinazioni']})."
+        )
     if out.get("errori"):
         lines += ["", f"Date non calcolate: {len(out['errori'])}"]
     lines += ["", out["avvertenza"]]

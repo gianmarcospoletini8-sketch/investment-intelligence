@@ -164,6 +164,7 @@ export function CalibrationView() {
                 cashRate={r.simulazione.tasso_liquidita}
                 taxNote={r.simulazione.imposte}
                 trials={r.simulazione.prove}
+                outOfSample={r.simulazione.fuori_campione}
                 strategies={r.simulazione.strategie}
               />
             </>

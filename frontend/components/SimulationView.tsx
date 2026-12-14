@@ -3,7 +3,7 @@
 import type { Data } from "plotly.js";
 import { useState } from "react";
 import Chart, { AXIS } from "@/components/Plot";
-import type { SimResult, TrialReport } from "@/lib/api";
+import type { OutOfSample, SimResult, TrialReport } from "@/lib/api";
 import { amount, num, pct } from "@/lib/format";
 
 type Style = { color: string; dash?: "dash" | "dot"; width: number };
@@ -127,6 +127,56 @@ function TrialNote({ trials }: { trials?: TrialReport | null }) {
   );
 }
 
+function OutOfSampleView({ o, names }: { o?: OutOfSample | null; names: Record<string, string> }) {
+  if (!o) return null;
+  const rho = o.correlazione_di_rango;
+  return (
+    <div className="card">
+      <h3>Prova su dati mai visti</h3>
+      <p className="small muted">
+        Si sceglie la combinazione migliore guardando solo {o.periodo_scelta[0]} - {o.periodo_scelta[1]} e la si
+        giudica su {o.periodo_giudizio[0]} - {o.periodo_giudizio[1]}, che nella scelta non ha pesato. Rendimenti
+        annualizzati.
+      </p>
+      <p>
+        La scelta, <strong>{names[o.scelta] ?? o.scelta}</strong>, nel periodo di giudizio fa {signed(o.scelta_seconda_meta)}{" "}
+        l&apos;anno contro {signed(o.indice_seconda_meta)} dell&apos;S&amp;P 500:{" "}
+        {o.scelta_batte_indice ? "lo batte" : "non lo batte"} ed e&apos; al posto {o.scelta_posto} su {o.combinazioni}.
+        Delle prime cinque, {o.prime_cinque_battono_indice} battono l&apos;indice.
+        {rho == null
+          ? ""
+          : ` Correlazione di rango tra i due periodi ${num(rho, 2)}: ${
+              rho > 0.5 ? "la classifica tende a ripetersi" : rho > 0.2 ? "si ripete poco" : "quasi non si ripete (molta fortuna)"
+            }.`}
+      </p>
+      <table className="small">
+        <thead>
+          <tr>
+            <th>Prime cinque nel periodo di scelta</th>
+            <th style={{ textAlign: "right" }}>Periodo di scelta</th>
+            <th style={{ textAlign: "right" }}>Periodo di giudizio</th>
+            <th style={{ textAlign: "right" }}>Posto nel giudizio</th>
+            <th>Batte l&apos;indice nel giudizio</th>
+          </tr>
+        </thead>
+        <tbody>
+          {o.prime_cinque.map((t) => (
+            <tr key={t.chiave}>
+              <td>{names[t.chiave] ?? t.chiave}</td>
+              <td style={{ textAlign: "right" }}>{signed(t.prima_meta)}</td>
+              <td style={{ textAlign: "right" }}>{signed(t.seconda_meta)}</td>
+              <td style={{ textAlign: "right" }}>
+                {t.posto_seconda_meta} su {o.combinazioni}
+              </td>
+              <td>{t.batte_indice_seconda_meta ? "si'" : "no"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function taxTotal(r: SimResult): string {
   if (r.taxes_eur == null) return "-";
   return amount((r.taxes_eur ?? 0) + (r.stamp_eur ?? 0) + (r.exit_tax_eur ?? 0), "EUR");
@@ -146,6 +196,7 @@ export function SimulationView({
   cashRate,
   taxNote,
   trials,
+  outOfSample,
   strategies,
 }: {
   results: SimResult[];
@@ -161,6 +212,7 @@ export function SimulationView({
   cashRate?: string | null;
   taxNote?: string | null;
   trials?: TrialReport | null;
+  outOfSample?: OutOfSample | null;
   strategies?: { etichette: Record<string, string>; ultimi_pesi: Record<string, { data: string; pesi: Record<string, number> }> };
 }) {
   const withRules = results.some((r) => r.exit_rule);
@@ -378,6 +430,7 @@ export function SimulationView({
         favorevole del vero. Non e' una promessa di rendimento e non e' consulenza finanziaria.
       </p>
       <TrialNote trials={trials} />
+      <OutOfSampleView o={outOfSample} names={Object.fromEntries(results.map((r) => [r.key, r.label]))} />
 
       {strategyRows.length ? (
         <StrategySection

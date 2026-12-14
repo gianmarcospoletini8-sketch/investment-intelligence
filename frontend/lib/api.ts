@@ -1193,6 +1193,27 @@ export interface SimResult {
   exit_tax_eur?: number | null;
 }
 
+export interface OutOfSample {
+  periodo_scelta: string[];
+  periodo_giudizio: string[];
+  combinazioni: number;
+  scelta: string;
+  scelta_seconda_meta: number;
+  indice_seconda_meta: number;
+  scelta_batte_indice: boolean;
+  scelta_posto: number;
+  prime_cinque: {
+    chiave: string;
+    prima_meta: number;
+    seconda_meta: number;
+    posto_seconda_meta: number;
+    batte_indice_seconda_meta: boolean;
+  }[];
+  prime_cinque_battono_indice: number;
+  mediana_seconda_meta: number;
+  correlazione_di_rango: number | null;
+}
+
 export interface TrialReport {
   riferimento: string;
   prove_totali: number;
@@ -1229,6 +1250,7 @@ export interface CalibrationResult {
     tasso_liquidita?: string | null;
     imposte?: string | null;
     prove?: TrialReport | null;
+    fuori_campione?: OutOfSample | null;
     strategie?: {
       versione: string;
       etichette: Record<string, string>;
