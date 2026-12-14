@@ -27,6 +27,7 @@ from iip.analysis import (
     alerts,
     calibration,
     decision,
+    dividends,
     goals,
     news,
     news_impact,
@@ -1367,6 +1368,15 @@ def ucits_equivalents(
     storica di rendimento in euro."""
     folder = Path(settings.watchlist_path).parent
     return ucits.equivalents(Repository(session), wl, folder, now())
+
+
+# --- dividendo netto reale (ADR 0046) -----------------------------------------------------
+
+
+@app.get("/api/v1/dividends/net")
+def dividends_net(session: SessionDep, settings: SettingsDep, wl: WatchlistDep) -> dict[str, Any]:
+    """Rendimento da dividendi lordo e netto (ritenute estere e 26% italiano)."""
+    return dividends.dividend_table(Repository(session), wl, settings, now())
 
 
 # --- regimi di mercato (ADR 0041) ---------------------------------------------------------

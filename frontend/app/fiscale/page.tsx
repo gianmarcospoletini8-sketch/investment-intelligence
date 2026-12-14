@@ -2,7 +2,15 @@
 
 import { useState } from "react";
 import { ErrorNote, Tile, useLoad } from "@/components/bits";
-import { api, type TaxCalc, type TaxCarry, type TaxLine, type TaxOperation, type TaxResult } from "@/lib/api";
+import {
+  api,
+  type NetDividends,
+  type TaxCalc,
+  type TaxCarry,
+  type TaxLine,
+  type TaxOperation,
+  type TaxResult,
+} from "@/lib/api";
 import { money, pct } from "@/lib/format";
 
 const KIND: Record<string, string> = {
@@ -209,6 +217,88 @@ function Calculator({ regime, categories }: { regime: string; categories: Record
   );
 }
 
+function Dividends() {
+  const d = useLoad<NetDividends>(() => api.netDividends(), []);
+  const data = d.data;
+  return (
+    <div className="card">
+      <h2>Dividendo netto reale</h2>
+      <ErrorNote error={d.error} />
+      {data ? (
+        <>
+          <p className="small muted">
+            Quanto resta di 100 di dividendo dopo la ritenuta del Paese della societa&apos; e il{" "}
+            {pct(data.aliquota_italiana, 0)} italiano, che si applica sul dividendo gia&apos; ridotto dalla ritenuta
+            estera (senza credito d&apos;imposta). Modulo W-8BEN per gli USA:{" "}
+            {data.w8ben ? "considerato consegnato" : "non consegnato (ritenuta 30%)"}.
+          </p>
+          {data.titoli.length ? (
+            <table className="small">
+              <thead>
+                <tr>
+                  <th>Titolo</th>
+                  <th>Paese</th>
+                  <th style={{ textAlign: "right" }}>Rendimento lordo</th>
+                  <th style={{ textAlign: "right" }}>Ritenuta estera</th>
+                  <th style={{ textAlign: "right" }}>Rendimento netto</th>
+                  <th style={{ textAlign: "right" }}>Con il rimborso</th>
+                  <th style={{ textAlign: "right" }}>Tasse in tutto</th>
+                  <th>Nota</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.titoli.map((r) => (
+                  <tr key={r.id}>
+                    <td>
+                      {r.id}
+                      <div className="muted">
+                        {r.pagamenti} pagamenti in 12 mesi, {money(r.dividendi_12_mesi, r.valuta)} per azione
+                      </div>
+                    </td>
+                    <td>{r.tipo === "ETF" ? "ETF" : r.paese ?? "?"}</td>
+                    <td style={{ textAlign: "right" }}>{pct(r.rendimento_lordo, 2)}</td>
+                    <td style={{ textAlign: "right" }}>{pct(r.ritenuta_estera, 1)}</td>
+                    <td style={{ textAlign: "right" }}>{pct(r.rendimento_netto, 2)}</td>
+                    <td style={{ textAlign: "right" }}>{pct(r.rendimento_netto_con_rimborso, 2)}</td>
+                    <td style={{ textAlign: "right" }}>{pct(r.aliquota_effettiva, 1)}</td>
+                    <td>{r.nota}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <p className="muted">Nessun dividendo negli ultimi 12 mesi nei dati.</p>
+          )}
+          <details>
+            <summary className="small">Ritenute per Paese</summary>
+            <table className="small">
+              <thead>
+                <tr>
+                  <th>Paese</th>
+                  <th style={{ textAlign: "right" }}>Ritenuta di base</th>
+                  <th style={{ textAlign: "right" }}>Minima ottenibile</th>
+                  <th>Come</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.ritenute.map((w) => (
+                  <tr key={w.country}>
+                    <td>{w.name}</td>
+                    <td style={{ textAlign: "right" }}>{pct(w.statutory, 3)}</td>
+                    <td style={{ textAlign: "right" }}>{pct(w.reduced, 1)}</td>
+                    <td>{w.how}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+          <p className="small muted">{data.avvertenza}</p>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
 export default function Fiscale() {
   const [regime, setRegime] = useState("amministrato");
   const p = useLoad(() => api.taxPaper(regime), [regime]);
@@ -286,6 +376,7 @@ export default function Fiscale() {
         </div>
       ) : null}
       {p.data ? <Calculator regime={regime} categories={p.data.categorie} /> : null}
+      <Dividends />
     </>
   );
 }

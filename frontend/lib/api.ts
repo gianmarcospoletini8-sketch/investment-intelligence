@@ -1728,6 +1728,34 @@ export interface GoalOutcome {
   monthly_for_80: number | null;
 }
 
+export interface NetDividendRow {
+  id: string;
+  tipo: string;
+  paese: string | null;
+  valuta: string;
+  dividendi_12_mesi: number;
+  pagamenti: number;
+  prezzo: number;
+  rendimento_lordo: number;
+  rendimento_netto: number;
+  rendimento_netto_con_rimborso: number;
+  ritenuta_estera: number;
+  imposta_italiana: number;
+  aliquota_effettiva: number;
+  aliquota_effettiva_con_rimborso: number;
+  recuperabile_per_azione: number;
+  nota: string;
+}
+
+export interface NetDividends {
+  titoli: NetDividendRow[];
+  ritenute: { country: string; name: string; statutory: number; reduced: number; how: string }[];
+  aliquota_italiana: number;
+  w8ben: boolean;
+  versione_regole: string;
+  avvertenza: string;
+}
+
 export interface UcitsComparison {
   dal: string;
   al: string;
@@ -1912,6 +1940,7 @@ export const api = {
   weeklyReports: () => call<WeeklyReports>("/weekly-reports"),
   regimes: () => call<Regimes>("/regimes"),
   ucits: () => call<UcitsResult>("/ucits"),
+  netDividends: () => call<NetDividends>("/dividends/net"),
   weeklyReportNow: () =>
     call<WeeklyReports & { preparato: boolean; nota_ai?: string }>("/weekly-reports", { method: "POST" }),
   taxPaper: (regime?: string) => call<PaperTax>(`/tax/paper${q({ regime })}`),
