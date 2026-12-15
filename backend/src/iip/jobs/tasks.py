@@ -38,6 +38,7 @@ from iip.dal.adapters import (
     stooq,
     tiingo,
     yahoo,
+    yahoo_estimates,
     yahoo_news,
 )
 from iip.dal.contracts import Provider, ProviderError
@@ -453,6 +454,35 @@ def build_jobs(
         return {region: _store(repo, ff.factors(region)) for region in french.DATASETS}
 
     jobs.append(JobSpec("factors_french", Mode.LATEST, with_repo(factors_job)))
+
+    # Stime degli analisti da Yahoo (ADR 0040): solo per i titoli con emittente, come
+    # stima di terzi separata dai bilanci. Salva solo cio' che e' cambiato dall'ultima volta.
+    est = yahoo_estimates.YahooEstimatesAdapter(clock=now)
+
+    def estimates_job(repo: Repository, day: date) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        errors: dict[str, str] = {}
+        tried = 0
+        for item in watchlist.instruments:
+            symbol = item.sources.get("yfinance")
+            if not symbol or not item.subject:
+                continue
+            tried += 1
+            try:
+                res = est.estimates(symbol, item.id, item.currency, day)
+            except ProviderError as exc:
+                errors[item.id] = str(exc)[:200]
+                continue
+            stored = repo.subject_facts_as_of(
+                yahoo_estimates.SUBJECT_PREFIX + item.id, yahoo_estimates.METRICS, now()
+            )
+            res.facts = yahoo_estimates.changed_only(res.facts, stored)
+            out[item.id] = _store(repo, res)
+        if tried and len(errors) == tried:
+            raise ProviderError(f"nessuna stima scaricata: {next(iter(errors.values()))}")
+        return {"instruments": out, "errors": errors}
+
+    jobs.append(JobSpec("estimates_yahoo", Mode.LATEST, with_repo(estimates_job)))
 
     # Notizie per titolo (ADR 0035): comunicati SEC, Finnhub e Yahoo. Ogni fonte e' a se':
     # il job fallisce solo se nessuna risponde.
