@@ -34,6 +34,7 @@ from iip.analysis import (
     operational,
     paper,
     portfolio,
+    regimes,
     reports,
     tax,
     weekly_report,
@@ -1342,6 +1343,15 @@ def goals_simulate(body: GoalRequest, session: SessionDep, wl: WatchlistDep) -> 
         raise HTTPException(404, str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+
+
+# --- regimi di mercato (ADR 0041) ---------------------------------------------------------
+
+
+@app.get("/api/v1/regimes")
+def market_regimes(session: SessionDep, wl: WatchlistDep) -> dict[str, Any]:
+    """Fase di mercato attuale e storica (ciclo, tensione, valutazione) e rendimenti per fase."""
+    return regimes.regimes(Repository(session), wl, now())
 
 
 # --- fiscalita' italiana (ADR 0039) -------------------------------------------------------

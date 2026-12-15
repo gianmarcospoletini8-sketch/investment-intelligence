@@ -42,4 +42,5 @@
 | 0038 | [Classificazione AI delle notizie delle testate](0038-classificazione-ai-notizie.md) | accettata, passo N.3 |
 | 0039 | [Fiscalita' italiana: zainetto, redditi di capitale e diversi, regimi](0039-fiscalita-italiana.md) | accettata |
 | 0040 | [PAC sullo storico e simulatore di obiettivi](0040-pac-e-obiettivi.md) | accettata |
+| 0041 | [Regimi di mercato](0041-regimi-di-mercato.md) | accettata |
 | 0052 | [Notizie nella pagina del titolo, movimenti anomali e risultati in arrivo](0052-notizie-nella-pagina-e-avvisi.md) | accettata, passo N.4 |

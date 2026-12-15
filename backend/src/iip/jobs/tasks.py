@@ -35,6 +35,7 @@ from iip.dal.adapters import (
     sec_edgar,
     sec_filings,
     sec_listings,
+    shiller,
     stooq,
     tiingo,
     yahoo,
@@ -73,7 +74,10 @@ def _store(repo: Repository, res: FetchResult) -> dict[str, int]:
 HISTORY_TOLERANCE = timedelta(days=31)
 # Serie sempre scaricate perche' servono ai calcoli della piattaforma, anche se non sono
 # nella watchlist: tasso privo di rischio a breve per Sharpe e Sortino (Fase 3.3).
-REQUIRED_FRED_SERIES = frozenset({"DTB3"})
+# DTB3: liquidita' USA. Regimi di mercato (ADR 0041): VIX, spread Baa-Treasury (dal 1986),
+# spread high yield ICE BofA (solo 3 anni gratis), indice di attivita' della Fed di Chicago
+# (media a 3 mesi, con versioni) e curva 10 anni - 3 mesi.
+REQUIRED_FRED_SERIES = frozenset({"DTB3", "VIXCLS", "BAA10Y", "BAMLH0A0HYM2", "CFNAIMA3", "T10Y3M"})
 REQUIRED_ECB_MATURITIES = frozenset({"3M"})
 
 
@@ -281,7 +285,15 @@ def build_jobs(
     jobs: list[JobSpec] = []
     disabled: list[str] = []
     infos = [ecb_fx.INFO, ecb_yc.INFO, esef.INFO, esma_firds.INFO, fred.INFO, sec_edgar.INFO]
-    infos += [sec_listings.INFO, stooq.INFO, tiingo.INFO, yahoo.INFO, french.INFO, eodhd.INFO]
+    infos += [
+        sec_listings.INFO,
+        stooq.INFO,
+        tiingo.INFO,
+        yahoo.INFO,
+        french.INFO,
+        eodhd.INFO,
+        shiller.INFO,
+    ]
     infos += [sec_filings.INFO, finnhub.INFO, yahoo_news.INFO]
 
     def with_repo(
@@ -445,6 +457,14 @@ def build_jobs(
         return {"new_events": repo.add_listing_events(firds.equity_listing_events(day))}
 
     jobs.append(JobSpec("universe_eu_firds", Mode.PER_DAY, with_repo(universe_eu), 10))
+
+    # CAPE di Shiller (ADR 0041): file aggiornato circa una volta al mese.
+    sh = shiller.ShillerAdapter(settings.shiller_url)
+
+    def cape_job(repo: Repository, day: date) -> dict[str, Any]:
+        return _store(repo, sh.cape())
+
+    jobs.append(JobSpec("cape_shiller", Mode.LATEST, with_repo(cape_job)))
 
     # Fattori Fama-French e momentum (USA ed Europa): nessuna chiave.
     ff = french.FrenchAdapter()
