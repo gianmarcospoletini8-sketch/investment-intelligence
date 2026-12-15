@@ -1,4 +1,4 @@
-# ADR 0041 — Stime degli analisti da Yahoo come "stima di terzi"
+# ADR 0051 — Stime degli analisti da Yahoo come "stima di terzi"
 
 Stato: accettata (lista delle cose gratuite, "stime degli analisti da yfinance", dicembre 2026)
 

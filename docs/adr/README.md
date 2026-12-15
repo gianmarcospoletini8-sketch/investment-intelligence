@@ -41,4 +41,5 @@
 | 0037 | [Report settimanale su Telegram](0037-report-settimanale.md) | accettata, Fase 5.6 |
 | 0038 | [Classificazione AI delle notizie delle testate](0038-classificazione-ai-notizie.md) | accettata, passo N.3 |
 | 0039 | [Fiscalita' italiana: zainetto, redditi di capitale e diversi, regimi](0039-fiscalita-italiana.md) | accettata |
-| 0041 | [Stime degli analisti da Yahoo come "stima di terzi"](0041-stime-analisti.md) | accettata |
+| 0040 | [PAC sullo storico e simulatore di obiettivi](0040-pac-e-obiettivi.md) | accettata |
+| 0051 | [Stime degli analisti da Yahoo come "stima di terzi"](0051-stime-analisti.md) | accettata |

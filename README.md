@@ -45,7 +45,7 @@ Analista AI (chiave, costi, limite di spesa): [`docs/ANALISTA-AI.md`](docs/ANALI
 | AI per le decisioni: commento di Claude alla scheda (Sonnet, incrementale, saltato se i dati non cambiano, in blocco il venerdi' notte), avvocato del diavolo con pre-mortem (Opus se lo chiedi), prova alla cieca Haiku/Sonnet/Opus con voti e costi; prompt caching e Batch API, limite 16 $ al mese (ADR 0029) | fatto, Fase 5.5 |
 | Azione per titolo (compra a scaglioni, verifica, non comprare, vendi o riduci) e quattro scaglioni sotto il prezzo di ingresso (passo dalla volatilita', quote dalla qualita', 21 giorni tra acquisti), in Operativa e nelle schede; il commento AI puo' solo confermare o essere piu' prudente (ADR 0030) | fatto, Fase 5 |
 | Taratura storica: le schede rigiocate a fine mese con i dati di allora, quante volte "compra", distanza tipica dall'ingresso, esito a 12 mesi e scenari con ingresso piu' alto (ADR 0031) | fatto, Fase 5 |
-| Stime degli analisti da Yahoo (utile e ricavi attesi, prezzo obiettivo) mostrate come "stima di terzi", mai usate nei calcoli, aggiornate ogni notte (ADR 0041) | fatto |
+| Stime degli analisti da Yahoo (utile e ricavi attesi, prezzo obiettivo) mostrate come "stima di terzi", mai usate nei calcoli, aggiornate ogni notte (ADR 0051) | fatto |
 
 ## Avvio sul computer personale
 
