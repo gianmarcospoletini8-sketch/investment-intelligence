@@ -408,3 +408,54 @@ def test_general_list_and_additions(
     assert client.delete("/api/v1/watchlist/aggiunti/NEWCO").status_code == 200
     wl = {w["id"] for w in client.get("/api/v1/watchlist").json()}
     assert "NEWCO" not in wl and "VTI" in wl
+
+
+def test_analyst_estimates(client: TestClient, loaded: Repository) -> None:  # noqa: F811
+    from datetime import UTC, datetime
+
+    from iip.dal.adapters import yahoo, yahoo_estimates
+
+    loaded.upsert_source(yahoo.INFO)
+    when = datetime(2025, 12, 1, tzinfo=UTC)
+    trend = {
+        "trend": [
+            {
+                "period": "+1y",
+                "endDate": "2026-12-31",
+                "earningsEstimate": {
+                    "avg": {"raw": 5.0},
+                    "low": {"raw": 4.0},
+                    "high": {"raw": 6.0},
+                    "numberOfAnalysts": {"raw": 12},
+                    "earningsCurrency": "USD",
+                },
+            },
+            {  # periodo gia' chiuso alla data: non mostrato
+                "period": "-1y",
+                "endDate": "2024-12-31",
+                "earningsEstimate": {"avg": {"raw": 1.0}},
+            },
+        ]
+    }
+    res = yahoo_estimates.parse_estimates(
+        "EXMPL", "USD", trend, {"mean": 120.0, "low": 90.0}, when.date(), clock=lambda: when
+    )
+    loaded.add_facts(res.facts)
+    e = client.get("/api/v1/instruments/EXMPL/estimates").json()
+    assert e["natura"].startswith("stima di terzi")
+    assert e["periodi"] == [
+        {
+            "periodo": "esercizio",
+            "inizio": "2026-01-01",
+            "fine": "2026-12-31",
+            "eps": {"avg": 5.0, "low": 4.0, "high": 6.0, "analisti": 12.0, "valuta": "USD"},
+            "ricavi": {},
+        }
+    ]
+    assert e["prezzo_obiettivo"] == {
+        "mean": 120.0,
+        "low": 90.0,
+        "valuta": "USD",
+        "data": "2025-12-01",
+    }
+    assert client.get("/api/v1/instruments/NONE/estimates").status_code == 404

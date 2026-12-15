@@ -19,7 +19,8 @@ from typing import Any, Protocol
 
 from iip.core.watchlist import WatchedInstrument, Watchlist
 from iip.dal.contracts import ProviderError
-from iip.dal.news import NewsResult
+from iip.dal.models import Quarantined
+from iip.dal.news import EarningsDate, NewsResult
 from iip.db.repository import Repository
 
 # Prima volta: quanto indietro chiedere a Finnhub (il piano gratuito arriva a circa un anno).
@@ -40,6 +41,16 @@ class FinnhubNews(Protocol):
     def news(
         self, symbol: str, start: date, end: date, instrument: str | None = None
     ) -> NewsResult: ...
+
+
+class FinnhubEarnings(Protocol):
+    def earnings(
+        self, start: date, end: date, symbols: dict[str, str]
+    ) -> tuple[list[EarningsDate], list[Quarantined]]: ...
+
+
+# Calendario dei risultati: quanti giorni avanti si guarda (ADR 0052).
+EARNINGS_AHEAD_DAYS = 45
 
 
 class YahooNews(Protocol):
@@ -158,6 +169,35 @@ def ingest_news(
         if progress is not None:
             progress(f"{item.id}: {_line(rep)}")
     return {"nuove": totals, "errori": errors, "titoli": per_item}
+
+
+def ingest_earnings(
+    repo: Repository,
+    wl: Watchlist,
+    source: FinnhubEarnings,
+    now: Callable[[], datetime],
+    only: list[str] | None = None,
+) -> dict[str, Any]:
+    """Date dei prossimi risultati dei titoli USA (una richiesta per tutti, ADR 0052)."""
+    symbols = {}
+    for item in news_targets(wl, only):
+        sym = finnhub_symbol(item)
+        if sym:
+            symbols[sym.upper()] = item.id
+    if not symbols:
+        return {"date": 0, "titoli": 0}
+    today = now().date()
+    try:
+        rows, bad = source.earnings(today, today + timedelta(days=EARNINGS_AHEAD_DAYS), symbols)
+    except ProviderError as exc:
+        return {"errore": str(exc)}
+    out: dict[str, Any] = {
+        "date": repo.add_earnings_dates(rows),
+        "titoli": len({r.instrument for r in rows}),
+    }
+    if bad:
+        out["scartate"] = repo.quarantine(bad)
+    return out
 
 
 def _line(rep: dict[str, Any]) -> str:

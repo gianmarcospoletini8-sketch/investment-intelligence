@@ -30,6 +30,7 @@ from iip.analysis import (
     goals,
     news,
     news_impact,
+    news_moves,
     operational,
     paper,
     portfolio,
@@ -38,6 +39,7 @@ from iip.analysis import (
     tax,
     weekly_report,
 )
+from iip.analysis import estimates as estimates_report
 from iip.analysis.backtest import MODEL, run_backtest, strategies_catalog
 from iip.analysis.screener import MODEL as SCREEN_MODEL
 from iip.analysis.screener import fields_catalog, run_screener
@@ -574,6 +576,34 @@ def instrument_news_impact(
         raise HTTPException(422, f"misura non disponibile: {exc}") from exc
 
 
+@app.get("/api/v1/instruments/{instrument}/news-moves")
+def instrument_news_moves(
+    instrument: str,
+    session: SessionDep,
+    wl: WatchlistDep,
+    as_of: AsOf = None,
+    days: Annotated[int, Query(ge=7, le=365)] = 90,
+) -> dict[str, Any]:
+    """Prossimi risultati e sedute con movimento anomalo, con le notizie (ADR 0052)."""
+    try:
+        return news_moves.news_moves(Repository(session), wl, instrument, _as_of(as_of), days)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, f"misura non disponibile: {exc}") from exc
+
+
+@app.get("/api/v1/news/feed")
+def news_feed(
+    session: SessionDep,
+    wl: WatchlistDep,
+    as_of: AsOf = None,
+    days: Annotated[int, Query(ge=1, le=60)] = 7,
+) -> dict[str, Any]:
+    """Notizie della watchlist: risultati in arrivo, ultimo movimento e notizie rilevanti."""
+    return news_moves.news_feed(Repository(session), wl, _as_of(as_of), days)
+
+
 @app.get("/api/v1/news/impact")
 def news_impact_overview(
     session: SessionDep,
@@ -658,6 +688,15 @@ def _subject(wl: Watchlist, instrument: str) -> str:
     if not item.subject:
         raise HTTPException(422, f"{instrument}: manca 'subject' (CIK o LEI) nella watchlist")
     return item.subject
+
+
+@app.get("/api/v1/instruments/{instrument}/estimates")
+def analyst_estimates(
+    instrument: str, session: SessionDep, wl: BrowseDep, as_of: AsOf = None
+) -> dict[str, Any]:
+    """Stime degli analisti da Yahoo (stima di terzi, non verificata; ADR 0040)."""
+    _subject(wl, instrument)
+    return estimates_report.estimates(session, instrument, _as_of(as_of))
 
 
 @app.get("/api/v1/instruments/{instrument}/fundamentals")

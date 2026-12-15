@@ -10,6 +10,9 @@
 
 4. Con il portafoglio simulato (5.4): VaR oltre la soglia e decisioni del diario arrivate
    alla revisione a 3, 6 o 12 mesi.
+
+5. Notizie (ADR 0052): movimento anomalo dell'ultima seduta con le notizie del giorno e
+   risultati in arrivo entro una settimana.
 """
 
 from __future__ import annotations
@@ -20,6 +23,7 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 from iip.analysis.decision import value_change
+from iip.analysis.news_moves import news_alerts
 from iip.analysis.paper import journal_view, paper_state
 from iip.analysis.screener import default_universe
 from iip.analysis.series import load_series
@@ -126,6 +130,18 @@ def _paper_alerts(
     return out
 
 
+def _safe_news_alerts(
+    repo: Repository, wl: Watchlist, as_of: datetime, now: datetime
+) -> list[Alert]:
+    """Gli avvisi sulle notizie non devono mai fermare gli altri."""
+    try:
+        with repo.s.begin_nested():  # un errore del database non guasta la transazione
+            return news_alerts(repo, wl, as_of, now)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("avvisi sulle notizie non calcolati: %s", exc)
+        return []
+
+
 def evaluate_alerts(
     repo: Repository,
     wl: Watchlist,
@@ -135,6 +151,7 @@ def evaluate_alerts(
 ) -> list[Alert]:
     """Tutti gli avvisi candidati, prima di togliere le ripetizioni."""
     out = _card_alerts(repo, wl, now) + correlation_alerts(_returns(repo, wl, as_of))
+    out += _safe_news_alerts(repo, wl, as_of, now)
     if settings is not None:
         out += _paper_alerts(repo, wl, as_of, settings)
     return out

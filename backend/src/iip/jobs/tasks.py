@@ -39,6 +39,7 @@ from iip.dal.adapters import (
     stooq,
     tiingo,
     yahoo,
+    yahoo_estimates,
     yahoo_news,
 )
 from iip.dal.contracts import Provider, ProviderError
@@ -48,7 +49,7 @@ from iip.dal.universe import diff_snapshots, universe_as_of
 from iip.dal.validation import validate_price_series
 from iip.db.repository import Repository
 from iip.jobs import backup
-from iip.jobs.news import NewsSources, ingest_news
+from iip.jobs.news import NewsSources, ingest_earnings, ingest_news
 from iip.jobs.scheduler import JobSpec, Mode
 from iip.jobs.watchlist import WatchedInstrument, Watchlist
 
@@ -474,14 +475,46 @@ def build_jobs(
 
     jobs.append(JobSpec("factors_french", Mode.LATEST, with_repo(factors_job)))
 
+    # Stime degli analisti da Yahoo (ADR 0040): solo per i titoli con emittente, come
+    # stima di terzi separata dai bilanci. Salva solo cio' che e' cambiato dall'ultima volta.
+    est = yahoo_estimates.YahooEstimatesAdapter(clock=now)
+
+    def estimates_job(repo: Repository, day: date) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        errors: dict[str, str] = {}
+        tried = 0
+        for item in watchlist.instruments:
+            symbol = item.sources.get("yfinance")
+            if not symbol or not item.subject:
+                continue
+            tried += 1
+            try:
+                res = est.estimates(symbol, item.id, item.currency, day)
+            except ProviderError as exc:
+                errors[item.id] = str(exc)[:200]
+                continue
+            stored = repo.subject_facts_as_of(
+                yahoo_estimates.SUBJECT_PREFIX + item.id, yahoo_estimates.METRICS, now()
+            )
+            res.facts = yahoo_estimates.changed_only(res.facts, stored)
+            out[item.id] = _store(repo, res)
+        if tried and len(errors) == tried:
+            raise ProviderError(f"nessuna stima scaricata: {next(iter(errors.values()))}")
+        return {"instruments": out, "errors": errors}
+
+    jobs.append(JobSpec("estimates_yahoo", Mode.LATEST, with_repo(estimates_job)))
+
     # Notizie per titolo (ADR 0035): comunicati SEC, Finnhub e Yahoo. Ogni fonte e' a se':
     # il job fallisce solo se nessuna risponde.
     if settings.news_enabled:
         news_sources = NewsSources(yahoo=yahoo_news.YahooNewsAdapter())
         if "@" in settings.sec_user_agent:
             news_sources.sec = sec_filings.SecFilingsAdapter(settings.sec_user_agent)
-        if settings.finnhub_api_key:
-            news_sources.finnhub = finnhub.FinnhubAdapter(settings.finnhub_api_key)
+        fh_adapter = (
+            finnhub.FinnhubAdapter(settings.finnhub_api_key) if settings.finnhub_api_key else None
+        )
+        if fh_adapter is not None:
+            news_sources.finnhub = fh_adapter
         else:
             disabled.append("notizie Finnhub: IIP_FINNHUB_API_KEY mancante (notizie USA)")
 
@@ -490,7 +523,10 @@ def build_jobs(
             calls = sum(len(r) for r in out["titoli"].values())
             if calls and out["errori"] == calls:
                 raise ProviderError(f"notizie: nessuna fonte ha risposto ({out['titoli']})")
-            return {"nuove": out["nuove"], "errori": out["errori"]}
+            res: dict[str, Any] = {"nuove": out["nuove"], "errori": out["errori"]}
+            if fh_adapter is not None:  # date dei prossimi risultati (ADR 0052)
+                res["risultati"] = ingest_earnings(repo, watchlist, fh_adapter, now)
+            return res
 
         jobs.append(JobSpec("news", Mode.LATEST, with_repo(news_job)))
 
