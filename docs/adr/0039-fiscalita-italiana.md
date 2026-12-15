@@ -1,4 +1,4 @@
-# ADR 0038 — Fiscalita' italiana: zainetto, redditi di capitale e diversi, regimi
+# ADR 0039 — Fiscalita' italiana: zainetto, redditi di capitale e diversi, regimi
 
 Stato: accettata (seconda delle "4 priorita'" della checklist, 12 dicembre 2026)
 

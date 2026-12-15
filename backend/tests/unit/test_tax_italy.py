@@ -1,4 +1,4 @@
-"""Fiscalita' italiana (ADR 0038): costo medio, redditi di capitale e diversi, zainetto
+"""Fiscalita' italiana (ADR 0039): costo medio, redditi di capitale e diversi, zainetto
 con scadenza, amministrato contro dichiarativo, titoli di Stato al 48,08%."""
 
 from __future__ import annotations

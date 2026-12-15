@@ -44,6 +44,7 @@ from iip.db.schema import (
     JournalEntryRow,
     ListingEventRow,
     NewsItemRow,
+    NewsLabelRow,
     PaperOrderRow,
     PriceBarRow,
     QuarantineRow,
@@ -350,6 +351,50 @@ class Repository:
             out.setdefault(inst, {})[src] = {"notizie": n, "prima": first, "ultima": last}
         return out
 
+    # --- classificazione AI delle notizie (ADR 0038) ----------------------------------
+
+    def save_news_labels(self, rows: list[NewsLabelRow]) -> int:
+        self.s.add_all(rows)
+        self.s.flush()
+        return len(rows)
+
+    def news_labels(
+        self, instrument: str, as_of: datetime | None = None
+    ) -> dict[tuple[str, str], NewsLabelRow]:
+        """Classificazione piu' recente di ogni notizia del titolo, per (fonte, id)."""
+        q = (
+            select(NewsLabelRow)
+            .where(NewsLabelRow.instrument == instrument)
+            .order_by(NewsLabelRow.id)
+        )
+        if as_of is not None:
+            q = q.where(NewsLabelRow.created_at <= as_of)
+        return {(r.source_id, r.source_ref): r for r in self.s.scalars(q)}
+
+    def news_batches_pending(self) -> list[AiBatchRow]:
+        """Invii in blocco di notizie di cui non e' ancora registrato nessun esito."""
+        done = select(NewsLabelRow.batch_id).where(NewsLabelRow.batch_id.is_not(None))
+        q = (
+            select(AiBatchRow)
+            .where(AiBatchRow.kind == "notizie", AiBatchRow.id.not_in(done))
+            .order_by(AiBatchRow.id)
+        )
+        return list(self.s.scalars(q))
+
+    def news_label_counts(self, start: datetime) -> dict[str, Any]:
+        """Notizie classificate da ``start``, per esito, e costo."""
+        stmt = (
+            select(NewsLabelRow.status, func.count(), func.sum(NewsLabelRow.cost_usd))
+            .where(NewsLabelRow.created_at >= start)
+            .group_by(NewsLabelRow.status)
+        )
+        by: dict[str, int] = {}
+        cost = Decimal(0)
+        for status, n, c in self.s.execute(stmt):
+            by[status] = n
+            cost += Decimal(c or 0)
+        return {"per_esito": by, "costo_usd": cost}
+
     def listing_events_known_at(self, as_of: datetime) -> list[ListingEvent]:
         """Eventi di quotazione noti a ``as_of``, da passare a ``universe.universe_as_of``."""
         if as_of.tzinfo is None:
@@ -623,7 +668,7 @@ class Repository:
 
     def ai_spend_since(self, start: datetime) -> Decimal:
         """Spesa per l'API di Claude registrata da ``start`` (per il limite mensile):
-        analisi della Fase 2 piu' testi della Fase 5."""
+        analisi della Fase 2, testi della Fase 5 e classificazione delle notizie."""
         a = self.s.scalar(
             select(func.coalesce(func.sum(AiAnalysisRow.cost_usd), 0)).where(
                 AiAnalysisRow.created_at >= start
@@ -634,7 +679,12 @@ class Repository:
                 AiCommentRow.created_at >= start
             )
         )
-        return Decimal(a or 0) + Decimal(c or 0)
+        n = self.s.scalar(
+            select(func.coalesce(func.sum(NewsLabelRow.cost_usd), 0)).where(
+                NewsLabelRow.created_at >= start
+            )
+        )
+        return Decimal(a or 0) + Decimal(c or 0) + Decimal(n or 0)
 
     def ai_spend_by_kind(self, start: datetime) -> dict[str, Decimal]:
         q = (
@@ -649,6 +699,12 @@ class Repository:
             )
         )
         out["analisi"] = Decimal(a or 0)
+        n = self.s.scalar(
+            select(func.coalesce(func.sum(NewsLabelRow.cost_usd), 0)).where(
+                NewsLabelRow.created_at >= start
+            )
+        )
+        out["notizie"] = Decimal(n or 0)
         return out
 
     # --- testi dell'AI per le decisioni (ADR 0029) -------------------------------------

@@ -1,4 +1,4 @@
-"""Fiscalita' italiana applicata al portafoglio simulato e al calcolatore (ADR 0038).
+"""Fiscalita' italiana applicata al portafoglio simulato e al calcolatore (ADR 0039).
 
 La categoria fiscale di ogni titolo viene dalla watchlist (campo ``fiscale``) o e' dedotta:
 emittente -> azione; ETF quotato in euro -> armonizzato (UCITS); ETF in altre valute ->

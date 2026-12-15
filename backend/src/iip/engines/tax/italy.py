@@ -1,4 +1,4 @@
-"""Fiscalita' italiana dell'investitore privato (ADR 0038). Motore puro.
+"""Fiscalita' italiana dell'investitore privato (ADR 0039). Motore puro.
 
 Regole in vigore nel 2026 (TUIR artt. 44, 67, 68; D.Lgs. 461/1997; D.M. 13/12/2011),
 scritte qui una volta e da ricontrollare quando cambia la legge (``RULES_VERSION``):

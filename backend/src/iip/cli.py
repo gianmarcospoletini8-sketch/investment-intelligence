@@ -66,6 +66,10 @@
 - ``impatto-notizie [TITOLO] [--anni N]``: quanto i comunicati ufficiali muovono il prezzo
   (studio degli eventi, ADR 0036): per un titolo, o per tutti insieme (registrato in
   ``calc_run``).
+- ``notizie-ai [TITOLO ...] [--subito] [--forza]``: classificazione AI delle notizie nuove
+  (ADR 0038): registra gli esiti dei blocchi terminati e manda in blocco le notizie degli
+  ultimi giorni non ancora lette; ``--subito`` le classifica subito (prezzo pieno),
+  ``--forza`` invia anche se il blocco di oggi e' gia' partito.
 - ``sotp FILE``: somma delle parti da un file JSON di segmenti (vedi config/sotp_esempio.json).
 """
 
@@ -259,6 +263,34 @@ def _news_impact(settings: Settings, args: argparse.Namespace) -> int:
         engine.dispose()
     print("\n".join(out["lettura"]))  # noqa: T201
     print(json.dumps(out, indent=2, ensure_ascii=False))  # noqa: T201
+    return 0
+
+
+def _news_ai(settings: Settings, args: argparse.Namespace) -> int:
+    """``iip notizie-ai``: classificazione AI delle notizie nuove (ADR 0038)."""
+    from iip.ai import news_ai  # noqa: PLC0415
+
+    if not settings.anthropic_api_key:
+        print("IIP_ANTHROPIC_API_KEY mancante: niente classificazione", file=sys.stderr)  # noqa: T201
+        return 1
+    client = AnthropicStructured(settings.anthropic_api_key)
+    engine = create_engine(settings.database_url, pool_pre_ping=True)
+    wl = load_watchlist(Path(settings.watchlist_path))
+    only = [x.upper() for x in args.instruments] or None
+    try:
+        with sessionmaker(engine)() as session, session.begin():
+            repo = Repository(session)
+            out: dict[str, Any] = {"esiti": news_ai.collect_news(repo, client, settings, _now)}
+            if args.subito:
+                out["subito"] = news_ai.classify_now(repo, client, settings, wl, _now, only)
+            else:
+                out["invio"] = news_ai.submit_news(
+                    repo, client, settings, wl, _now, only, force=args.forza
+                )
+            out["stato"] = news_ai.labels_status(repo, settings, _now())
+    finally:
+        engine.dispose()
+    print(json.dumps(out, indent=2, ensure_ascii=False, default=str))  # noqa: T201
     return 0
 
 
@@ -498,6 +530,10 @@ def main(argv: list[str] | None = None) -> int:
     no.add_argument("instruments", nargs="*", help="id dei titoli (tutti se vuoto)")
     no.add_argument("--storico", action="store_true", help="anche i comunicati SEC piu' vecchi")
     no.add_argument("--anni", type=int, default=20, help="anni di comunicati SEC (20)")
+    na = sub.add_parser("notizie-ai")
+    na.add_argument("instruments", nargs="*", help="id dei titoli (tutti se vuoto)")
+    na.add_argument("--subito", action="store_true", help="classifica subito, a prezzo pieno")
+    na.add_argument("--forza", action="store_true", help="invia anche se oggi e' gia' partito")
     im = sub.add_parser("impatto-notizie")
     im.add_argument("instrument", nargs="?", default=None, help="id del titolo (tutti se vuoto)")
     im.add_argument("--anni", type=int, default=10, help="anni di prezzi e comunicati (10)")
@@ -514,6 +550,8 @@ def main(argv: list[str] | None = None) -> int:
         return _news(settings, args)
     if args.cmd == "impatto-notizie":
         return _news_impact(settings, args)
+    if args.cmd == "notizie-ai":
+        return _news_ai(settings, args)
     if args.cmd == "sotp":
         try:
             sotp_in = SotpInput.model_validate_json(args.file.read_text())

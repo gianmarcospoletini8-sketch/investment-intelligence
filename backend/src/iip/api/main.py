@@ -19,7 +19,7 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from iip.ai import decision_ai
+from iip.ai import decision_ai, news_ai
 from iip.ai.analyst import BudgetExceededError, month_start, run_analysis
 from iip.ai.client import AnthropicClient, LlmClient
 from iip.ai.llm import AnthropicStructured, StructuredClient
@@ -584,9 +584,15 @@ def news_impact_overview(
 
 
 @app.get("/api/v1/news/status")
-def news_status(session: SessionDep, wl: WatchlistDep) -> dict[str, Any]:
-    """Archivio delle notizie: quante per titolo e fonte, la prima e l'ultima."""
-    return news.news_status(Repository(session), wl)
+def news_status(
+    session: SessionDep, wl: WatchlistDep, settings: Annotated[Settings, Depends(get_settings)]
+) -> dict[str, Any]:
+    """Archivio delle notizie: quante per titolo e fonte, la prima e l'ultima; e la
+    classificazione AI del mese (ADR 0038)."""
+    repo = Repository(session)
+    out = news.news_status(repo, wl)
+    out["classificazione_ai"] = news_ai.labels_status(repo, settings, now())
+    return out
 
 
 @app.get("/api/v1/instruments/{instrument}/series")
@@ -1238,7 +1244,7 @@ def ai_devil(
     return decision_ai.comment_json(row)
 
 
-# --- fiscalita' italiana (ADR 0038) -------------------------------------------------------
+# --- fiscalita' italiana (ADR 0039) -------------------------------------------------------
 
 
 class TaxCalcRequest(BaseModel):

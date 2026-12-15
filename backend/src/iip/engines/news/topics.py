@@ -20,8 +20,32 @@ TOPICS: dict[str, str] = {
     "ristrutturazione": "Ristrutturazioni e crisi",
     "legale": "Legale e sicurezza",
     "altro": "Altri eventi",
+    # Solo dalla classificazione AI delle notizie delle testate (ADR 0038).
+    "prodotti": "Prodotti, clienti e attivita'",
+    "analisti": "Giudizi degli analisti",
+    "settore": "Settore, concorrenti ed economia",
+    "prezzo": "Commento sull'andamento del titolo",
     "da_classificare": "Da classificare",
 }
+
+# Argomenti che la classificazione AI puo' assegnare a una notizia delle testate.
+AI_TOPICS = [
+    "risultati",
+    "comunicazione",
+    "acquisizioni",
+    "accordi",
+    "dirigenti",
+    "finanziamento",
+    "azionisti",
+    "contabilita",
+    "ristrutturazione",
+    "legale",
+    "prodotti",
+    "analisti",
+    "settore",
+    "prezzo",
+    "altro",
+]
 
 ITEM_TOPICS: dict[str, str] = {
     "1.01": "accordi",

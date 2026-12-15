@@ -1,4 +1,4 @@
-"""Fiscalita' italiana sul portafoglio simulato e calcolatore via API (ADR 0038)."""
+"""Fiscalita' italiana sul portafoglio simulato e calcolatore via API (ADR 0039)."""
 
 from __future__ import annotations
 

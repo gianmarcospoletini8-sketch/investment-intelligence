@@ -1397,7 +1397,7 @@ export interface WeeklyReports {
   versione_modello: string;
 }
 
-// --- fiscalita' italiana (ADR 0038) ---
+// --- fiscalita' italiana (ADR 0039) ---
 
 export interface TaxLine {
   day: string;
