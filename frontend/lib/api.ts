@@ -1802,6 +1802,20 @@ export interface UcitsResult {
   avvertenza: string;
 }
 
+export interface CrashPlan {
+  index: string;
+  steps: { drop: number; plan: string }[];
+  written_at?: string | null;
+}
+
+export interface CrashPlanView {
+  piano: CrashPlan;
+  livelli_suggeriti: number[];
+  stato: { indice: string; massimo: string; ultimo: string; calo: number } | null;
+  motivo: string | null;
+  scattati: number[];
+}
+
 export interface RegimeMonth {
   month: string;
   phase: string | null;
@@ -1948,6 +1962,8 @@ export const api = {
     }),
   weeklyReports: () => call<WeeklyReports>("/weekly-reports"),
   regimes: () => call<Regimes>("/regimes"),
+  crashPlan: () => call<CrashPlanView>("/crash-plan"),
+  saveCrashPlan: (plan: CrashPlan) => call<CrashPlan>("/crash-plan", { method: "PUT", body: JSON.stringify(plan) }),
   ucits: () => call<UcitsResult>("/ucits"),
   netDividends: () => call<NetDividends>("/dividends/net"),
   weeklyReportNow: () =>

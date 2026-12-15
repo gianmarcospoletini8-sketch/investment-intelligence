@@ -20,8 +20,10 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
+from iip.analysis.crash_plan import crash_alerts
 from iip.analysis.decision import value_change
 from iip.analysis.news_moves import news_alerts
 from iip.analysis.paper import journal_view, paper_state
@@ -130,6 +132,7 @@ def _paper_alerts(
     if repo.journal():
         for d in journal_view(repo, wl, as_of, settings)["da_rivedere"]:
             out.append(review_alert(d["id"], d["titolo"], d["mesi"]))
+    out += crash_alerts(repo, wl, Path(settings.watchlist_path), as_of)
     for c in expiring_losses(repo, wl, as_of, settings, TAX_LOSS_WARN_DAYS):
         ideas = [
             f"vendere il {i['share_to_sell']:.0%} di {i['instrument']} "

@@ -57,6 +57,7 @@ class AlertKind(StrEnum):
     EARNINGS = "risultati_in_arrivo"
     # Zainetto fiscale (ADR 0047)
     TAX_LOSS = "minusvalenza"
+    CRASH = "crollo"
 
 
 KIND_ORDER = {k: i for i, k in enumerate(AlertKind)}
@@ -300,6 +301,23 @@ def tax_loss_alert(year: int, amount_eur: float, expires: date, ideas: list[str]
     )
 
 
+def crash_alert(index: str, drop: float, current: float, peak_day: date, plan: str) -> Alert:
+    """L'indice e' sceso oltre una soglia del piano per i crolli (ADR 0050). Una volta per
+    soglia e massimo di partenza: un nuovo massimo e un nuovo calo avvisano di nuovo."""
+    return Alert(
+        kind=AlertKind.CRASH,
+        instrument=index,
+        key=f"crollo:{index}:{round(drop * 100)}",
+        ref=f"crollo:{index}:{round(drop * 100)}:{peak_day.isoformat()}",
+        text=(
+            f"{index} e' a {current * 100:.0f}% dal massimo del "
+            f"{peak_day.strftime('%d/%m/%Y')} (soglia -{drop * 100:.0f}%). "
+            f"Il piano che hai scritto: {plan}"
+        ),
+        data={"calo": current, "soglia": drop, "massimo": peak_day.isoformat()},
+    )
+
+
 def select_new(
     alerts: Iterable[Alert],
     sent_refs: set[str],
@@ -336,6 +354,7 @@ TITLES = {
     AlertKind.NEWS_MOVE: "Movimenti anomali e notizie",
     AlertKind.EARNINGS: "Risultati in arrivo",
     AlertKind.TAX_LOSS: "Zainetto fiscale",
+    AlertKind.CRASH: "Il tuo piano per i crolli",
 }
 
 
