@@ -16,6 +16,7 @@ dependencies = [
   "numpy>=1.26",
   "scipy>=1.13",
   "anthropic>=2.17,<3",
+  "xlrd>=2.0",  # file .xls dei dati di Shiller (CAPE)
 ]
 
 [project.scripts]
@@ -60,5 +61,5 @@ plugins = ["pydantic.mypy"]
 files = ["src"]
 
 [[tool.mypy.overrides]]
-module = ["yfinance", "yfinance.*", "scipy", "scipy.*"]
+module = ["yfinance", "yfinance.*", "scipy", "scipy.*", "xlrd", "xlrd.*"]
 ignore_missing_imports = true
