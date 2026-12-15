@@ -85,4 +85,11 @@ class Settings(BaseSettings):
     ai_devil_max_tokens: int = 8000
     # Commento settimanale in blocco delle schede cambiate, il venerdi' notte.
     ai_weekly_comments: bool = True
+    # Ogni quanti giorni (il venerdi') si commentano le schede cambiate: 14 dalla decisione
+    # del 12 dicembre 2026, per restare nel limite di 16 $ (ADR 0037).
+    ai_comment_every_days: int = 14
+    # Report settimanale (Fase 5.6, ADR 0037): il sabato mattina su Telegram, con il
+    # commento di Claude (Sonnet, in blocco) se la chiave c'e'.
+    weekly_report_enabled: bool = True
+    ai_model_report: str = "claude-sonnet-5-5"
     routing: dict[Domain, list[str]] = Field(default_factory=lambda: dict(DEFAULT_ROUTING))

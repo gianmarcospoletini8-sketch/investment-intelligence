@@ -33,6 +33,7 @@ from iip.analysis import (
     paper,
     portfolio,
     reports,
+    weekly_report,
 )
 from iip.analysis.backtest import MODEL, run_backtest, strategies_catalog
 from iip.analysis.screener import MODEL as SCREEN_MODEL
@@ -143,6 +144,13 @@ def get_structured(settings: Annotated[Settings, Depends(get_settings)]) -> Stru
             503, "AI non configurata: inserire IIP_ANTHROPIC_API_KEY nel file .env e riavviare"
         )
     return AnthropicStructured(settings.anthropic_api_key)
+
+
+def get_optional_structured(
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> StructuredClient | None:
+    """Come ``get_structured``, ma senza chiave restituisce None (il report va comunque)."""
+    return AnthropicStructured(settings.anthropic_api_key) if settings.anthropic_api_key else None
 
 
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -1227,6 +1235,31 @@ def ai_devil(
     except (BudgetExceededError, LookupError, ValueError) as exc:
         raise _ai_errors(exc) from exc
     return decision_ai.comment_json(row)
+
+
+# --- report settimanale (Fase 5.6, ADR 0037) ---------------------------------------------
+
+
+@app.get("/api/v1/weekly-reports")
+def weekly_reports(
+    session: SessionDep, limit: Annotated[int, Query(ge=1, le=52)] = 12
+) -> dict[str, Any]:
+    """Report settimanali dal piu' recente, con fatti, commento di Claude e invii."""
+    return weekly_report.report_view(Repository(session), limit)
+
+
+@app.post("/api/v1/weekly-reports")
+def weekly_report_now(
+    session: SessionDep,
+    settings: SettingsDep,
+    wl: WatchlistDep,
+    llm: Annotated[StructuredClient | None, Depends(get_optional_structured)],
+) -> dict[str, Any]:
+    """Rifa' subito i fatti della settimana chiusa (e il commento in blocco, se c'e' la
+    chiave). Non manda niente su Telegram: il messaggio parte il sabato dal worker."""
+    repo = Repository(session)
+    out = weekly_report.prepare_weekly(repo, wl, settings, llm, now, force=True)
+    return {**out, **weekly_report.report_view(repo, limit=1)}
 
 
 _calibration_lock = threading.Lock()

@@ -86,7 +86,16 @@ from sqlalchemy.orm import Session, sessionmaker
 from iip.ai import decision_ai
 from iip.ai.analyst import BudgetExceededError
 from iip.ai.llm import AnthropicStructured
-from iip.analysis import alerts, calibration, decision, operational, paper, portfolio, reports
+from iip.analysis import (
+    alerts,
+    calibration,
+    decision,
+    operational,
+    paper,
+    portfolio,
+    reports,
+    weekly_report,
+)
 from iip.analysis.backtest import compact, run_backtest
 from iip.analysis.screener import run_screener
 from iip.config import Settings
@@ -102,9 +111,10 @@ from iip.jobs import backup, health_check
 from iip.jobs.check_sources import check_all
 from iip.jobs.health import format_message
 from iip.jobs.scheduler import JobSpec, next_run_at, run_due
-from iip.jobs.tasks import build_jobs
+from iip.jobs.tasks import build_jobs, telegram_sender
 
 log = logging.getLogger("iip")
+POLL_EVERY = timedelta(minutes=30)
 
 
 def _now() -> datetime:
@@ -271,14 +281,62 @@ def _health(
     return report.ok
 
 
+def _ai_client(settings: Settings) -> AnthropicStructured | None:
+    return AnthropicStructured(settings.anthropic_api_key) if settings.anthropic_api_key else None
+
+
+def _weekly_report(settings: Settings, force: bool, send_now: bool) -> int:
+    """Prepara (se manca o con ``force``) e, con ``send_now``, invia il report (ADR 0037)."""
+    engine = create_engine(settings.database_url, pool_pre_ping=True)
+    client = _ai_client(settings)
+    try:
+        with sessionmaker(engine)() as session, session.begin():
+            repo = Repository(session)
+            wl = load_watchlist(Path(settings.watchlist_path))
+            out: dict[str, Any] = {
+                "preparazione": weekly_report.prepare_weekly(
+                    repo, wl, settings, client, _now, force
+                )
+            }
+            if send_now:
+                out["invio"] = weekly_report.deliver_weekly(
+                    repo, settings, client, _now, telegram_sender(settings), force=True
+                )
+            out["messaggio"] = weekly_report.report_view(repo, limit=1)["report"][0]["messaggio"]
+    finally:
+        engine.dispose()
+    print(json.dumps(out, indent=2, ensure_ascii=False))  # noqa: T201
+    return 0
+
+
+def _poll_weekly(settings: Settings) -> None:
+    """Tra un aggiornamento e l'altro: commento di Claude pronto e invio del sabato."""
+    if not settings.weekly_report_enabled:
+        return
+    engine = create_engine(settings.database_url, pool_pre_ping=True)
+    try:
+        with sessionmaker(engine)() as session, session.begin():
+            weekly_report.deliver_weekly(
+                Repository(session), settings, _ai_client(settings), _now, telegram_sender(settings)
+            )
+    except Exception as exc:  # noqa: BLE001 - il controllo non deve fermare il worker
+        log.warning("report settimanale: controllo non riuscito (%s)", exc)
+    finally:
+        engine.dispose()
+
+
 def _worker(settings: Settings) -> None:
     _run_once(settings, report_health=True)  # recupero all'avvio del computer
     while True:
         target = next_run_at(_now())
         log.info("prossima esecuzione: %s", target.isoformat())
         # Attese brevi: se il computer va in sospensione, al risveglio si recupera subito.
+        last_poll = _now()
         while _now() < target:
             time.sleep(60)
+            if _now() - last_poll >= POLL_EVERY:
+                last_poll = _now()
+                _poll_weekly(settings)
         _run_once(settings, report_health=True)
 
 
@@ -402,6 +460,9 @@ def main(argv: list[str] | None = None) -> int:
     pm.add_argument("--titoli", type=int, default=10)
     cs = sub.add_parser("commenti-settimanali")
     cs.add_argument("--invia", action="store_true")
+    rs = sub.add_parser("report-settimanale")
+    rs.add_argument("--forza", action="store_true", help="rifai i fatti della settimana")
+    rs.add_argument("--invia", action="store_true", help="manda subito su Telegram")
     av = sub.add_parser("avvisi")
     av.add_argument("--invia", action="store_true", help="invia su Telegram e registra")
     op_ = sub.add_parser("operativa")
@@ -507,6 +568,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.cmd in ("commento", "avvocato", "prova-modelli", "commenti-settimanali"):
         return _ai_command(args, settings)
+    if args.cmd == "report-settimanale":
+        return _weekly_report(settings, args.forza, args.invia)
     if args.cmd == "avvisi":
         send = None
         if args.invia and settings.telegram_bot_token and settings.telegram_chat_id:

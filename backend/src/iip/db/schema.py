@@ -344,3 +344,29 @@ class NewsItemRow(Base):
     known_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     known_at_is_estimated: Mapped[bool] = mapped_column(Boolean)
     retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class WeeklyReportRow(Base):
+    """Fatti della settimana calcolati da Python, con l'eventuale invio a Claude (ADR 0037)."""
+
+    __tablename__ = "weekly_report"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    week_end: Mapped[date] = mapped_column(Date)
+    facts: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    batch_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("ai_batch.id"))
+    ai_note: Mapped[str] = mapped_column(Text, default="")
+
+
+class WeeklyReportSentRow(Base):
+    """Invio del report su Telegram, riuscito o no (ADR 0037)."""
+
+    __tablename__ = "weekly_report_sent"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    report_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("weekly_report.id"))
+    with_ai: Mapped[bool] = mapped_column(Boolean)
+    sent: Mapped[bool] = mapped_column(Boolean)
+    note: Mapped[str] = mapped_column(Text, default="")
+    text: Mapped[str] = mapped_column(Text)
