@@ -1472,6 +1472,64 @@ export interface TaxCalc extends TaxResult {
   posizioni_rimaste: Record<string, { quantita: number; costo_eur: number }>;
 }
 
+// --- PAC e obiettivi (ADR 0040) ---
+
+export interface PacOutcome {
+  start: string;
+  end: string;
+  payments: number;
+  invested_eur: number;
+  value_eur: number;
+  fees_eur: number;
+  stamp_eur: number;
+  tax_eur: number;
+  net_value_eur: number;
+  irr: number | null;
+  max_drawdown_value: number;
+  worst_loss_vs_invested: number;
+  lump_value_eur: number;
+  lump_net_value_eur: number;
+  lump_irr: number | null;
+  curve?: { day: string; invested: number; value: number }[];
+}
+
+export interface PacResult {
+  titolo: string;
+  pac: PacOutcome;
+  trimestrale: PacOutcome;
+  finestre: {
+    prove: number;
+    anni?: number;
+    quota_sopra_versato?: number;
+    quota_meglio_di_unica_soluzione?: number;
+    irr_peggiore?: number | null;
+    irr_mediano?: number | null;
+    irr_migliore?: number | null;
+  };
+  storico_dal: string;
+  note: string[];
+  avvertenza: string;
+}
+
+export interface GoalOutcome {
+  variant: string;
+  mean_annual_return: number;
+  probability: number;
+  final_real_percentiles: Record<string, number>;
+  path_real_percentiles: Record<string, number>[];
+  invested_eur: number;
+  shortfall_median_eur: number | null;
+  monthly_for_80: number | null;
+}
+
+export interface GoalResult {
+  dati: { mesi: number; dal: string | null; al: string | null; pesi: Record<string, number>; note: string[] };
+  storico: GoalOutcome;
+  prudente: GoalOutcome;
+  ipotesi: Record<string, number>;
+  avvertenza: string;
+}
+
 export const api = {
   watchlist: () => call<WatchItem[]>("/watchlist"),
   prices: (id: string, days = 730, asOf?: string) =>
@@ -1570,4 +1628,8 @@ export const api = {
   taxPaper: (regime?: string) => call<PaperTax>(`/tax/paper${q({ regime })}`),
   taxCalculate: (regime: string, operazioni: TaxOperation[], zainetto: { year: number; amount_eur: number }[]) =>
     call<TaxCalc>("/tax/calculate", { method: "POST", body: JSON.stringify({ regime, operazioni, zainetto }) }),
+  goalsPac: (body: Record<string, unknown>) =>
+    call<PacResult>("/goals/pac", { method: "POST", body: JSON.stringify(body) }),
+  goalsSimulate: (body: Record<string, unknown>) =>
+    call<GoalResult>("/goals/simulate", { method: "POST", body: JSON.stringify(body) }),
 };
