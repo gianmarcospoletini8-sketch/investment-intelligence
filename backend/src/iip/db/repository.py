@@ -438,6 +438,19 @@ class Repository:
         rows = self.s.execute(sql, {"subject": subject, "metric": metric, "as_of": as_of})
         return [dict(r._mapping) for r in rows]
 
+    def fact_versions(self, subject: str, metric: str) -> list[tuple[date, float, datetime]]:
+        """Tutte le versioni di una grandezza: (fine periodo, valore, nota da), per
+        ricostruire cosa si sapeva a ogni data senza una query per data (ADR 0041)."""
+        sql = text(
+            """
+            SELECT period_end, value, known_at FROM fact
+             WHERE subject = :subject AND metric = :metric
+             ORDER BY period_end, known_at
+            """
+        )
+        rows = self.s.execute(sql, {"subject": subject, "metric": metric})
+        return [(r.period_end, float(r.value), r.known_at) for r in rows]
+
     def subject_facts_as_of(
         self, subject: str, metrics: Iterable[str], as_of: datetime
     ) -> list[Fact]:

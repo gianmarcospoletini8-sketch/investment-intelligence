@@ -1539,6 +1539,41 @@ export interface GoalOutcome {
   monthly_for_80: number | null;
 }
 
+export interface RegimeMonth {
+  month: string;
+  phase: string | null;
+  cfnai: number | null;
+  cfnai_change_3m: number | null;
+  recession_signal: boolean;
+  stress: string | null;
+  vix: number | null;
+  vix_pct: number | null;
+  credit_spread: number | null;
+  credit_pct: number | null;
+  valuation: string | null;
+  cape: number | null;
+  cape_pct: number | null;
+}
+
+export interface RegimeStats {
+  mesi: number;
+  media: number;
+  positivi: number;
+  t: number | null;
+}
+
+export interface Regimes {
+  attuale: RegimeMonth | null;
+  storico: RegimeMonth[];
+  per_fase: Record<string, Record<string, Record<string, RegimeStats>>>;
+  etichette: Record<string, string[]>;
+  strumenti: Record<string, string>;
+  fonti: Record<string, string>;
+  dati_mancanti: string[];
+  versione_modello: string;
+  avvertenza: string;
+}
+
 export interface GoalResult {
   dati: { mesi: number; dal: string | null; al: string | null; pesi: Record<string, number>; note: string[] };
   storico: GoalOutcome;
@@ -1642,6 +1677,7 @@ export const api = {
       body: JSON.stringify({ calc_run_id: calcRunId, comparables_run_id: comparablesRunId ?? null }),
     }),
   weeklyReports: () => call<WeeklyReports>("/weekly-reports"),
+  regimes: () => call<Regimes>("/regimes"),
   weeklyReportNow: () =>
     call<WeeklyReports & { preparato: boolean; nota_ai?: string }>("/weekly-reports", { method: "POST" }),
   taxPaper: (regime?: string) => call<PaperTax>(`/tax/paper${q({ regime })}`),

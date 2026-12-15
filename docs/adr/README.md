@@ -42,4 +42,5 @@
 | 0038 | [Classificazione AI delle notizie delle testate](0038-classificazione-ai-notizie.md) | accettata, passo N.3 |
 | 0039 | [Fiscalita' italiana: zainetto, redditi di capitale e diversi, regimi](0039-fiscalita-italiana.md) | accettata |
 | 0040 | [PAC sullo storico e simulatore di obiettivi](0040-pac-e-obiettivi.md) | accettata |
+| 0041 | [Regimi di mercato](0041-regimi-di-mercato.md) | accettata |
 | 0051 | [Stime degli analisti da Yahoo come "stima di terzi"](0051-stime-analisti.md) | accettata |

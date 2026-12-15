@@ -23,6 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Link href="/diario">Diario</Link>
             <Link href="/simulato">Simulato</Link>
             <Link href="/obiettivi">PAC e obiettivi</Link>
+            <Link href="/regimi">Regimi</Link>
             <Link href="/fiscale">Fiscale</Link>
             <Link href="/taratura">Taratura</Link>
             <Link href="/prova-modelli">Prova AI</Link>
