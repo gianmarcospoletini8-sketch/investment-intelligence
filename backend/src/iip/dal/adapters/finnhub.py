@@ -21,7 +21,7 @@ from iip.dal.adapters.common import Clock, utcnow
 from iip.dal.contracts import Domain, ProviderError, ProviderInfo
 from iip.dal.http import SourceClient
 from iip.dal.models import Quarantined
-from iip.dal.news import NewsItem, NewsKind, NewsResult
+from iip.dal.news import EarningsDate, NewsItem, NewsKind, NewsResult
 
 INFO = ProviderInfo(
     source_id="finnhub",
@@ -36,6 +36,9 @@ INFO = ProviderInfo(
 )
 
 URL = "https://finnhub.io/api/v1/company-news"
+# Calendario dei risultati (ADR 0052): una sola richiesta per tutte le societa' del periodo.
+# Risposta {"earningsCalendar": [{date, epsEstimate, hour, quarter, symbol, year, ...}]}.
+EARNINGS_URL = "https://finnhub.io/api/v1/calendar/earnings"
 # Oltre questo numero di articoli una finestra si considera forse troncata e si divide.
 SPLIT_AT = 200
 
@@ -90,6 +93,53 @@ def parse_company_news(
     return out
 
 
+def parse_earnings(
+    payload: Any, symbols: dict[str, str], retrieved_at: datetime
+) -> tuple[list[EarningsDate], list[Quarantined]]:
+    """Solo le societa' in ``symbols`` (simbolo Finnhub -> id della watchlist)."""
+    rows = payload.get("earningsCalendar") if isinstance(payload, dict) else None
+    if not isinstance(rows, list):
+        raise ProviderError("finnhub: calendario dei risultati in formato inatteso")
+    out: list[EarningsDate] = []
+    bad: list[Quarantined] = []
+    for r in rows:
+        sym = str(r.get("symbol") or "").upper() if isinstance(r, dict) else ""
+        inst = symbols.get(sym)
+        if inst is None:
+            continue
+        try:
+            day = date.fromisoformat(str(r.get("date")))
+            eps = r.get("epsEstimate")
+            out.append(
+                EarningsDate(
+                    instrument=inst,
+                    report_date=day,
+                    hour=str(r.get("hour") or ""),
+                    fiscal_year=int(r["year"]) if r.get("year") else None,
+                    fiscal_quarter=int(r["quarter"]) if r.get("quarter") else None,
+                    eps_estimate=float(eps) if isinstance(eps, int | float) else None,
+                    provenance=Provenance(
+                        source_id=INFO.source_id,
+                        source_ref=f"risultati:{sym}:{day.isoformat()}",
+                        nature=Nature.OBSERVED,
+                        known_at=retrieved_at,
+                        retrieved_at=retrieved_at,
+                    ),
+                )
+            )
+        except (TypeError, ValueError) as exc:
+            bad.append(
+                Quarantined(
+                    source_id=INFO.source_id,
+                    entity=f"{inst}:{sym}",
+                    reason=f"data dei risultati non valida: {exc}",
+                    payload={"riga": str(r)[:1000]},
+                    detected_at=retrieved_at,
+                )
+            )
+    return out, bad
+
+
 class FinnhubAdapter:
     def __init__(self, api_key: str, client: SourceClient | None = None, clock: Clock = utcnow):
         if not api_key:
@@ -111,6 +161,19 @@ class FinnhubAdapter:
             return resp.json()
         except ValueError as exc:
             raise ProviderError(f"finnhub: risposta non JSON ({exc})") from exc
+
+    def earnings(
+        self, start: date, end: date, symbols: dict[str, str]
+    ) -> tuple[list[EarningsDate], list[Quarantined]]:
+        """Date dei risultati tra ``start`` e ``end`` per le societa' di ``symbols``."""
+        resp = self._client.get(
+            EARNINGS_URL, params={"from": start.isoformat(), "to": end.isoformat()}
+        )
+        try:
+            payload = resp.json()
+        except ValueError as exc:
+            raise ProviderError(f"finnhub: risposta non JSON ({exc})") from exc
+        return parse_earnings(payload, symbols, self._clock())
 
     def news(
         self, symbol: str, start: date, end: date, instrument: str | None = None

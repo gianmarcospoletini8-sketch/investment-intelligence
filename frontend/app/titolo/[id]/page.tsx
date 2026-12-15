@@ -10,6 +10,7 @@ import { BuyChecklist } from "@/components/OperationalView";
 import StatsView from "@/components/StatsView";
 import TechnicalView from "@/components/TechnicalView";
 import ValuationView from "@/components/ValuationView";
+import NewsView from "@/components/NewsView";
 import { FundamentalsView, MultiplesView, PriceChart } from "@/components/Views";
 import { ErrorNote, useLoad } from "@/components/bits";
 import { api, type Comparables, type Valuation } from "@/lib/api";
@@ -146,6 +147,13 @@ export default function Titolo() {
         <section className="card" id="prima-di-comprare">
           <h2>Prima di comprare</h2>
           <BuyChecklist id={id} />
+        </section>
+      ) : null}
+
+      {item?.valutabile && info.data?.in_watchlist ? (
+        <section className="card" id="notizie">
+          <h2>Notizie</h2>
+          <NewsView id={id} asOf={asOf || undefined} />
         </section>
       ) : null}
 

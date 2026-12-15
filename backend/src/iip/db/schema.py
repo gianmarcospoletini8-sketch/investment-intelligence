@@ -346,6 +346,25 @@ class NewsItemRow(Base):
     retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class EarningsDateRow(Base):
+    """Data annunciata dei prossimi risultati, come nella fonte (ADR 0052)."""
+
+    __tablename__ = "earnings_date"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    instrument: Mapped[str] = mapped_column(Text)
+    report_date: Mapped[date] = mapped_column(Date)
+    hour: Mapped[str] = mapped_column(String(3), default="")
+    fiscal_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    fiscal_quarter: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    eps_estimate: Mapped[float | None] = mapped_column(Float, nullable=True)
+    source_id: Mapped[str] = mapped_column(ForeignKey("data_source.id"))
+    source_ref: Mapped[str] = mapped_column(Text)
+    nature: Mapped[str] = mapped_column(String(16))
+    known_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    retrieved_on: Mapped[date] = mapped_column(Date)
+
+
 class NewsLabelRow(Base):
     """Classificazione AI di una notizia delle testate (ADR 0038)."""
 

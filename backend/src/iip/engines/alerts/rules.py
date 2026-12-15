@@ -30,7 +30,7 @@ from typing import Any
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field
 
-MODEL_VERSION = "1.0"
+MODEL_VERSION = "1.1"  # 1.1: movimenti anomali e risultati in arrivo (ADR 0052)
 
 ENTRY_ZONES = ("sotto_bear", "zona_ingresso")
 BASE_CHANGE = 0.10
@@ -52,6 +52,9 @@ class AlertKind(StrEnum):
     CORRELATION = "correlazione"
     VAR = "rischio"
     REVIEW = "revisione"
+    # Notizie (ADR 0052)
+    NEWS_MOVE = "movimento_anomalo"
+    EARNINGS = "risultati_in_arrivo"
 
 
 KIND_ORDER = {k: i for i, k in enumerate(AlertKind)}
@@ -310,6 +313,8 @@ TITLES = {
     AlertKind.CORRELATION: "Correlazioni",
     AlertKind.VAR: "Rischio del portafoglio simulato",
     AlertKind.REVIEW: "Decisioni da rivedere",
+    AlertKind.NEWS_MOVE: "Movimenti anomali e notizie",
+    AlertKind.EARNINGS: "Risultati in arrivo",
 }
 
 
