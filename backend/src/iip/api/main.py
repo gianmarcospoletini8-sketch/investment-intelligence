@@ -39,6 +39,7 @@ from iip.analysis import (
     tax,
     weekly_report,
 )
+from iip.analysis import estimates as estimates_report
 from iip.analysis.backtest import MODEL, run_backtest, strategies_catalog
 from iip.analysis.screener import MODEL as SCREEN_MODEL
 from iip.analysis.screener import fields_catalog, run_screener
@@ -687,6 +688,15 @@ def _subject(wl: Watchlist, instrument: str) -> str:
     if not item.subject:
         raise HTTPException(422, f"{instrument}: manca 'subject' (CIK o LEI) nella watchlist")
     return item.subject
+
+
+@app.get("/api/v1/instruments/{instrument}/estimates")
+def analyst_estimates(
+    instrument: str, session: SessionDep, wl: BrowseDep, as_of: AsOf = None
+) -> dict[str, Any]:
+    """Stime degli analisti da Yahoo (stima di terzi, non verificata; ADR 0040)."""
+    _subject(wl, instrument)
+    return estimates_report.estimates(session, instrument, _as_of(as_of))
 
 
 @app.get("/api/v1/instruments/{instrument}/fundamentals")

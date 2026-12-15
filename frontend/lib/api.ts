@@ -797,6 +797,23 @@ export interface PortfolioListItem {
   var_storico: number | null;
 }
 
+// --- stime degli analisti (ADR 0040): stima di terzi, non verificata ---
+export interface EstimateStats {
+  avg?: number;
+  low?: number;
+  high?: number;
+  analisti?: number;
+  valuta?: string;
+}
+export interface AnalystEstimates {
+  titolo: string;
+  fonte: string;
+  natura: string;
+  aggiornato_al: string | null;
+  periodi: { periodo: "trimestre" | "esercizio"; inizio: string | null; fine: string; eps: EstimateStats; ricavi: EstimateStats }[];
+  prezzo_obiettivo: { mean?: number; median?: number; low?: number; high?: number; valuta?: string; data: string } | null;
+}
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -1703,6 +1720,8 @@ export const api = {
     call<Technical>(`/instruments/${encodeURIComponent(id)}/technical${q({ as_of: asOf })}`),
   statistics: (id: string, asOf?: string) =>
     call<Statistics>(`/instruments/${encodeURIComponent(id)}/statistics${q({ as_of: asOf })}`),
+  estimates: (id: string, asOf?: string) =>
+    call<AnalystEstimates>(`/instruments/${encodeURIComponent(id)}/estimates${q({ as_of: asOf })}`),
   fundamentals: (id: string, asOf?: string) =>
     call<Fundamentals>(`/instruments/${encodeURIComponent(id)}/fundamentals${q({ as_of: asOf })}`),
   valuate: (id: string, asOf?: string, erp?: number) =>
