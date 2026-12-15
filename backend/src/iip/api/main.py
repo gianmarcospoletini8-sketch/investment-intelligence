@@ -27,6 +27,7 @@ from iip.analysis import (
     alerts,
     calibration,
     decision,
+    goals,
     news,
     news_impact,
     news_moves,
@@ -75,6 +76,8 @@ from iip.db.repository import Repository
 from iip.db.schema import AiAnalysisRow, AiRatingRow, CalcRun
 from iip.engines.backtest.study import StudySpec
 from iip.engines.decision.operational import Answers
+from iip.engines.goals.montecarlo import GoalSpec
+from iip.engines.goals.pac import PacSpec
 from iip.engines.portfolio.spec import PortfolioSpec
 from iip.engines.screener.spec import ScreenSpec
 
@@ -1271,6 +1274,74 @@ def ai_devil(
     except (BudgetExceededError, LookupError, ValueError) as exc:
         raise _ai_errors(exc) from exc
     return decision_ai.comment_json(row)
+
+
+# --- PAC e obiettivi (ADR 0040) -----------------------------------------------------------
+
+
+class PacRequest(BaseModel):
+    titolo: str
+    importo_eur: float = 200.0
+    ogni_mesi: int = 1
+    giorno: int = 1
+    commissione_eur: float = 0.0
+    commissione_pct: float = 0.0
+    dal: date | None = None
+    al: date | None = None
+    anni_finestre: int = 5
+
+
+class GoalRequest(BaseModel):
+    pesi: dict[str, float]
+    iniziale_eur: float = 0.0
+    mensile_eur: float = 200.0
+    anni: int = 20
+    obiettivo_eur: float
+    inflazione: float = 0.02
+    costi_annui: float = 0.002
+    rendimento_prudente: float = 0.05
+
+
+@app.post("/api/v1/goals/pac")
+def goals_pac(body: PacRequest, session: SessionDep, wl: WatchlistDep) -> dict[str, Any]:
+    """PAC sullo storico di uno strumento, contro l'unica soluzione e il PAC trimestrale."""
+    try:
+        spec = PacSpec(
+            amount_eur=body.importo_eur,
+            every_months=body.ogni_mesi,
+            day_of_month=body.giorno,
+            fee_eur=body.commissione_eur,
+            fee_pct=body.commissione_pct,
+        )
+        return goals.pac_history(
+            Repository(session), wl, body.titolo.upper(), spec, body.dal, body.al, now(),
+            body.anni_finestre,
+        )  # fmt: skip
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.post("/api/v1/goals/simulate")
+def goals_simulate(body: GoalRequest, session: SessionDep, wl: WatchlistDep) -> dict[str, Any]:
+    """Probabilita' di raggiungere l'obiettivo (Monte Carlo a blocchi, storico e prudente)."""
+    try:
+        spec = GoalSpec(
+            initial_eur=body.iniziale_eur,
+            monthly_eur=body.mensile_eur,
+            years=body.anni,
+            target_eur=body.obiettivo_eur,
+            inflation=body.inflazione,
+            annual_costs=body.costi_annui,
+            prudent_return=body.rendimento_prudente,
+        )
+        return goals.goal(Repository(session), wl, {k.upper(): v for k, v in body.pesi.items()},
+                          spec, now())  # fmt: skip
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 # --- fiscalita' italiana (ADR 0039) -------------------------------------------------------
