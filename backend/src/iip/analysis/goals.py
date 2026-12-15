@@ -101,9 +101,11 @@ def pac_history(
     out = simulate_pac(levels, spec, s, e)
     quarterly = simulate_pac(levels, spec.model_copy(update={"every_months": 3,
                              "amount_eur": spec.amount_eur * 3}), s, e)  # fmt: skip
+    ruled = simulate_pac(levels, spec.model_copy(update={"rule": "cali"}), s, e)
     return {
         "titolo": instrument,
         "pac": out.model_dump(mode="json"),
+        "con_regole": {k: v for k, v in ruled.model_dump(mode="json").items() if k != "curve"},
         "trimestrale": {k: v for k, v in quarterly.model_dump(mode="json").items() if k != "curve"},
         "finestre": rolling_pac(levels, spec, rolling_years),
         "storico_dal": levels[0][0].isoformat(),
