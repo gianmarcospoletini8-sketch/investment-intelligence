@@ -1472,8 +1472,138 @@ export interface TaxCalc extends TaxResult {
   posizioni_rimaste: Record<string, { quantita: number; costo_eur: number }>;
 }
 
+// --- notizie per titolo (ADR 0035, 0036, 0038, 0052) ---
+
+export interface NewsAi {
+  riguarda: "si" | "in_parte" | "no" | null;
+  argomento: string | null;
+  tono: "positivo" | "negativo" | "neutro" | "misto" | null;
+  rilevanza: "alta" | "media" | "bassa" | null;
+  modello: string;
+  classificata: string;
+}
+
+export interface NewsStory {
+  pubblicata: string;
+  ora_stimata: boolean;
+  seduta_reazione: string | null;
+  momento: string;
+  tipo: "ufficiale" | "notizia";
+  titolo: string;
+  sintesi: string;
+  url: string;
+  testata: string;
+  fonte: string;
+  argomento: string;
+  argomento_nome: string;
+  ai: NewsAi | null;
+  fonti: string[];
+  altre_versioni: { fonte: string; testata: string; titolo: string; url: string; pubblicata: string }[];
+}
+
+export interface NewsViewData {
+  instrument: string;
+  dal: string;
+  borsa: string;
+  riepilogo: {
+    storie: number;
+    notizie: number;
+    ufficiali: number;
+    classificate_ai: number;
+    tono_ultimi_giorni: { giorni: number; positive: number; negative: number; neutre: number; miste: number; nota: string };
+  };
+  storie: NewsStory[];
+  limiti: string[];
+  avvertenza: string;
+}
+
+export interface NextEarnings {
+  data: string;
+  ora: string;
+  ora_testo: string;
+  giorni: number;
+  stima: boolean;
+  fonte: string;
+  trimestre: string | null;
+  nota: string;
+}
+
+export interface NewsMove {
+  seduta: string;
+  movimento_anomalo: number;
+  volte_deviazione_tipica: number;
+  rendimento_titolo: number;
+  rendimento_indice: number;
+  beta: number;
+  anomalo: boolean;
+}
+
+export interface NewsBrief {
+  titolo: string;
+  tipo: string;
+  argomento: string;
+  tono: string | null;
+  rilevanza: string | null;
+  url: string;
+  testata: string;
+  pubblicata: string;
+}
+
+export interface NewsMoves {
+  instrument: string;
+  indice: string;
+  prossimi_risultati: NextEarnings | null;
+  sedute: NewsMove[];
+  movimenti_forti: (NewsMove & { notizie: NewsBrief[] })[];
+  nota: string;
+}
+
+export interface NewsImpactGroup {
+  nome: string;
+  eventi: number;
+  movimento_medio: number | null;
+  volte_giorno_normale: number | null;
+  peso_significativo: boolean;
+  car_medio: Record<string, number | null>;
+  direzione_p: number | null;
+  continuazione: number | null;
+  continuazione_p: number | null;
+}
+
+export interface NewsImpact {
+  instrument: string;
+  indice: string;
+  dal: string;
+  al: string;
+  lettura: string[];
+  per_argomento: Record<string, NewsImpactGroup>;
+  per_tono: Record<string, NewsImpactGroup>;
+  metodo: string;
+  avvertenza: string;
+}
+
+export interface NewsFeed {
+  giorni: number;
+  titoli: {
+    instrument: string;
+    prossimi_risultati: NextEarnings | null;
+    ultimo_movimento: NewsMove | null;
+    tono: NewsViewData["riepilogo"]["tono_ultimi_giorni"];
+    storie_totali: number;
+    notizie: NewsBrief[];
+  }[];
+  nota: string;
+}
+
 export const api = {
   watchlist: () => call<WatchItem[]>("/watchlist"),
+  news: (id: string, days = 90, asOf?: string) =>
+    call<NewsViewData>(`/instruments/${encodeURIComponent(id)}/news${q({ days, as_of: asOf })}`),
+  newsMoves: (id: string, days = 90, asOf?: string) =>
+    call<NewsMoves>(`/instruments/${encodeURIComponent(id)}/news-moves${q({ days, as_of: asOf })}`),
+  newsImpact: (id: string, asOf?: string) =>
+    call<NewsImpact>(`/instruments/${encodeURIComponent(id)}/news-impact${q({ as_of: asOf })}`),
+  newsFeed: (days = 7) => call<NewsFeed>(`/news/feed${q({ days })}`),
   prices: (id: string, days = 730, asOf?: string) =>
     call<Prices>(`/instruments/${encodeURIComponent(id)}/prices${q({ days, as_of: asOf })}`),
   technical: (id: string, asOf?: string) =>

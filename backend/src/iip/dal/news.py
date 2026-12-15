@@ -11,7 +11,7 @@ della piattaforma sta in ``iip.engines.news.topics`` e si puo' migliorare senza 
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -78,3 +78,26 @@ class NewsResult(BaseModel):
         self.items.extend(other.items)
         self.quarantined.extend(other.quarantined)
         self.notes.extend(other.notes)
+
+
+class EarningsDate(BaseModel):
+    """Data annunciata dei prossimi risultati di una societa' (ADR 0052), come nella fonte.
+
+    ``hour``: 'bmo' prima dell'apertura, 'amc' dopo la chiusura, 'dmh' durante la seduta,
+    '' se la fonte non lo dice."""
+
+    model_config = ConfigDict(frozen=True)
+
+    instrument: str
+    report_date: date
+    hour: str = ""
+    fiscal_year: int | None = None
+    fiscal_quarter: int | None = None
+    eps_estimate: float | None = None
+    provenance: Provenance
+
+    @field_validator("hour")
+    @classmethod
+    def _hour(cls, v: str) -> str:
+        v = (v or "").strip().lower()
+        return v if v in ("bmo", "amc", "dmh") else ""

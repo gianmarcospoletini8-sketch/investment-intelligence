@@ -25,7 +25,7 @@ from iip.dal.models import (
     PriceBar,
     Quarantined,
 )
-from iip.dal.news import NewsItem, NewsKind
+from iip.dal.news import EarningsDate, NewsItem, NewsKind
 from iip.dal.universe import ListingEvent, ListingEventType
 from iip.db.schema import (
     AiAnalysisRow,
@@ -39,6 +39,7 @@ from iip.db.schema import (
     CorporateActionRow,
     DataSource,
     DecisionSnapshotRow,
+    EarningsDateRow,
     EntryTargetRow,
     FactRow,
     JournalEntryRow,
@@ -350,6 +351,49 @@ class Repository:
         for inst, src, n, first, last in self.s.execute(stmt):
             out.setdefault(inst, {})[src] = {"notizie": n, "prima": first, "ultima": last}
         return out
+
+    # --- date dei prossimi risultati (ADR 0052) -----------------------------------------
+
+    def add_earnings_dates(self, items: Iterable[EarningsDate]) -> int:
+        rows = []
+        for e in items:
+            p = e.provenance
+            self._check_tier(p.source_id, p.nature)
+            rows.append(
+                dict(
+                    instrument=e.instrument,
+                    report_date=e.report_date,
+                    hour=e.hour,
+                    fiscal_year=e.fiscal_year,
+                    fiscal_quarter=e.fiscal_quarter,
+                    eps_estimate=e.eps_estimate,
+                    source_id=p.source_id,
+                    source_ref=p.source_ref,
+                    nature=p.nature.value,
+                    known_at=p.known_at,
+                    retrieved_at=p.retrieved_at,
+                    retrieved_on=p.retrieved_at.date(),
+                )
+            )
+        return self._insert_new(EarningsDateRow, rows)
+
+    def earnings_dates(self, as_of: datetime) -> dict[str, list[EarningsDateRow]]:
+        """Per titolo, le date dell'ultimo scarico noto entro ``as_of`` (in ordine). Un titolo
+        assente dall'ultimo scarico non ha date: quelle vecchie potrebbero essere state spostate."""
+        q = (
+            select(EarningsDateRow)
+            .where(EarningsDateRow.known_at <= as_of)
+            .order_by(EarningsDateRow.retrieved_on, EarningsDateRow.report_date)
+        )
+        last: dict[str, date] = {}
+        out: dict[str, list[EarningsDateRow]] = {}
+        for r in self.s.scalars(q):
+            if last.get(r.instrument) != r.retrieved_on:
+                last[r.instrument] = r.retrieved_on
+                out[r.instrument] = []
+            out[r.instrument].append(r)
+        newest = max(last.values(), default=None)
+        return {k: v for k, v in out.items() if last[k] == newest}
 
     # --- classificazione AI delle notizie (ADR 0038) ----------------------------------
 

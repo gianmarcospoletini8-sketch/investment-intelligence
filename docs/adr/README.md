@@ -41,3 +41,4 @@
 | 0037 | [Report settimanale su Telegram](0037-report-settimanale.md) | accettata, Fase 5.6 |
 | 0038 | [Classificazione AI delle notizie delle testate](0038-classificazione-ai-notizie.md) | accettata, passo N.3 |
 | 0039 | [Fiscalita' italiana: zainetto, redditi di capitale e diversi, regimi](0039-fiscalita-italiana.md) | accettata |
+| 0052 | [Notizie nella pagina del titolo, movimenti anomali e risultati in arrivo](0052-notizie-nella-pagina-e-avvisi.md) | accettata, passo N.4 |

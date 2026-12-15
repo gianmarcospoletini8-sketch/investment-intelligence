@@ -47,7 +47,7 @@ from iip.dal.universe import diff_snapshots, universe_as_of
 from iip.dal.validation import validate_price_series
 from iip.db.repository import Repository
 from iip.jobs import backup
-from iip.jobs.news import NewsSources, ingest_news
+from iip.jobs.news import NewsSources, ingest_earnings, ingest_news
 from iip.jobs.scheduler import JobSpec, Mode
 from iip.jobs.watchlist import WatchedInstrument, Watchlist
 
@@ -460,8 +460,11 @@ def build_jobs(
         news_sources = NewsSources(yahoo=yahoo_news.YahooNewsAdapter())
         if "@" in settings.sec_user_agent:
             news_sources.sec = sec_filings.SecFilingsAdapter(settings.sec_user_agent)
-        if settings.finnhub_api_key:
-            news_sources.finnhub = finnhub.FinnhubAdapter(settings.finnhub_api_key)
+        fh_adapter = (
+            finnhub.FinnhubAdapter(settings.finnhub_api_key) if settings.finnhub_api_key else None
+        )
+        if fh_adapter is not None:
+            news_sources.finnhub = fh_adapter
         else:
             disabled.append("notizie Finnhub: IIP_FINNHUB_API_KEY mancante (notizie USA)")
 
@@ -470,7 +473,10 @@ def build_jobs(
             calls = sum(len(r) for r in out["titoli"].values())
             if calls and out["errori"] == calls:
                 raise ProviderError(f"notizie: nessuna fonte ha risposto ({out['titoli']})")
-            return {"nuove": out["nuove"], "errori": out["errori"]}
+            res: dict[str, Any] = {"nuove": out["nuove"], "errori": out["errori"]}
+            if fh_adapter is not None:  # date dei prossimi risultati (ADR 0052)
+                res["risultati"] = ingest_earnings(repo, watchlist, fh_adapter, now)
+            return res
 
         jobs.append(JobSpec("news", Mode.LATEST, with_repo(news_job)))
 
