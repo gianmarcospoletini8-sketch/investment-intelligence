@@ -105,6 +105,11 @@ function Swatch({ s }: { s: Style }) {
   );
 }
 
+function taxTotal(r: SimResult): string {
+  if (r.taxes_eur == null) return "-";
+  return amount((r.taxes_eur ?? 0) + (r.stamp_eur ?? 0) + (r.exit_tax_eur ?? 0), "EUR");
+}
+
 export function SimulationView({
   results,
   capital,
@@ -117,6 +122,7 @@ export function SimulationView({
   weights,
   variantWeights,
   cashRate,
+  taxNote,
   strategies,
 }: {
   results: SimResult[];
@@ -130,6 +136,7 @@ export function SimulationView({
   weights?: { data: string; pesi: Record<string, number>; nota: string | null }[];
   variantWeights?: Record<string, { data: string; pesi: Record<string, number>; nota: string | null }[]>;
   cashRate?: string | null;
+  taxNote?: string | null;
   strategies?: { etichette: Record<string, string>; ultimi_pesi: Record<string, { data: string; pesi: Record<string, number> }> };
 }) {
   const withRules = results.some((r) => r.exit_rule);
@@ -243,6 +250,9 @@ export function SimulationView({
               </th>
             ) : null}
             <th style={{ textAlign: "right" }}>Costi</th>
+            <th style={{ textAlign: "right" }} title="Imposte pagate sulle vendite, bollo e imposta se si vendesse tutto alla fine (gia' tolte dal valore)">
+              Imposte e bollo
+            </th>
             <th style={{ textAlign: "right" }} title="Quota media del portafoglio non usata dai segnali">
               {idle ? "Media non nei titoli" : "Liquidita' media"}
             </th>
@@ -268,6 +278,7 @@ export function SimulationView({
                 </td>
               ) : null}
               <td style={{ textAlign: "right" }}>{amount(r.costs_eur, "EUR")}</td>
+              <td style={{ textAlign: "right" }}>{taxTotal(r)}</td>
               <td style={{ textAlign: "right" }}>{pct(r.avg_cash_share, 0)}</td>
             </tr>
           ))}
@@ -323,6 +334,7 @@ export function SimulationView({
             ? ` investiti nell'ETF ${idle}: per comprare un titolo vende ETF, i soldi delle vendite tornano nell'ETF al ribilanciamento.`
             : " in liquidita'."}{" "}
         {cashRate ? `La liquidita' rende il ${cashRate}. ` : "La liquidita' non rende nulla. "}
+        {taxNote ? `${taxNote} ` : "Valori al lordo delle imposte. "}
         Gli ETF si ribilanciano solo se un peso si sposta di oltre 5 punti.{" "}
         A ogni fine mese compra
         il 2,5% del portafoglio per ogni titolo con il segnale attivo, fino al 10% per titolo, alla seduta successiva.
@@ -613,6 +625,9 @@ function StrategySection({
             <th style={{ textAlign: "right" }}>Calo massimo</th>
             <th style={{ textAlign: "right" }}>Operazioni</th>
             <th style={{ textAlign: "right" }}>Costi</th>
+            <th style={{ textAlign: "right" }} title="Imposte pagate sulle vendite, bollo e imposta se si vendesse tutto alla fine (gia' tolte dal valore)">
+              Imposte e bollo
+            </th>
             <th>Batte l&apos;S&amp;P 500 in entrambe le meta&apos;</th>
           </tr>
         </thead>
@@ -627,6 +642,7 @@ function StrategySection({
               <td style={{ textAlign: "right" }}>{pct(r.max_drawdown, 1)}</td>
               <td style={{ textAlign: "right" }}>{num(r.trades + (r.core_switches ?? 0), 0)}</td>
               <td style={{ textAlign: "right" }}>{amount(r.costs_eur, "EUR")}</td>
+              <td style={{ textAlign: "right" }}>{taxTotal(r)}</td>
               <td>{isStrategyRow(r) ? (beats(r) ? "si'" : "no") : ""}</td>
             </tr>
           ))}

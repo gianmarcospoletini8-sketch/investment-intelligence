@@ -1188,6 +1188,9 @@ export interface SimResult {
   core?: string | null;
   half_returns?: (number | null)[];
   core_switches?: number;
+  taxes_eur?: number | null;
+  stamp_eur?: number | null;
+  exit_tax_eur?: number | null;
 }
 
 export interface CalibrationResult {
@@ -1205,6 +1208,7 @@ export interface CalibrationResult {
     pesi_modello?: { data: string; pesi: Record<string, number>; nota: string | null }[];
     pesi_varianti?: Record<string, { data: string; pesi: Record<string, number>; nota: string | null }[]>;
     tasso_liquidita?: string | null;
+    imposte?: string | null;
     strategie?: {
       versione: string;
       etichette: Record<string, string>;
@@ -1745,10 +1749,10 @@ export const api = {
   removeFromWatchlist: (id: string) =>
     call<{ id: string }>(`/watchlist/aggiunti/${encodeURIComponent(id)}`, { method: "DELETE" }),
   calibration: () => call<CalibrationState>("/calibration"),
-  calibrationStart: (anni: number, universo_storico = false) =>
+  calibrationStart: (anni: number, universo_storico = false, imposte = true) =>
     call<{ avviata: boolean; anni: number }>("/calibration", {
       method: "POST",
-      body: JSON.stringify({ anni, universo_storico }),
+      body: JSON.stringify({ anni, universo_storico, imposte }),
     }),
   aiTrial: (mostra = false) => call<Trial>(`/ai/trial${q({ mostra: mostra ? "true" : undefined })}`),
   aiTrialStart: (titoli = 10) =>

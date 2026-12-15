@@ -46,6 +46,7 @@ export function CalibrationView() {
   const s = useLoad(() => api.calibration(), []);
   const [years, setYears] = useState(10);
   const [historical, setHistorical] = useState(false);
+  const [taxes, setTaxes] = useState(true);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const data = s.data;
@@ -59,7 +60,7 @@ export function CalibrationView() {
     setStarting(true);
     setError(null);
     try {
-      await api.calibrationStart(years, historical);
+      await api.calibrationStart(years, historical, taxes);
       s.reload();
     } catch (e) {
       setError((e as Error).message);
@@ -98,6 +99,10 @@ export function CalibrationView() {
             Universo storico (S&P 500 alla data + ETF)
           </label>
         ) : null}{" "}
+        <label title="26% a ogni vendita in guadagno con lo zainetto, bollo 0,2% l'anno; ogni curva vale quanto resterebbe vendendo tutto quel giorno">
+          <input type="checkbox" checked={taxes} disabled={!!data?.in_corso} onChange={(e) => setTaxes(e.target.checked)} />{" "}
+          Con imposte italiane
+        </label>{" "}
         <button onClick={start} disabled={starting || !!data?.in_corso}>
           {data?.in_corso ? `Taratura in corso: ${data.fatti} di ${data.totale} mesi...` : "Avvia la taratura"}
         </button>
@@ -157,6 +162,7 @@ export function CalibrationView() {
                 weights={r.simulazione.pesi_modello}
                 variantWeights={r.simulazione.pesi_varianti}
                 cashRate={r.simulazione.tasso_liquidita}
+                taxNote={r.simulazione.imposte}
                 strategies={r.simulazione.strategie}
               />
             </>

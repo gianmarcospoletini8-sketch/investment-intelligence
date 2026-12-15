@@ -215,3 +215,63 @@ def test_half_returns_show_each_half() -> None:
     first, second = r.half_returns
     assert first == pytest.approx(0.21, abs=0.01)
     assert second == pytest.approx(0.0, abs=1e-9)
+
+
+# --- imposte italiane e bollo (ADR 0042) -------------------------------------------------
+
+
+def test_taxes_on_stock_gain_sale() -> None:
+    d = _months(14)
+    mark = {"A": {x: 100.0 + 10 * k for k, x in enumerate(d)}}
+    exe = {"A": {x: 105.0 + 10 * k for k, x in enumerate(d)}}
+    gross = simulate_signal("x", "X", d, {d[0]: {"A"}}, exe, mark)
+    net = simulate_signal("x", "X", d, {d[0]: {"A"}}, exe, mark, taxes=True)
+    qty = (250 - COMMISSION_MIN) / 105
+    gain = qty * exe["A"][d[12]] - COMMISSION_MIN - 250  # al netto delle due commissioni
+    assert net.taxes_eur == pytest.approx(0.26 * gain)
+    assert net.stamp_eur is not None and 0 < net.stamp_eur < 1  # 0,2% l'anno su ~250-500 euro
+    assert net.end_value == pytest.approx(gross.end_value - net.taxes_eur - net.stamp_eur)
+    assert gross.taxes_eur is None and net.exit_tax_eur == 0
+
+
+def test_stock_losses_offset_later_gains() -> None:
+    d = _months(26)
+    # A perde nel primo anno, B guadagna nel secondo: la minusvalenza di A copre B
+    a = {x: 100.0 if k < 12 else 50.0 for k, x in enumerate(d)}
+    b = {x: 100.0 if k < 24 else 200.0 for k, x in enumerate(d)}
+    lv = {"A": a, "B": b}
+    r = simulate_signal("x", "X", d, {d[0]: {"A"}, d[12]: {"B"}}, lv, lv, taxes=True)
+    loss = 250 - (250 - COMMISSION_MIN) / 100 * 50 + COMMISSION_MIN
+    # la seconda tranche e' il 2,5% del valore dopo la vendita di A (prima della
+    # commissione di acquisto di B; il bollo del mese e' trascurabile)
+    tranche_b = (r.points[12].value + COMMISSION_MIN) * 0.025
+    gain_b = (tranche_b - COMMISSION_MIN) / 100 * 200 - COMMISSION_MIN - tranche_b
+    assert r.taxes_eur == pytest.approx(0.26 * (gain_b - loss), rel=1e-4)
+
+
+def test_etf_gains_not_offset_and_exit_tax_in_curve() -> None:
+    d = _months(13)
+    lv = {"S": {x: 100.0 * (1.1**k) for k, x in enumerate(d)}}
+    gross = simulate_buy_and_hold("i", "I", d, {"S": 1.0}, lv, lv)
+    net = simulate_buy_and_hold("i", "I", d, {"S": 1.0}, lv, lv, taxes=True, etfs={"S"})
+    assert gross is not None and net is not None
+    # la curva netta vale quanto resterebbe vendendo tutto: imposta latente gia' tolta
+    assert net.exit_tax_eur is not None and net.exit_tax_eur > 0
+    assert net.end_value < gross.end_value - net.exit_tax_eur
+    assert net.taxes_eur == 0
+    # nessun guadagno = nessuna imposta latente
+    flat = _flat(["S"], d)
+    r = simulate_buy_and_hold("i", "I", d, {"S": 1.0}, flat, flat, taxes=True, etfs={"S"})
+    assert r is not None and r.exit_tax_eur == 0
+
+
+def test_etf_gain_taxed_even_with_stock_losses() -> None:
+    from iip.engines.decision.simulation import _Taxes
+
+    t = _Taxes(True)
+    assert t.stock(-100.0, date(2020, 5, 1)) == 0
+    assert t.etf(100.0, date(2020, 6, 1)) == pytest.approx(26.0)  # ETF: niente compensazione
+    assert t.stock(60.0, date(2021, 1, 1)) == 0  # titolo: compensato dallo zainetto
+    assert t.stock(100.0, date(2025, 1, 1)) == pytest.approx(26.0)  # 40 rimasti scaduti
+    assert t.latent([50.0], [-50.0], date(2025, 2, 1)) == 0  # perdita ETF compensa titoli
+    assert t.latent([], [30.0, -10.0], date(2025, 2, 1)) == pytest.approx(0.26 * 30)
