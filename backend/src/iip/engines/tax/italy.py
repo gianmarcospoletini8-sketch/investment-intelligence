@@ -449,3 +449,53 @@ def stamp_duty(value_eur: float, days: int, rate: float = STAMP_DUTY) -> float:
 def expiring(carry: Sequence[LossCarry], today: date, within_days: int = 365) -> list[LossCarry]:
     """Minusvalenze che scadono entro ``within_days``: da usare realizzando un guadagno."""
     return [c for c in carry if 0 <= (c.expires - today).days <= within_days]
+
+
+HARVESTABLE = frozenset({Category.STOCK, Category.ETC, Category.BOND, Category.GOVT})
+
+
+class HarvestIdea(BaseModel):
+    """Vendere (e se si vuole ricomprare) una parte di una posizione in guadagno per usare
+    una minusvalenza prima che scada (ADR 0047)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    instrument: str
+    category: Category
+    gain_to_realize_eur: float  # guadagno da realizzare
+    share_to_sell: float  # quota della posizione da vendere (0-1)
+    loss_used_eur: float  # minusvalenza usata (pesata per i titoli di Stato)
+    tax_saved_eur: float
+
+
+def harvest_ideas(
+    loss_eur: float,
+    positions: Sequence[tuple[str, Category, float]],  # (titolo, categoria, guadagno latente)
+) -> list[HarvestIdea]:
+    """Quali guadagni latenti realizzare per usare ``loss_eur`` di zainetto: solo redditi
+    diversi (azioni, ETC, obbligazioni, titoli di Stato); i guadagni degli ETF sono redditi
+    di capitale e non si compensano. Prima i guadagni piu' grandi, cosi' si vendono meno
+    posizioni. In Italia non c'e' una regola che vieti di ricomprare subito."""
+    left = loss_eur
+    out: list[HarvestIdea] = []
+    for inst, cat, gain in sorted(positions, key=lambda p: -p[2]):
+        if left <= 0.01:
+            break
+        if cat not in HARVESTABLE or gain <= 0:
+            continue
+        weight = _weight(cat)
+        usable = gain * weight  # una plusvalenza di titoli di Stato vale il 48,08%
+        used = min(left, usable)
+        realize = used / weight
+        left -= used
+        out.append(
+            HarvestIdea(
+                instrument=inst,
+                category=cat,
+                gain_to_realize_eur=realize,
+                share_to_sell=min(1.0, realize / gain),
+                loss_used_eur=used,
+                tax_saved_eur=used * RATE,
+            )
+        )
+    return out

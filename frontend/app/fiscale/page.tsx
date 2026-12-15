@@ -372,6 +372,22 @@ export default function Fiscale() {
             <p className="muted">Nessun ordine nel portafoglio simulato.</p>
           )}
           <Common r={p.data} />
+          {p.data.idee_zainetto?.length ? (
+            <div className="notice small">
+              <strong>Per usare le minusvalenze che scadono entro un anno</strong>
+              <ul className="plain">
+                {p.data.idee_zainetto.map((i) => (
+                  <li key={i.instrument}>
+                    Vendere il {pct(i.share_to_sell, 0)} di {i.instrument}: guadagno realizzato{" "}
+                    {money(i.gain_to_realize_eur, "EUR")}, zainetto usato {money(i.loss_used_eur, "EUR")}, imposta
+                    risparmiata {money(i.tax_saved_eur, "EUR")}.
+                  </li>
+                ))}
+              </ul>
+              Solo guadagni di azioni, ETC e obbligazioni compensano: quelli degli ETF no. In Italia si puo&apos;
+              ricomprare subito; contano commissioni e spread della doppia operazione.
+            </div>
+          ) : null}
           <p className="small muted">{p.data.avvertenza}</p>
         </div>
       ) : null}

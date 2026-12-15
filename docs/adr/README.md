@@ -48,5 +48,6 @@
 | 0044 | [Distribuzione dei risultati possibili nella taratura](0044-distribuzione-dei-risultati.md) | accettata |
 | 0045 | [Equivalenti europei degli ETF americani](0045-equivalenti-ucits.md) | accettata |
 | 0046 | [Dividendo netto reale](0046-dividendo-netto.md) | accettata |
+| 0047 | [Scadenzario delle minusvalenze](0047-scadenzario-minusvalenze.md) | accettata |
 | 0051 | [Stime degli analisti da Yahoo come "stima di terzi"](0051-stime-analisti.md) | accettata |
 | 0052 | [Notizie nella pagina del titolo, movimenti anomali e risultati in arrivo](0052-notizie-nella-pagina-e-avvisi.md) | accettata, passo N.4 |

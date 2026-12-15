@@ -55,6 +55,8 @@ class AlertKind(StrEnum):
     # Notizie (ADR 0052)
     NEWS_MOVE = "movimento_anomalo"
     EARNINGS = "risultati_in_arrivo"
+    # Zainetto fiscale (ADR 0047)
+    TAX_LOSS = "minusvalenza"
 
 
 KIND_ORDER = {k: i for i, k in enumerate(AlertKind)}
@@ -280,6 +282,24 @@ def review_alert(entry_id: int, instrument: str, months: int) -> Alert:
     )
 
 
+def tax_loss_alert(year: int, amount_eur: float, expires: date, ideas: list[str]) -> Alert:
+    """Una minusvalenza dello zainetto scade presto (ADR 0047). Una volta per minusvalenza
+    e importo (se si usa in parte, il nuovo residuo avvisa di nuovo)."""
+    hint = f" Idee: {'; '.join(ideas)}." if ideas else ""
+    return Alert(
+        kind=AlertKind.TAX_LOSS,
+        instrument="ZAINETTO",
+        key=f"minus:{year}",
+        ref=f"minus:{year}:{round(amount_eur)}",
+        text=(
+            f"minusvalenza del {year} di {f'{amount_eur:,.0f}'.replace(',', '.')} euro scade "
+            f"il {expires.strftime('%d/%m/%Y')}: usala realizzando guadagni su azioni o ETC "
+            f"(non ETF).{hint}"
+        ),
+        data={"anno": year, "importo_eur": amount_eur, "scade": expires.isoformat()},
+    )
+
+
 def select_new(
     alerts: Iterable[Alert],
     sent_refs: set[str],
@@ -315,6 +335,7 @@ TITLES = {
     AlertKind.REVIEW: "Decisioni da rivedere",
     AlertKind.NEWS_MOVE: "Movimenti anomali e notizie",
     AlertKind.EARNINGS: "Risultati in arrivo",
+    AlertKind.TAX_LOSS: "Zainetto fiscale",
 }
 
 

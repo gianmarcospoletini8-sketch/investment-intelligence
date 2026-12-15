@@ -65,3 +65,16 @@ def test_calculator_api(market: Repository) -> None:  # noqa: F811
         assert bad.status_code == 422 and "in portafoglio solo" in bad.json()["detail"]
     finally:
         main.app.dependency_overrides = {}
+
+
+def test_expiring_loss_alert(market: Repository) -> None:  # noqa: F811
+    from iip.analysis.alerts import evaluate_alerts
+
+    # zainetto del 2021: scade il 31/12/2025 (END e' gia' il 1 gennaio a Roma)
+    day = END - timedelta(days=5)
+    s = SETTINGS.model_copy(update={"tax_carry_eur": {"2021": 400.0, "2024": 100.0}})
+    soon = tax.expiring_losses(market, WL, day, s, 90)
+    assert [c["year"] for c in soon] == [2021]
+    alerts = [a for a in evaluate_alerts(market, WL, day, day, s) if a.kind == "minusvalenza"]
+    assert len(alerts) == 1 and alerts[0].ref == "minus:2021:400"
+    assert "31/12/2025" in alerts[0].text

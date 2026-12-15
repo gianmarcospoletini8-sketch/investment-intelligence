@@ -26,6 +26,7 @@ from iip.engines.tax.italy import (
     Regime,
     compute_tax,
     expiring,
+    harvest_ideas,
     realize,
     sale_tax_preview,
     stamp_duty,
@@ -101,8 +102,10 @@ def paper_tax(
     res = compute_tax(realized, reg, carry_from_settings(settings), today)
     positions = []
     invested = 0.0
+    latent_gains: list[tuple[str, Category, float]] = []
     for p in state["positions"]:
         cat, guessed = tax_category(wl.instrument(p["instrument"]))
+        latent_gains.append((p["instrument"], cat, float(p["unrealized_eur"])))
         prev = sale_tax_preview(float(p["unrealized_eur"]), cat, res.carry, today)
         invested += float(p["value_eur"])
         positions.append(
@@ -122,9 +125,12 @@ def paper_tax(
     capital = float(state["capital"])
     nav = float(state["nav"])
     after_tax = nav - res.tax_total_eur - latent - bollo
+    soon = expiring(res.carry, today)
+    ideas = harvest_ideas(sum(c.amount_eur for c in soon), latent_gains) if soon else []
     return {
         **_result_json(res, today),
         "posizioni": positions,
+        "idee_zainetto": [i.model_dump(mode="json") for i in ideas],
         "bollo_stimato_eur": bollo,
         "bollo_aliquota": STAMP_DUTY,
         "simulato": {
@@ -159,3 +165,18 @@ def calculate(
         "vendite": [r.model_dump(mode="json") for r in realized],
         "posizioni_rimaste": positions,
     }
+
+
+def expiring_losses(
+    repo: Repository, wl: Watchlist, as_of: datetime, settings: Settings, within_days: int
+) -> list[dict[str, Any]]:
+    """Minusvalenze dello zainetto (impostazioni + simulato) che scadono entro
+    ``within_days``, con le idee per usarle (ADR 0047)."""
+    out = paper_tax(repo, wl, as_of, settings, None)
+    today = local_day(as_of)
+    soon = [
+        c
+        for c in out["zainetto"]
+        if 0 <= (date.fromisoformat(c["scade"]) - today).days <= within_days
+    ]
+    return [{**c, "idee": out.get("idee_zainetto", [])} for c in soon]
