@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import AnalystPanel from "@/components/AnalystPanel";
 import DecisionAiPanel from "@/components/DecisionAi";
+import EstimatesView from "@/components/EstimatesView";
 import { DecisionDetail, DecisionHistoryView } from "@/components/DecisionView";
 import { BuyChecklist } from "@/components/OperationalView";
 import StatsView from "@/components/StatsView";
@@ -38,6 +39,7 @@ export default function Titolo() {
   const decisions = useLoad(() => api.decisions(asOf || undefined), [asOf]);
   const card = decisions.data?.schede.find((c) => c.id === id);
   const history = useLoad(() => api.decisionHistory(id), [id]);
+  const estimates = useLoad(() => api.estimates(id, asOf || undefined), [id, asOf]);
   const [fund, setFund] = useState<Awaited<ReturnType<typeof api.fundamentals>> | null>(null);
   const [val, setVal] = useState<Valuation | null>(null);
   const [comp, setComp] = useState<Comparables | null>(null);
@@ -181,6 +183,12 @@ export default function Titolo() {
           <section className="card">
             <h2>Bilanci e indici</h2>
             {fund ? <FundamentalsView f={fund} /> : <p className="muted small">Caricamento...</p>}
+          </section>
+
+          <section className="card">
+            <h2>Stime degli analisti (stima di terzi)</h2>
+            <ErrorNote error={estimates.error} />
+            {estimates.data ? <EstimatesView e={estimates.data} /> : null}
           </section>
 
           <section className="card">
