@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from iip.ai.decision_ai import collect_batches, submit_weekly
 from iip.ai.llm import AnthropicStructured
+from iip.ai.news_ai import collect_news, submit_news
 from iip.analysis.alerts import run_alerts
 from iip.analysis.decision import run_decisions
 from iip.analysis.weekly_report import deliver_weekly, prepare_weekly
@@ -472,6 +473,21 @@ def build_jobs(
             return {"nuove": out["nuove"], "errori": out["errori"]}
 
         jobs.append(JobSpec("news", Mode.LATEST, with_repo(news_job)))
+
+        # Classificazione AI delle notizie nuove (ADR 0038): si registrano gli esiti del
+        # blocco della notte prima e si manda quello di stanotte. L'AI non ferma mai i dati.
+        if settings.anthropic_api_key and settings.news_ai_enabled:
+
+            def news_ai_job(repo: Repository, day: date) -> dict[str, Any]:
+                client = AnthropicStructured(settings.anthropic_api_key)
+                collected = collect_news(repo, client, settings, now)
+                try:
+                    sent = submit_news(repo, client, settings, watchlist, now)
+                except Exception as exc:  # l'AI non deve mai fermare gli aggiornamenti
+                    sent = {"inviato": False, "motivo": f"invio non riuscito: {exc}"}
+                return {"esiti": collected, "invio": sent}
+
+            jobs.append(JobSpec("news_ai", Mode.LATEST, with_repo(news_ai_job)))
 
     # Schede decisionali (Fase 5.1, ADR 0025): dopo prezzi, bilanci e tassi della notte.
     # Un titolo non valutabile non fa fallire il job: la sua scheda dice perche'.

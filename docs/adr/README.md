@@ -39,3 +39,4 @@
 | 0035 | [Notizie per titolo e loro peso sul prezzo](0035-notizie-per-titolo.md) | accettata, passo N.1 |
 | 0036 | [Peso dei comunicati sul prezzo (studio degli eventi)](0036-peso-delle-notizie.md) | accettata, passo N.2 |
 | 0037 | [Report settimanale su Telegram](0037-report-settimanale.md) | accettata, Fase 5.6 |
+| 0038 | [Classificazione AI delle notizie delle testate](0038-classificazione-ai-notizie.md) | accettata, passo N.3 |

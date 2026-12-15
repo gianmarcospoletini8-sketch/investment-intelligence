@@ -92,4 +92,12 @@ class Settings(BaseSettings):
     # commento di Claude (Sonnet, in blocco) se la chiave c'e'.
     weekly_report_enabled: bool = True
     ai_model_report: str = "claude-sonnet-5-5"
+    # Classificazione AI delle notizie delle testate (ADR 0038): ogni notte, in blocco, solo
+    # le notizie degli ultimi giorni (mai l'archivio), al massimo N storie per titolo, con un
+    # tetto di spesa mensile proprio dentro il limite generale.
+    news_ai_enabled: bool = True
+    ai_model_news: str = "claude-haiku-5-5"
+    news_ai_per_stock: int = 20
+    news_ai_lookback_days: int = 3
+    news_ai_monthly_cap_usd: float = 2.0
     routing: dict[Domain, list[str]] = Field(default_factory=lambda: dict(DEFAULT_ROUTING))
