@@ -27,7 +27,7 @@ from iip.engines.backtest.overfit import deflated_sharpe, per_period_sharpe
 from iip.engines.decision.simulation import SimResult
 
 MIN_MONTHS = 24
-REFERENCE_PREFIXES = ("indice_", "etf_", "pesi_uguali")  # confronti, non prove
+REFERENCE_PREFIXES = ("indice_", "etf_", "pesi_uguali", "classico_")  # confronti, non prove
 STRONG = 0.95
 
 
@@ -148,7 +148,7 @@ def out_of_sample(results: Sequence[SimResult], reference_key: str) -> dict[str,
 PATHS = 2000
 BLOCK = 12  # mesi per blocco: tiene insieme le fasi di mercato
 WINDOW = 36  # "tre anni di fila"
-MAX_DISTRIBUTIONS = 15
+MAX_DISTRIBUTIONS = 18
 
 
 def _block_index(t: int, n: int, rng: np.random.Generator) -> np.ndarray:
@@ -242,5 +242,6 @@ def distribution_keys(results: Sequence[SimResult], top: int = 5) -> list[str]:
         reverse=True,
     )
     refs = [r.key for r in results if r.key.startswith("indice_") and r.key != "indice_SPY"]
-    keys = strategies + [r.key for r in others[:top]] + refs + ["pesi_uguali"]
+    classics = [r.key for r in results if r.key.startswith("classico_")]
+    keys = strategies + [r.key for r in others[:top]] + refs + classics + ["pesi_uguali"]
     return keys[:MAX_DISTRIBUTIONS]
