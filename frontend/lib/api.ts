@@ -1057,6 +1057,28 @@ export interface Journal {
 }
 
 // --- periodo di riflessione (ADR 0060) ---
+// --- liquidita' del titolo (ADR 0061) ---
+export interface LiquidityData {
+  titolo: string;
+  fonte: string;
+  valuta: string;
+  origine_posizione: string;
+  partecipazione: number;
+  sessions: number;
+  sessions_with_volume: number;
+  zero_volume_share: number;
+  adv_local: number | null;
+  adv_eur: number | null;
+  volume_median: number | null;
+  spread: number | null;
+  spread_pairs: number;
+  position_eur: number | null;
+  days_to_sell: number | null;
+  level: "alta" | "media" | "bassa" | "non_misurabile";
+  notes: string[];
+  nota: string;
+}
+
 export interface JournalWait {
   id: number;
   titolo: string;
@@ -2009,6 +2031,8 @@ export interface GoalResult {
 
 export const api = {
   watchlist: () => call<WatchItem[]>("/watchlist"),
+  liquidity: (id: string, importoEur?: number, asOf?: string) =>
+    call<LiquidityData>(`/instruments/${encodeURIComponent(id)}/liquidity${q({ importo_eur: importoEur, as_of: asOf })}`),
   news: (id: string, days = 90, asOf?: string) =>
     call<NewsViewData>(`/instruments/${encodeURIComponent(id)}/news${q({ days, as_of: asOf })}`),
   newsMoves: (id: string, days = 90, asOf?: string) =>

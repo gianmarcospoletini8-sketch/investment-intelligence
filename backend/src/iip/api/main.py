@@ -31,6 +31,7 @@ from iip.analysis import (
     decision,
     dividends,
     goals,
+    liquidity,
     news,
     news_impact,
     news_moves,
@@ -544,6 +545,26 @@ def prices(
     days: Annotated[int, Query(ge=5, le=3650)] = 730,
 ) -> dict[str, Any]:
     return reports.price_history(session, wl, instrument, _as_of(as_of), days)
+
+
+@app.get("/api/v1/instruments/{instrument}/liquidity")
+def instrument_liquidity(
+    instrument: str,
+    session: SessionDep,
+    settings: SettingsDep,
+    wl: BrowseDep,
+    as_of: AsOf = None,
+    importo_eur: Annotated[float | None, Query(gt=0)] = None,
+) -> dict[str, Any]:
+    """Liquidita' del titolo (ADR 0061): giorni per vendere la posizione e spread stimato."""
+    try:
+        return liquidity.liquidity_view(
+            Repository(session), wl, instrument, _as_of(as_of), settings, importo_eur
+        )
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @app.get("/api/v1/instruments/{instrument}/news")

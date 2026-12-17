@@ -246,3 +246,17 @@ def test_journal_patterns(market: Repository) -> None:
     assert not keys["rincorsa"]["found"] and out["trovate"] == [], out
     assert keys["troppe_operazioni"]["out_of"] == 4
     assert keys["vendi_presto"]["out_of"] == 1  # vendita in guadagno, 6 mesi trascorsi
+
+
+def test_liquidity_view(market: Repository) -> None:
+    """Liquidita' (ADR 0061): controvalore mediano in euro e giorni per vendere."""
+    from iip.analysis.liquidity import liquidity_view
+
+    v = liquidity_view(market, WL, "ITA", END, SETTINGS)
+    assert v["adv_eur"] == pytest.approx(100_000_000, rel=1e-6)
+    assert v["position_eur"] == pytest.approx(1_000.0)  # 10.000 x 10%
+    assert v["level"] == "alta" and v["spread"] is None  # niente massimi e minimi
+    big = liquidity_view(market, WL, "ITA", END, SETTINGS, amount_eur=1e9)
+    assert big["days_to_sell"] == pytest.approx(100.0) and big["level"] == "bassa"
+    with pytest.raises(LookupError):
+        liquidity_view(market, WL, "XXX", END, SETTINGS)
