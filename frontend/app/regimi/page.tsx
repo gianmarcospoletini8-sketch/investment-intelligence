@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import BreadthCard from "@/components/BreadthCard";
 import Chart, { AXIS, SERIES_1 } from "@/components/Plot";
+import RecessionCard from "@/components/RecessionCard";
+import RiskPremiumCard from "@/components/RiskPremiumCard";
 import { ErrorNote, Tile, useLoad } from "@/components/bits";
 import { api, type CrashPlanView, type RegimeMonth, type Regimes } from "@/lib/api";
 import { dateTime, num, pct } from "@/lib/format";
@@ -168,6 +170,14 @@ export default function RegimiPage() {
           <div className="card">
             <h2>Salute del mercato</h2>
             <BreadthCard />
+          </div>
+          <div className="card">
+            <h2>Premio al rischio implicito</h2>
+            <RiskPremiumCard />
+          </div>
+          <div className="card">
+            <h2>Probabilità di recessione negli USA</h2>
+            <RecessionCard />
           </div>
           <div className="card">
             <h2>Rendimento del mese successivo, per fase</h2>
