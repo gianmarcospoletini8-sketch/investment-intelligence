@@ -22,6 +22,7 @@ from iip.analysis.alerts import run_alerts
 from iip.analysis.breadth import current_members as breadth_members
 from iip.analysis.calibration import load_historical_plan
 from iip.analysis.decision import run_decisions
+from iip.analysis.earnings_season import run as run_earnings_season
 from iip.analysis.pay import ingest_pay
 from iip.analysis.peers import ingest_profiles, profile_targets
 from iip.analysis.risks import ingest_risks
@@ -42,6 +43,7 @@ from iip.dal.adapters import (
     french,
     sec_edgar,
     sec_filings,
+    sec_frames,
     sec_listings,
     sec_pay,
     sec_profile,
@@ -311,7 +313,7 @@ def build_jobs(
         shiller.INFO,
     ]
     infos += [sec_filings.INFO, finnhub.INFO, yahoo_news.INFO, sec_segments.INFO, sec_risks.INFO]
-    infos += [sec_profile.INFO, sec_pay.INFO]
+    infos += [sec_profile.INFO, sec_pay.INFO, sec_frames.INFO]
 
     def with_repo(
         fn: Callable[[Repository, date], dict[str, Any]],
@@ -603,6 +605,15 @@ def build_jobs(
             return ingest_pay(repo, watchlist, pay_adapter, now)
 
         jobs.append(JobSpec("pay", Mode.LATEST, with_repo(pay_job)))
+
+        # Stagione delle trimestrali (ADR 0078): "frames" SEC, una richiesta per voce e
+        # trimestre per tutte le societa'; ogni sera solo gli ultimi due trimestri.
+        frames_adapter = sec_frames.SecFramesAdapter(settings.sec_user_agent)
+
+        def earnings_season_job(repo: Repository, day: date) -> dict[str, Any]:
+            return run_earnings_season(repo, watchlist, frames_adapter, now)
+
+        jobs.append(JobSpec("earnings_season", Mode.LATEST, with_repo(earnings_season_job)))
 
     # Notizie per titolo (ADR 0035): comunicati SEC, Finnhub e Yahoo. Ogni fonte e' a se':
     # il job fallisce solo se nessuna risponde.

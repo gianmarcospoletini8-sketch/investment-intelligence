@@ -82,6 +82,7 @@
   compensi contro risultati (ADR 0074), come il job notturno.
 - ``salute-mercato``: ricalcola subito la salute del mercato (ADR 0075) con i prezzi gia'
   salvati.
+- ``trimestrali``: aggiorna subito la stagione delle trimestrali dai frames SEC (ADR 0078).
 - ``sotp FILE``: somma delle parti da un file JSON di segmenti (vedi config/sotp_esempio.json).
 """
 
@@ -299,6 +300,31 @@ def _pay(settings: Settings, args: argparse.Namespace) -> int:
                 adapter,
                 _now,
                 only=args.instruments or None,
+            )
+    finally:
+        engine.dispose()
+    print(json.dumps(out, ensure_ascii=False, indent=1))  # noqa: T201
+    return 0
+
+
+def _earnings_season(settings: Settings) -> int:
+    """``iip trimestrali``: stagione delle trimestrali dai frames SEC (ADR 0078)."""
+    from iip.analysis.earnings_season import run  # noqa: PLC0415
+    from iip.dal.adapters import sec_frames  # noqa: PLC0415
+
+    if "@" not in settings.sec_user_agent:
+        print("IIP_SEC_USER_AGENT senza email: impossibile leggere i dati SEC", file=sys.stderr)  # noqa: T201
+        return 1
+    engine = create_engine(settings.database_url, pool_pre_ping=True)
+    try:
+        with sessionmaker(engine)() as session, session.begin():
+            repo = Repository(session)
+            repo.upsert_source(sec_frames.INFO)
+            out = run(
+                repo,
+                load_watchlist(Path(settings.watchlist_path)),
+                sec_frames.SecFramesAdapter(settings.sec_user_agent),
+                _now,
             )
     finally:
         engine.dispose()
@@ -678,6 +704,7 @@ def main(argv: list[str] | None = None) -> int:
     sg = sub.add_parser("segmenti")
     sg.add_argument("instruments", nargs="*", help="id dei titoli (tutti se vuoto)")
     sub.add_parser("salute-mercato")
+    sub.add_parser("trimestrali")
     cp = sub.add_parser("compensi")
     cp.add_argument("instruments", nargs="*", help="id dei titoli (tutti se vuoto)")
     rk = sub.add_parser("rischi")
@@ -699,6 +726,8 @@ def main(argv: list[str] | None = None) -> int:
         return _profiles(settings)
     if args.cmd == "rischi":
         return _risks(settings, args)
+    if args.cmd == "trimestrali":
+        return _earnings_season(settings)
     if args.cmd == "salute-mercato":
         return _breadth(settings)
     if args.cmd == "compensi":

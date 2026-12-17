@@ -2363,6 +2363,28 @@ export interface RecessionProbability {
   storico?: RecessionMonth[];
 }
 
+export interface SeasonQuarter {
+  trimestre: string;
+  chiuso_il: string;
+  in_corso: boolean;
+  universo: number;
+  riportati: number;
+  confrontabili: number;
+  quota_utile_in_crescita: number | null;
+  quota_ricavi_in_crescita: number | null;
+  crescita_utili_aggregata: number | null;
+  crescita_ricavi_aggregata: number | null;
+  titoli: { id: string; utile_sopra_anno_prima: boolean | null; crescita_utile: number | null; crescita_ricavi: number | null }[];
+}
+
+/** Stagione delle trimestrali (ADR 0078). */
+export interface EarningsSeason {
+  trimestri: SeasonQuarter[];
+  ultimo?: SeasonQuarter;
+  motivo?: string;
+  nota: string;
+}
+
 export interface Regimes {
   attuale: RegimeMonth | null;
   storico: RegimeMonth[];
@@ -2522,6 +2544,7 @@ export const api = {
   regimes: () => call<Regimes>("/regimes"),
   marketBreadth: () => call<MarketBreadth>("/market-breadth"),
   riskPremium: () => call<RiskPremium>("/risk-premium"),
+  earningsSeason: () => call<EarningsSeason>("/earnings-season"),
   recession: () => call<RecessionProbability>("/recession-probability"),
   crashPlan: () => call<CrashPlanView>("/crash-plan"),
   saveCrashPlan: (plan: CrashPlan) => call<CrashPlan>("/crash-plan", { method: "PUT", body: JSON.stringify(plan) }),
