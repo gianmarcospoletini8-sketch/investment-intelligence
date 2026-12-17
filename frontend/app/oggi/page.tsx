@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ErrorNote, useLoad } from "@/components/bits";
+import { useTr } from "@/components/LangProvider";
 import { api } from "@/lib/api";
 import { dateTime, pct } from "@/lib/format";
 
@@ -17,21 +18,26 @@ function link(id: string) {
 export default function TodayPage() {
   const d = useLoad(() => api.today(), []);
   const t = d.data;
+  const tr = useTr();
   return (
     <>
-      <h1>Oggi</h1>
+      <h1>{tr("Oggi", "Today")}</h1>
       <ErrorNote error={d.error} />
       {t && (
         <>
-          <p className="muted small">Aggiornato al {dateTime(t.as_of)}.</p>
+          <p className="muted small">
+            {tr("Aggiornato al", "Updated")} {dateTime(t.as_of)}.
+          </p>
           {t.niente_di_nuovo && (
             <p>
-              Niente di importante da ieri: nessun giudizio cambiato, nessun
-              avviso, nessuna notizia rilevante.
+              {tr(
+                "Niente di importante da ieri: nessun giudizio cambiato, nessun avviso, nessuna notizia rilevante.",
+                "Nothing important since yesterday: no verdict changed, no alert, no relevant news.",
+              )}
             </p>
           )}
           <div className="card">
-            <h2>Mercato e posizioni</h2>
+            <h2>{tr("Mercato e posizioni", "Market and positions")}</h2>
             <p>
               {t.mercato.map((m, i) => (
                 <span key={m.indice}>
@@ -42,7 +48,7 @@ export default function TodayPage() {
             </p>
             {t.posizioni.length > 0 && (
               <p className="small">
-                Posizioni simulate:{" "}
+                {tr("Posizioni simulate", "Paper positions")}:{" "}
                 {t.posizioni.map((p, i) => (
                   <span key={p.titolo}>
                     {i > 0 ? ", " : ""}
@@ -53,7 +59,7 @@ export default function TodayPage() {
             )}
             {t.movimenti_maggiori.length > 0 && (
               <p className="small">
-                Movimenti maggiori:{" "}
+                {tr("Movimenti maggiori", "Largest moves")}:{" "}
                 {t.movimenti_maggiori.map((m, i) => (
                   <span key={m.titolo}>
                     {i > 0 ? ", " : ""}
@@ -64,12 +70,13 @@ export default function TodayPage() {
             )}
             {t.movimenti_anomali.length > 0 && (
               <p className="small">
-                Movimenti insoliti:{" "}
+                {tr("Movimenti insoliti", "Unusual moves")}:{" "}
                 {t.movimenti_anomali.map((m, i) => (
                   <span key={m.titolo}>
                     {i > 0 ? ", " : ""}
                     {link(m.titolo)} {sp(m.rendimento_titolo)} (
-                    {m.volte_deviazione_tipica.toFixed(1)} volte il normale)
+                    {m.volte_deviazione_tipica.toFixed(1)}{" "}
+                    {tr("volte il normale", "times normal")})
                   </span>
                 ))}
               </p>
@@ -77,24 +84,34 @@ export default function TodayPage() {
           </div>
           {(t.giudizi_cambiati.length > 0 || t.nuove_schede.length > 0) && (
             <div className="card">
-              <h2>Schede</h2>
+              <h2>{tr("Schede", "Decision cards")}</h2>
               <ul className="small">
                 {t.giudizi_cambiati.map((c) => (
                   <li key={c.titolo}>
-                    {link(c.titolo)}: da &quot;{c.prima}&quot; a &quot;{c.ora}
+                    {link(c.titolo)}: {tr("da", "from")} &quot;{c.prima}&quot;{" "}
+                    {tr("a", "to")} &quot;{c.ora}
                     &quot;
-                    {c.in_portafoglio ? " (in portafoglio)" : ""}
+                    {c.in_portafoglio ? tr(" (in portafoglio)", " (held)") : ""}
                   </li>
                 ))}
                 {t.nuove_schede.length > 0 && (
-                  <li>Nuove schede: {t.nuove_schede.join(", ")}</li>
+                  <li>
+                    {tr("Nuove schede", "New cards")}:{" "}
+                    {t.nuove_schede.join(", ")}
+                  </li>
                 )}
               </ul>
             </div>
           )}
           {t.avvisi_totali > 0 && (
             <div className="card">
-              <h2>Avvisi delle ultime 24 ore ({t.avvisi_totali})</h2>
+              <h2>
+                {tr(
+                  "Avvisi delle ultime 24 ore",
+                  "Alerts in the last 24 hours",
+                )}{" "}
+                ({t.avvisi_totali})
+              </h2>
               <ul className="small">
                 {t.avvisi.map((a, i) => (
                   <li key={i}>{a.testo}</li>
@@ -104,7 +121,7 @@ export default function TodayPage() {
           )}
           {t.notizie.length > 0 && (
             <div className="card">
-              <h2>Notizie rilevanti</h2>
+              <h2>{tr("Notizie rilevanti", "Relevant news")}</h2>
               <ul className="small">
                 {t.notizie.flatMap((n) =>
                   n.notizie.map((s, i) => (
@@ -122,13 +139,21 @@ export default function TodayPage() {
           )}
           {t.risultati_in_arrivo.length > 0 && (
             <div className="card">
-              <h2>Risultati trimestrali nei prossimi 7 giorni</h2>
+              <h2>
+                {tr(
+                  "Risultati trimestrali nei prossimi 7 giorni",
+                  "Quarterly results in the next 7 days",
+                )}
+              </h2>
               <ul className="small">
                 {t.risultati_in_arrivo.map((r) => (
                   <li key={r.titolo}>
                     {link(r.titolo)}: {r.data} (
-                    {r.giorni === 0 ? "oggi" : `tra ${r.giorni} giorni`},{" "}
-                    {r.ora_testo}){r.stima ? ", data stimata" : ""}
+                    {r.giorni === 0
+                      ? tr("oggi", "today")
+                      : tr(`tra ${r.giorni} giorni`, `in ${r.giorni} days`)}
+                    , {r.ora_testo})
+                    {r.stima ? tr(", data stimata", ", estimated date") : ""}
                   </li>
                 ))}
               </ul>
