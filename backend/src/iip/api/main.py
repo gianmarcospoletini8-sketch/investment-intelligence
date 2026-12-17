@@ -75,6 +75,9 @@ from iip.analysis.backtest import MODEL, run_backtest, strategies_catalog
 from iip.analysis.screener import MODEL as SCREEN_MODEL
 from iip.analysis.screener import fields_catalog, run_screener
 from iip.config import Settings
+from iip.core.labels import load_labels, save_labels
+from iip.core.labels import summary as labels_summary
+from iip.core.labels import with_item as labels_with_item
 from iip.core.watchlist import (
     WatchedInstrument,
     Watchlist,
@@ -493,7 +496,11 @@ def general_list(session: SessionDep, settings: SettingsDep, wl: WatchlistDep) -
     aggiungere (con 'motivo' quando no). 'dati_al' e' l'ultimo giorno di prezzi salvato:
     se c'e', la pagina dello strumento si puo' aprire anche fuori dalla watchlist."""
     last = Repository(session).last_bar_dates()
-    return {"strumenti": _general_rows(session, settings, wl, last.get)}
+    tags = load_labels(Path(settings.watchlist_path))
+    rows = _general_rows(session, settings, wl, last.get)
+    for r in rows:
+        r["etichette"] = tags.get(r["id"], [])
+    return {"strumenti": rows}
 
 
 @app.get("/api/v1/search")
@@ -526,6 +533,42 @@ def instrument_info(
     if not rows:
         raise HTTPException(404, f"{instrument} non e' tra gli strumenti noti")
     return rows[0]
+
+
+@app.get("/api/v1/labels")
+def labels_list(settings: SettingsDep) -> dict[str, Any]:
+    """Etichette personali (liste come "dividendi", "da studiare", "Europa", ADR 0097): ogni
+    etichetta con i suoi strumenti, e per ogni strumento le sue etichette."""
+    tags = load_labels(Path(settings.watchlist_path))
+    return {"etichette": labels_summary(tags), "strumenti": tags}
+
+
+class LabelsRequest(BaseModel):
+    etichette: list[str] = Field(default_factory=list, max_length=50)
+
+
+@app.put("/api/v1/labels/{instrument}")
+def labels_set(
+    instrument: str,
+    req: LabelsRequest,
+    session: SessionDep,
+    settings: SettingsDep,
+    wl: WatchlistDep,
+) -> dict[str, Any]:
+    """Sostituisce le etichette di uno strumento noto (lista vuota = le toglie tutte)."""
+    iid = instrument.strip().upper()
+    if not _general_rows(session, settings, wl, lambda _: None, only=iid):
+        raise HTTPException(404, f"{iid} non e' tra gli strumenti noti")
+    path = Path(settings.watchlist_path)
+    try:
+        tags = labels_with_item(load_labels(path), iid, req.etichette)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    try:
+        save_labels(path, tags)
+    except OSError as exc:
+        raise HTTPException(503, f"non riesco a scrivere {path.parent}") from exc
+    return {"id": iid, "etichette": tags.get(iid, [])}
 
 
 class AddRequest(BaseModel):
