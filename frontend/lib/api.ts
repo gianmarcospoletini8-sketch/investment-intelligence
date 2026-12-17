@@ -2498,6 +2498,28 @@ export interface AbsenceText {
   nota?: string | null;
 }
 
+/** Confronto ragionato tra due titoli (ADR 0084). */
+export interface CompareData {
+  a: string;
+  b: string;
+  righe: { id: string; voce: string; a: string | null; b: string | null; meglio: "a" | "b" | "pari" | null }[];
+  vantaggi: { a: number; b: number; pari: number };
+  schede: Record<string, string>;
+  valutabili: boolean;
+  nota: string;
+}
+
+export interface CompareText {
+  testo: {
+    sintesi: string;
+    punti: { tema: string; a_favore: "A" | "B" | "pari"; perche: string }[];
+    da_controllare: string;
+  } | null;
+  riusato: boolean;
+  costo_usd: number;
+  nota?: string | null;
+}
+
 export interface Regimes {
   attuale: RegimeMonth | null;
   storico: RegimeMonth[];
@@ -2723,6 +2745,9 @@ export const api = {
   absence: (dal: string) => call<Absence>(`/absence${q({ dal })}`),
   absenceExplain: (dal: string) =>
     call<AbsenceText>(`/absence/explain`, { method: "POST", body: JSON.stringify({ dal }) }),
+  compare: (a: string, b: string) => call<CompareData>(`/compare${q({ a, b })}`),
+  compareExplain: (a: string, b: string) =>
+    call<CompareText>(`/compare/explain`, { method: "POST", body: JSON.stringify({ a, b }) }),
   segments: (id: string, asOf?: string) =>
     call<SegmentsData>(`/instruments/${encodeURIComponent(id)}/segments${q({ as_of: asOf })}`),
   redFlags: (id: string, asOf?: string) =>

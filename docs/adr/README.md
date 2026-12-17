@@ -85,6 +85,7 @@
 | 0081 | [Verifica dei numeri dell'AI](0081-verifica-dei-numeri-dell-ai.md) | accettata |
 | 0082 | [Perché si è mosso](0082-perche-si-e-mosso.md) | accettata |
 | 0083 | [Cosa mi sono perso](0083-cosa-mi-sono-perso.md) | accettata |
+| 0084 | [Confronto ragionato tra due titoli](0084-confronto-ragionato.md) | accettata |
 | 0090 | [Arena contro indici e professionisti](0090-arena.md) | accettata |
 | 0091 | [Copia i maestri (13F)](0091-copia-i-maestri.md) | accettata |
 | 0092 | [Promemoria delle modalità e 13F automatici](0092-promemoria-modalita.md) | accettata |
