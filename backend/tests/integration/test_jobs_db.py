@@ -367,6 +367,34 @@ def test_backup_roundtrip(engine: Engine, tmp_path: Path) -> None:
         backup.restore_backup(path, URL, wrong, pg_bin)
 
 
+@pytest.mark.skipif(
+    not shutil.which("pg_dump") or not shutil.which("gpg"), reason="pg_dump o gpg assenti"
+)
+def test_restore_check(engine: Engine, tmp_path: Path) -> None:
+    """Prova di ripristino (ADR 0093): database di prova creato, contato e cancellato."""
+    assert URL
+    secret = tmp_path / "pass"
+    secret.write_text("una-passphrase-di-prova\n")
+    pg_bin = os.environ.get("IIP_PG_BIN_DIR", "")
+    assert backup.latest_backup(tmp_path / "b") is None
+    path = backup.create_backup(
+        URL, tmp_path / "b", secret, datetime(2026, 12, 6, tzinfo=UTC), pg_bin
+    )
+    assert backup.latest_backup(tmp_path / "b") == path
+    out = backup.restore_check(path, URL, secret, pg_bin)
+    assert out["file"] == path.name
+    assert out["righe"] == out["righe_oggi"]  # type: ignore[comparison-overlap]
+    wrong = tmp_path / "wrong"
+    wrong.write_text("sbagliata\n")
+    with pytest.raises(backup.BackupError):
+        backup.restore_check(path, URL, wrong, pg_bin)
+    with engine.connect() as c:
+        left = c.execute(
+            text("SELECT count(*) FROM pg_database WHERE datname = :n"), {"n": backup.RESTORE_DB}
+        ).scalar()
+    assert left == 0  # il database di prova non resta
+
+
 def test_backup_source_when_all_sources_fail(repo: Repository) -> None:
     """Fonte di riserva (ADR 0088): Yahoo non risponde, i prezzi arrivano da EODHD."""
     from iip.dal.adapters import eodhd
