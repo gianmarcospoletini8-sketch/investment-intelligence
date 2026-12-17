@@ -257,6 +257,10 @@ function PlanView({
       <h2>
         3. Cosa fare questo mese ({plan.mese}): {plan.nome}
       </h2>
+      <p className="small muted">
+        Con il bot Telegram attivo ricevi questo piano all&apos;inizio di ogni mese, con una pagella breve
+        dall&apos;Arena, e un messaggio subito se cambia la strategia del satellite.
+      </p>
       <div className="tiles">
         <Tile k="Oggi possiedi" v={money(p.totale_attuale_eur, "EUR")} />
         <Tile k="Versamento del mese" v={money(p.versamento_eur, "EUR")} />
