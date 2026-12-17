@@ -35,6 +35,17 @@ export default function Home() {
       </p>
       <ErrorNote error={wl.error} />
       <AbsenceSummary />
+      {ai.data?.key_days_left != null && ai.data.key_days_left <= 30 ? (
+        <div className="card">
+          <strong>
+            {ai.data.key_days_left <= 0
+              ? `La chiave API di Claude è scaduta il ${ai.data.key_expires}.`
+              : `La chiave API di Claude scade tra ${ai.data.key_days_left} giorni (${ai.data.key_expires}).`}
+          </strong>{" "}
+          Creane una nuova nella Claude Console, mettila nel file .env (IIP_ANTHROPIC_API_KEY, con la nuova scadenza in
+          IIP_AI_KEY_EXPIRES) e lancia aggiorna.bat.
+        </div>
+      ) : null}
       <div className="card">
         <h2>Titoli ({stocks.length})</h2>
         <table>
@@ -101,6 +112,13 @@ export default function Home() {
               <p>
                 Acceso, modello {ai.data.model}. Spesa di questo mese: <strong>{num(ai.data.spent_this_month_usd, 2)} $</strong> su un
                 limite di {num(ai.data.monthly_budget_usd, 2)} $.
+                {ai.data.key_expires ? (
+                  <>
+                    {" "}
+                    La chiave scade il {ai.data.key_expires}
+                    {ai.data.key_days_left != null ? ` (tra ${ai.data.key_days_left} giorni)` : ""}.
+                  </>
+                ) : null}
               </p>
             ) : (
               <p>Spento: manca la chiave dell&apos;API di Claude nel file .env (vedi docs/ANALISTA-AI.md).</p>

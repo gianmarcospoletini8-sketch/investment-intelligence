@@ -1525,6 +1525,8 @@ def ai_status(session: SessionDep, settings: SettingsDep) -> dict[str, Any]:
         "model_routine": settings.ai_model_routine,
         "model_deep": settings.ai_model_deep,
         "weekly_comments": settings.ai_weekly_comments,
+        "key_expires": settings.ai_key_expires.isoformat() if settings.ai_key_expires else None,
+        "key_days_left": ai_usage.key_days_left(settings, now()),
     }
 
 

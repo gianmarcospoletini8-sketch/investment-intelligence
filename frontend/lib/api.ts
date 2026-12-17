@@ -376,6 +376,8 @@ export interface AiStatus {
   model_routine?: string;
   model_deep?: string;
   weekly_comments?: boolean;
+  key_expires?: string | null;
+  key_days_left?: number | null;
 }
 
 // --- AI per le decisioni (Fase 5.5) ----------------------------------------------------

@@ -11,7 +11,7 @@ from iip.analysis.ai_quality import quality_view
 from iip.config import Settings
 from iip.db.repository import Repository
 from iip.engines import ai_usage as usage
-from iip.engines.alerts.rules import Alert, ai_budget_alert, ai_month_alert
+from iip.engines.alerts.rules import Alert, ai_budget_alert, ai_key_alert, ai_month_alert
 
 ROME = ZoneInfo("Europe/Rome")
 MONTHS = 12
@@ -126,3 +126,18 @@ def month_review_alerts(repo: Repository, settings: Settings, now: datetime) -> 
     top = [(ln.label, ln.cost_usd) for ln in rev.lines[:3]]
     return [ai_month_alert(rev.month, rev.total_usd, rev.budget_usd, rev.prev_total_usd,
                            rev.calls, top, rev.advice)]  # fmt: skip
+
+
+def key_days_left(settings: Settings, now: datetime) -> int | None:
+    if settings.ai_key_expires is None or not settings.anthropic_api_key:
+        return None
+    return (settings.ai_key_expires - now.astimezone(ROME).date()).days
+
+
+def key_alerts(settings: Settings, now: datetime) -> list[Alert]:
+    """Avviso Telegram 30, 14, 7, 3, 1 giorni prima della scadenza della chiave (ADR 0087)."""
+    days = key_days_left(settings, now)
+    if days is None or settings.ai_key_expires is None:
+        return []
+    alert = ai_key_alert(settings.ai_key_expires, days)
+    return [alert] if alert else []
