@@ -96,3 +96,4 @@
 | 0092 | [Promemoria delle modalità e 13F automatici](0092-promemoria-modalita.md) | accettata |
 | 0093 | [Prova di ripristino mensile](0093-prova-di-ripristino.md) | accettata |
 | 0094 | [Pagina "Oggi"](0094-pagina-oggi.md) | accettata |
+| 0095 | [Confronto affiancato](0095-confronto-affiancato.md) | accettata |

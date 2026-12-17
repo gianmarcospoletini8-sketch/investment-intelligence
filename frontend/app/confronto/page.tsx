@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import SideBySideView from "@/components/SideBySideView";
 import { ErrorNote, useLoad } from "@/components/bits";
 import { api, type CompareText } from "@/lib/api";
 import { dateTime } from "@/lib/format";
@@ -46,6 +47,11 @@ export default function ComparePage() {
         lo chiedi. Non è un consiglio di acquisto.
       </p>
       <ErrorNote error={wl.error} />
+      <div className="card">
+        <h2>Affiancati: da 2 a 4 titoli o ETF</h2>
+        <SideBySideView options={(wl.data ?? []).map((w) => w.id)} />
+      </div>
+      <h2>Confronto ragionato tra due titoli</h2>
       <div className="card">
         <label>
           Titolo A{" "}

@@ -57,3 +57,20 @@ def client(trepo: Repository) -> Iterator[TestClient]:
 def test_api(client: TestClient) -> None:
     r = client.get("/api/v1/today")
     assert r.status_code == 200 and r.json()["avvisi_totali"] == 1
+
+
+def test_side_by_side(trepo: Repository, client: TestClient) -> None:
+    from iip.analysis import side_by_side
+
+    v = side_by_side.view(trepo, WL, ["AAA", "SPY", "AAA"], NOW)
+    assert [c["id"] for c in v["colonne"]] == ["AAA", "SPY"]
+    aaa = v["colonne"][0]
+    assert aaa["tipo"] == "titolo" and aaa["rendimento_1a"] is not None and aaa["scheda"] is None
+    assert v["correlazioni"]["AAA"]["SPY"] > 0.5
+    with pytest.raises(ValueError):
+        side_by_side.view(trepo, WL, ["AAA"], NOW)
+    with pytest.raises(LookupError):
+        side_by_side.view(trepo, WL, ["AAA", "NOPE"], NOW)
+    main.app.dependency_overrides[main.get_browse_watchlist] = lambda: WL
+    assert client.get("/api/v1/side-by-side", params={"ids": "AAA,SPY"}).status_code == 200
+    assert client.get("/api/v1/side-by-side", params={"ids": "AAA"}).status_code == 422
