@@ -47,6 +47,24 @@ export interface GeneralItem {
   etichette?: string[];
 }
 
+export interface FirstRunStep {
+  chiave: string;
+  titolo: string;
+  fatto: boolean;
+  obbligatorio: boolean;
+  perche: string;
+  come: string | null;
+  link: string | null;
+}
+
+export interface FirstRun {
+  passi: FirstRunStep[];
+  fatti: number;
+  totale: number;
+  pronto: boolean;
+  mancano_obbligatori: string[];
+}
+
 export interface ChartNote {
   id: string;
   data: string;
@@ -2938,6 +2956,7 @@ export const api = {
   historicalUniverse: () => call<HistoricalUniverse>("/historical-universe"),
   instrumentInfo: (id: string) => call<GeneralItem>(`/instruments/${encodeURIComponent(id)}/info`),
   generalList: () => call<{ strumenti: GeneralItem[] }>("/general-list"),
+  firstRun: () => call<FirstRun>("/first-run"),
   chartNotes: (id: string) =>
     call<{ id: string; note: ChartNote[] }>(`/instruments/${encodeURIComponent(id)}/chart-notes`),
   addChartNote: (id: string, note: { data: string; testo: string; prezzo?: number | null }) =>
