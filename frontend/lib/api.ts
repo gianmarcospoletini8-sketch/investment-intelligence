@@ -1221,6 +1221,26 @@ export interface SensitivityData {
   avvertenza: string;
 }
 
+// --- nuovi rischi nel 10-K (ADR 0072) ---
+export interface RisksData {
+  instrument: string;
+  stato: "ok" | "non_valutabile";
+  motivo?: string;
+  nota: string;
+  dopo?: { deposito: string; esercizio: string | null; parole: number };
+  prima?: { deposito: string; esercizio: string | null; parole: number };
+  paragrafi_dopo?: number;
+  nuovi?: { n: number; testo: string }[];
+  quanti_nuovi?: number;
+  quanti_rimossi?: number;
+  rimossi?: string[];
+  riassunto?: {
+    sintesi: string;
+    nuovi: { titolo: string; spiegazione: string; paragrafi: number[] }[];
+  } | null;
+  riassunto_modello?: string | null;
+}
+
 // --- crescita per segmento (ADR 0069) ---
 export interface SegmentMember {
   membro: string;
@@ -2257,6 +2277,8 @@ export const api = {
   scenarioHistory: () => call<ScenarioHistoryItem[]>("/scenario/history"),
   sensitivities: (ids?: string[], asOf?: string) =>
     call<SensitivityData>(`/sensitivities${q({ titoli: ids?.join(","), as_of: asOf })}`),
+  risks: (id: string, asOf?: string) =>
+    call<RisksData>(`/instruments/${encodeURIComponent(id)}/risks${q({ as_of: asOf })}`),
   segments: (id: string, asOf?: string) =>
     call<SegmentsData>(`/instruments/${encodeURIComponent(id)}/segments${q({ as_of: asOf })}`),
   redFlags: (id: string, asOf?: string) =>

@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from iip.core.periods import Period, PeriodType
 from iip.core.provenance import Nature, Provenance, SourceTier, check_nature_against_tier
 from iip.core.units import Unit, UnitKind
+from iip.dal.adapters.sec_risks import RiskSection
 from iip.dal.contracts import ProviderInfo
 from iip.dal.models import (
     CorporateAction,
@@ -50,6 +51,7 @@ from iip.db.schema import (
     PaperOrderRow,
     PriceBarRow,
     QuarantineRow,
+    RiskSectionRow,
     SegmentFactRow,
     SegmentFilingRow,
     WeeklyReportRow,
@@ -426,6 +428,44 @@ class Repository:
         if res.quarantined:
             out["scartati"] = self.quarantine(res.quarantined)
         return out
+
+    def add_risk_section(self, sec: RiskSection) -> int:
+        """Sezione dei rischi di un 10-K (ADR 0072); gia' salvata = ignorata."""
+        p = sec.provenance
+        self._check_tier(p.source_id, p.nature)
+        row = dict(
+            subject=sec.subject,
+            accession=sec.accession,
+            report_date=sec.report_date,
+            paragraphs=list(sec.paragraphs),
+            words=sec.words,
+            note=sec.note,
+            source_id=p.source_id,
+            source_ref=p.source_ref or "",
+            nature=p.nature.value,
+            known_at=p.known_at,
+            known_at_is_estimated=p.known_at_is_estimated,
+            retrieved_at=p.retrieved_at,
+        )
+        return self._insert_new(RiskSectionRow, [row])
+
+    def risk_accessions(self, subject: str) -> set[str]:
+        stmt = select(RiskSectionRow.accession).where(RiskSectionRow.subject == subject)
+        return set(self.s.scalars(stmt))
+
+    def risk_sections(self, subject: str, as_of: datetime, limit: int = 2) -> list[RiskSectionRow]:
+        """Le sezioni con paragrafi note entro ``as_of``, dalla piu' recente."""
+        q = (
+            select(RiskSectionRow)
+            .where(
+                RiskSectionRow.subject == subject,
+                RiskSectionRow.known_at <= as_of,
+                RiskSectionRow.words > 0,
+            )
+            .order_by(RiskSectionRow.known_at.desc(), RiskSectionRow.id.desc())
+            .limit(limit)
+        )
+        return list(self.s.scalars(q))
 
     def segment_accessions(self, subject: str) -> set[str]:
         stmt = select(SegmentFilingRow.accession).where(SegmentFilingRow.subject == subject)

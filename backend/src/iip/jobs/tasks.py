@@ -19,6 +19,8 @@ from iip.ai.llm import AnthropicStructured
 from iip.ai.news_ai import collect_news, submit_news
 from iip.analysis.alerts import run_alerts
 from iip.analysis.decision import run_decisions
+from iip.analysis.risks import ingest_risks
+from iip.analysis.risks import summarize as summarize_risks
 from iip.analysis.segments import ingest_segments
 from iip.analysis.weekly_report import deliver_weekly, prepare_weekly
 from iip.config import Settings
@@ -36,6 +38,7 @@ from iip.dal.adapters import (
     sec_edgar,
     sec_filings,
     sec_listings,
+    sec_risks,
     sec_segments,
     shiller,
     stooq,
@@ -299,7 +302,7 @@ def build_jobs(
         eodhd.INFO,
         shiller.INFO,
     ]
-    infos += [sec_filings.INFO, finnhub.INFO, yahoo_news.INFO, sec_segments.INFO]
+    infos += [sec_filings.INFO, finnhub.INFO, yahoo_news.INFO, sec_segments.INFO, sec_risks.INFO]
 
     def with_repo(
         fn: Callable[[Repository, date], dict[str, Any]],
@@ -517,6 +520,22 @@ def build_jobs(
             return ingest_segments(repo, watchlist, segments_adapter, now)
 
         jobs.append(JobSpec("segments", Mode.LATEST, with_repo(segments_job)))
+
+        # Fattori di rischio dei 10-K (ADR 0072): Python trova i paragrafi nuovi, Haiku li
+        # riassume una volta per coppia di 10-K. L'AI non ferma mai i dati.
+        risks_adapter = sec_risks.SecRisksAdapter(settings.sec_user_agent, clock=now)
+
+        def risks_job(repo: Repository, day: date) -> dict[str, Any]:
+            out = ingest_risks(repo, watchlist, risks_adapter, now)
+            if settings.anthropic_api_key:
+                try:
+                    client = AnthropicStructured(settings.anthropic_api_key)
+                    out["riassunti"] = summarize_risks(repo, client, settings, watchlist, now)
+                except Exception as exc:  # noqa: BLE001
+                    out["riassunti"] = {"errore": str(exc)[:200]}
+            return out
+
+        jobs.append(JobSpec("risks", Mode.LATEST, with_repo(risks_job)))
 
     # Notizie per titolo (ADR 0035): comunicati SEC, Finnhub e Yahoo. Ogni fonte e' a se':
     # il job fallisce solo se nessuna risponde.

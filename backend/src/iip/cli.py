@@ -74,6 +74,8 @@
   ``--forza`` invia anche se il blocco di oggi e' gia' partito.
 - ``segmenti [TITOLO ...]``: legge i bilanci annuali SEC non ancora letti e salva ricavi e
   utile per segmento (ADR 0069), come il job notturno.
+- ``rischi [TITOLO ...] [--ai]``: legge i 10-K non ancora letti e salva la sezione dei rischi
+  (ADR 0072); con ``--ai`` fa riassumere a Claude Haiku i paragrafi nuovi.
 - ``sotp FILE``: somma delle parti da un file JSON di segmenti (vedi config/sotp_esempio.json).
 """
 
@@ -265,6 +267,35 @@ def _segments(settings: Settings, args: argparse.Namespace) -> int:
                 _now,
                 only=args.instruments or None,
             )
+    finally:
+        engine.dispose()
+    print(json.dumps(out, ensure_ascii=False, indent=1))  # noqa: T201
+    return 0
+
+
+def _risks(settings: Settings, args: argparse.Namespace) -> int:
+    """``iip rischi``: fattori di rischio dei 10-K (ADR 0072)."""
+    from iip.ai.llm import AnthropicStructured  # noqa: PLC0415
+    from iip.analysis.risks import ingest_risks, summarize  # noqa: PLC0415
+    from iip.dal.adapters import sec_risks  # noqa: PLC0415
+
+    if "@" not in settings.sec_user_agent:
+        print("IIP_SEC_USER_AGENT senza email: impossibile leggere i 10-K", file=sys.stderr)  # noqa: T201
+        return 1
+    wl = load_watchlist(Path(settings.watchlist_path))
+    engine = create_engine(settings.database_url, pool_pre_ping=True)
+    try:
+        with sessionmaker(engine)() as session, session.begin():
+            repo = Repository(session)
+            repo.upsert_source(sec_risks.INFO)
+            adapter = sec_risks.SecRisksAdapter(settings.sec_user_agent)
+            out = ingest_risks(repo, wl, adapter, _now, only=args.instruments or None)
+            if args.ai:
+                if not settings.anthropic_api_key:
+                    print("ANTHROPIC_API_KEY mancante: niente riassunti", file=sys.stderr)  # noqa: T201
+                else:
+                    client = AnthropicStructured(settings.anthropic_api_key)
+                    out["riassunti"] = summarize(repo, client, settings, wl, _now)
     finally:
         engine.dispose()
     print(json.dumps(out, ensure_ascii=False, indent=1))  # noqa: T201
@@ -575,6 +606,9 @@ def main(argv: list[str] | None = None) -> int:
     im.add_argument("--anni", type=int, default=10, help="anni di prezzi e comunicati (10)")
     sg = sub.add_parser("segmenti")
     sg.add_argument("instruments", nargs="*", help="id dei titoli (tutti se vuoto)")
+    rk = sub.add_parser("rischi")
+    rk.add_argument("instruments", nargs="*", help="id dei titoli (tutti se vuoto)")
+    rk.add_argument("--ai", action="store_true", help="riassunto AI dei paragrafi nuovi")
     so = sub.add_parser("sotp")
     so.add_argument("file", type=Path, help="file JSON con i segmenti")
     args = parser.parse_args(argv)
@@ -586,6 +620,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if all(c.ok for c in results) else 1
     if args.cmd == "notizie":
         return _news(settings, args)
+    if args.cmd == "rischi":
+        return _risks(settings, args)
     if args.cmd == "segmenti":
         return _segments(settings, args)
     if args.cmd == "impatto-notizie":

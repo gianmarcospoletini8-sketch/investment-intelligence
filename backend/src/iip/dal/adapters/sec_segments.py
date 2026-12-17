@@ -97,6 +97,7 @@ def annual_filings(payload: dict[str, Any]) -> list[dict[str, Any]]:
     accn, filed, report, accepted = (
         col("accessionNumber"), col("filingDate"), col("reportDate"), col("acceptanceDateTime")
     )  # fmt: skip
+    primary = col("primaryDocument")
     out = []
     for i, form in enumerate(recent["form"]):
         if form not in ANNUAL_FORMS or not accn[i]:
@@ -116,6 +117,7 @@ def annual_filings(payload: dict[str, Any]) -> list[dict[str, Any]]:
                 "filed": filed_day,
                 "report_date": rep,
                 "accepted": accepted[i],
+                "primary": str(primary[i] or ""),
             }
         )
     return sorted(out, key=lambda f: f["filed"], reverse=True)

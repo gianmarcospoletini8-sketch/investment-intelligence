@@ -35,6 +35,7 @@ FEATURES = {
     "report": "Report settimanale",
     "notizie": "Classificazione delle notizie",
     "scenario": "Scenari a parole",
+    "rischi": "Nuovi rischi nei 10-K",
 }
 
 

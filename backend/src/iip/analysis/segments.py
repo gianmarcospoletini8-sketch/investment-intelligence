@@ -15,7 +15,7 @@ from iip.engines.fundamentals import segments as seg
 HISTORY_YEARS = 10
 
 
-def _cik(item: WatchedInstrument) -> str | None:
+def sec_cik_of(item: WatchedInstrument) -> str | None:
     if item.sec_cik:
         return item.sec_cik
     if item.subject and item.subject.startswith("CIK"):
@@ -49,7 +49,7 @@ def ingest_segments(
     out: dict[str, Any] = {}
     errors = tried = 0
     for item in wl.instruments:
-        cik = _cik(item)
+        cik = sec_cik_of(item)
         if not cik or not item.subject or item.riferimento:
             continue
         if wanted is not None and item.id.upper() not in wanted:
@@ -87,7 +87,7 @@ def segments_view(
             "elencati, che puo' differire dai ricavi consolidati."
         ),
     }
-    if not item.subject or not _cik(item):
+    if not item.subject or not sec_cik_of(item):
         return base | {"assi": [], "motivo": "solo per le societa' che depositano alla SEC"}
     rows = repo.segment_facts(item.subject, as_of)
     if not rows:
