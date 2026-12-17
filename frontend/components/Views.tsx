@@ -110,6 +110,64 @@ export function FundamentalsView({ f }: { f: Fundamentals }) {
         &quot;n.d.&quot; per il motivo.
       </p>
       <Warnings items={f.bilanci.warnings} title="Avvisi sui bilanci" />
+      {f.stabilita ? <StabilityTable s={f.stabilita} /> : null}
+    </>
+  );
+}
+
+const STABILITY_COLOR: Record<string, string> = {
+  stabile: "#2e7d32",
+  variabile: "#e65100",
+  instabile: "#c62828",
+  pochi_anni: "#555",
+};
+
+/** Stabilita' della redditivita' negli anni (ADR 0068). */
+function StabilityTable({ s }: { s: NonNullable<Fundamentals["stabilita"]> }) {
+  const pt = (x: number | null) => (x === null ? "-" : `${num(x * 100, 1)} pt`);
+  return (
+    <>
+      <h3>Stabilità della redditività</h3>
+      <p>
+        Giudizio:{" "}
+        <strong style={{ color: STABILITY_COLOR[s.giudizio] ?? "#555" }}>
+          {s.giudizio === "pochi_anni" ? "troppo pochi esercizi" : s.giudizio}
+        </strong>
+        {s.guida ? ` (dal ${RATIO_LABEL[s.guida] ?? s.guida})` : null}.
+      </p>
+      <div style={{ overflowX: "auto" }}>
+        <table className="small">
+          <thead>
+            <tr>
+              <th>Indice</th>
+              <th className="num">Esercizi</th>
+              <th className="num">Mediana</th>
+              <th className="num">Minimo</th>
+              <th className="num">Massimo</th>
+              <th className="num">Oscillazione</th>
+              <th className="num">Tendenza annua</th>
+              <th>Giudizio</th>
+            </tr>
+          </thead>
+          <tbody>
+            {s.indici.map((r) => (
+              <tr key={r.indice}>
+                <td>{RATIO_LABEL[r.indice] ?? r.indice}</td>
+                <td className="num">{r.anni}</td>
+                <td className="num">{r.mediana === null ? "-" : pct(r.mediana)}</td>
+                <td className="num">{r.minimo === null ? "-" : pct(r.minimo)}</td>
+                <td className="num">{r.massimo === null ? "-" : pct(r.massimo)}</td>
+                <td className="num">{pt(r.scarto_tipo)}</td>
+                <td className="num">{pt(r.tendenza_annua)}</td>
+                <td title={r.motivo} style={{ color: STABILITY_COLOR[r.giudizio] }}>
+                  {r.giudizio === "pochi_anni" ? "pochi anni" : r.giudizio}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="small muted">{s.regole} Passa il mouse sul giudizio per il motivo.</p>
     </>
   );
 }

@@ -228,10 +228,27 @@ export interface Ratio {
   reason: string | null;
 }
 
+export interface StabilityRow {
+  indice: string;
+  anni: number;
+  dal: string | null;
+  al: string | null;
+  mediana: number | null;
+  scarto_tipo: number | null;
+  minimo: number | null;
+  massimo: number | null;
+  anni_negativi: number;
+  tendenza_annua: number | null;
+  giudizio: "stabile" | "variabile" | "instabile" | "pochi_anni";
+  motivo: string;
+}
+
 export interface Fundamentals {
   avvertenza: string;
   bilanci: { currency: string | null; years: { fiscal_year_end: string }[]; warnings: string[] };
   indici: Ratio[];
+  // stabilita' della redditivita' (ADR 0068)
+  stabilita?: { giudizio: string; guida: string | null; indici: StabilityRow[]; regole: string };
 }
 
 export interface CalcRunSummary {
