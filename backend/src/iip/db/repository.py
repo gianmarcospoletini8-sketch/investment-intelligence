@@ -26,6 +26,7 @@ from iip.dal.models import (
     Quarantined,
 )
 from iip.dal.news import EarningsDate, NewsItem, NewsKind
+from iip.dal.segments import SegmentResult
 from iip.dal.universe import ListingEvent, ListingEventType
 from iip.db.schema import (
     AiAnalysisRow,
@@ -49,6 +50,8 @@ from iip.db.schema import (
     PaperOrderRow,
     PriceBarRow,
     QuarantineRow,
+    SegmentFactRow,
+    SegmentFilingRow,
     WeeklyReportRow,
     WeeklyReportSentRow,
 )
@@ -376,6 +379,68 @@ class Repository:
                 )
             )
         return self._insert_new(EarningsDateRow, rows)
+
+    def add_segments(self, res: SegmentResult) -> dict[str, int]:
+        """Segmenti di bilancio (ADR 0069): fatti e bilanci letti; i doppioni si ignorano."""
+
+        def prov(p: Provenance) -> dict[str, Any]:
+            self._check_tier(p.source_id, p.nature)
+            return dict(
+                source_id=p.source_id,
+                source_ref=p.source_ref or "",
+                nature=p.nature.value,
+                known_at=p.known_at,
+                known_at_is_estimated=p.known_at_is_estimated,
+                retrieved_at=p.retrieved_at,
+            )
+
+        facts = [
+            dict(
+                subject=f.subject,
+                accession=f.accession,
+                axis=f.axis,
+                member=f.member,
+                concept=f.concept,
+                period_start=f.period_start,
+                period_end=f.period_end,
+                value=f.value,
+                currency=f.currency,
+            )
+            | prov(f.provenance)
+            for f in res.facts
+        ]
+        filings = [
+            dict(
+                subject=g.subject,
+                accession=g.accession,
+                form=g.form,
+                report_date=g.report_date,
+                facts=g.facts,
+                note=g.note,
+            )
+            | prov(g.provenance)
+            for g in res.filings
+        ]
+        out = {"fatti": self._insert_new(SegmentFactRow, facts)}
+        out["bilanci"] = self._insert_new(SegmentFilingRow, filings)
+        if res.quarantined:
+            out["scartati"] = self.quarantine(res.quarantined)
+        return out
+
+    def segment_accessions(self, subject: str) -> set[str]:
+        stmt = select(SegmentFilingRow.accession).where(SegmentFilingRow.subject == subject)
+        return set(self.s.scalars(stmt))
+
+    def segment_facts(self, subject: str, as_of: datetime) -> list[SegmentFactRow]:
+        """Fatti di segmento noti entro ``as_of``, dal deposito piu' vecchio al piu' recente."""
+        if as_of.tzinfo is None:
+            raise ValueError("as_of deve avere un fuso orario")
+        q = (
+            select(SegmentFactRow)
+            .where(SegmentFactRow.subject == subject, SegmentFactRow.known_at <= as_of)
+            .order_by(SegmentFactRow.known_at, SegmentFactRow.id)
+        )
+        return list(self.s.scalars(q))
 
     def earnings_dates(self, as_of: datetime) -> dict[str, list[EarningsDateRow]]:
         """Per titolo, le date dell'ultimo scarico noto entro ``as_of`` (in ordine). Un titolo

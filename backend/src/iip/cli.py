@@ -72,6 +72,8 @@
   (ADR 0038): registra gli esiti dei blocchi terminati e manda in blocco le notizie degli
   ultimi giorni non ancora lette; ``--subito`` le classifica subito (prezzo pieno),
   ``--forza`` invia anche se il blocco di oggi e' gia' partito.
+- ``segmenti [TITOLO ...]``: legge i bilanci annuali SEC non ancora letti e salva ricavi e
+  utile per segmento (ADR 0069), come il job notturno.
 - ``sotp FILE``: somma delle parti da un file JSON di segmenti (vedi config/sotp_esempio.json).
 """
 
@@ -239,6 +241,33 @@ def _news(settings: Settings, args: argparse.Namespace) -> int:
     finally:
         engine.dispose()
     print(json.dumps({"nuove": out["nuove"], "errori": out["errori"]}, ensure_ascii=False))  # noqa: T201
+    return 0
+
+
+def _segments(settings: Settings, args: argparse.Namespace) -> int:
+    """``iip segmenti``: ricavi e utile per segmento dai bilanci SEC (ADR 0069)."""
+    from iip.analysis.segments import ingest_segments  # noqa: PLC0415
+    from iip.dal.adapters import sec_segments  # noqa: PLC0415
+
+    if "@" not in settings.sec_user_agent:
+        print("IIP_SEC_USER_AGENT senza email: impossibile leggere i bilanci SEC", file=sys.stderr)  # noqa: T201
+        return 1
+    adapter = sec_segments.SecSegmentsAdapter(settings.sec_user_agent)
+    engine = create_engine(settings.database_url, pool_pre_ping=True)
+    try:
+        with sessionmaker(engine)() as session, session.begin():
+            repo = Repository(session)
+            repo.upsert_source(sec_segments.INFO)
+            out = ingest_segments(
+                repo,
+                load_watchlist(Path(settings.watchlist_path)),
+                adapter,
+                _now,
+                only=args.instruments or None,
+            )
+    finally:
+        engine.dispose()
+    print(json.dumps(out, ensure_ascii=False, indent=1))  # noqa: T201
     return 0
 
 
@@ -544,6 +573,8 @@ def main(argv: list[str] | None = None) -> int:
     im = sub.add_parser("impatto-notizie")
     im.add_argument("instrument", nargs="?", default=None, help="id del titolo (tutti se vuoto)")
     im.add_argument("--anni", type=int, default=10, help="anni di prezzi e comunicati (10)")
+    sg = sub.add_parser("segmenti")
+    sg.add_argument("instruments", nargs="*", help="id dei titoli (tutti se vuoto)")
     so = sub.add_parser("sotp")
     so.add_argument("file", type=Path, help="file JSON con i segmenti")
     args = parser.parse_args(argv)
@@ -555,6 +586,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if all(c.ok for c in results) else 1
     if args.cmd == "notizie":
         return _news(settings, args)
+    if args.cmd == "segmenti":
+        return _segments(settings, args)
     if args.cmd == "impatto-notizie":
         return _news_impact(settings, args)
     if args.cmd == "notizie-ai":

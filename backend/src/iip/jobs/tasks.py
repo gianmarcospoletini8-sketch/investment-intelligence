@@ -19,6 +19,7 @@ from iip.ai.llm import AnthropicStructured
 from iip.ai.news_ai import collect_news, submit_news
 from iip.analysis.alerts import run_alerts
 from iip.analysis.decision import run_decisions
+from iip.analysis.segments import ingest_segments
 from iip.analysis.weekly_report import deliver_weekly, prepare_weekly
 from iip.config import Settings
 from iip.core.provenance import Nature, Provenance
@@ -35,6 +36,7 @@ from iip.dal.adapters import (
     sec_edgar,
     sec_filings,
     sec_listings,
+    sec_segments,
     shiller,
     stooq,
     tiingo,
@@ -297,7 +299,7 @@ def build_jobs(
         eodhd.INFO,
         shiller.INFO,
     ]
-    infos += [sec_filings.INFO, finnhub.INFO, yahoo_news.INFO]
+    infos += [sec_filings.INFO, finnhub.INFO, yahoo_news.INFO, sec_segments.INFO]
 
     def with_repo(
         fn: Callable[[Repository, date], dict[str, Any]],
@@ -505,6 +507,16 @@ def build_jobs(
         return {"instruments": out, "errors": errors}
 
     jobs.append(JobSpec("estimates_yahoo", Mode.LATEST, with_repo(estimates_job)))
+
+    # Ricavi e utile per segmento dai bilanci annuali SEC (ADR 0069): si leggono solo i
+    # bilanci nuovi, quindi quasi ogni notte nessuna richiesta oltre all'elenco dei depositi.
+    if "@" in settings.sec_user_agent:
+        segments_adapter = sec_segments.SecSegmentsAdapter(settings.sec_user_agent, clock=now)
+
+        def segments_job(repo: Repository, day: date) -> dict[str, Any]:
+            return ingest_segments(repo, watchlist, segments_adapter, now)
+
+        jobs.append(JobSpec("segments", Mode.LATEST, with_repo(segments_job)))
 
     # Notizie per titolo (ADR 0035): comunicati SEC, Finnhub e Yahoo. Ogni fonte e' a se':
     # il job fallisce solo se nessuna risponde.

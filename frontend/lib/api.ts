@@ -1178,6 +1178,38 @@ export interface SensitivityData {
   avvertenza: string;
 }
 
+// --- crescita per segmento (ADR 0069) ---
+export interface SegmentMember {
+  membro: string;
+  nome: string;
+  ricavi: Record<string, number>;
+  utile_operativo: Record<string, number>;
+  ultimo: number | null;
+  peso: number | null;
+  crescita_ultimo_anno: number | null;
+  crescita_media_annua: number | null;
+  anni_media: number | null;
+  margine_operativo: number | null;
+}
+
+export interface SegmentAxis {
+  asse: string;
+  nome: string;
+  valuta: string;
+  esercizi: string[];
+  totale_membri: Record<string, number>;
+  membri: SegmentMember[];
+  piu_veloce: string | null;
+  in_calo: string[];
+}
+
+export interface SegmentsData {
+  instrument: string;
+  assi: SegmentAxis[];
+  motivo?: string;
+  nota: string;
+}
+
 // --- campanelli d'allarme nei depositi SEC (ADR 0067) ---
 export interface RedFlag {
   data: string;
@@ -2182,6 +2214,8 @@ export const api = {
   scenarioHistory: () => call<ScenarioHistoryItem[]>("/scenario/history"),
   sensitivities: (ids?: string[], asOf?: string) =>
     call<SensitivityData>(`/sensitivities${q({ titoli: ids?.join(","), as_of: asOf })}`),
+  segments: (id: string, asOf?: string) =>
+    call<SegmentsData>(`/instruments/${encodeURIComponent(id)}/segments${q({ as_of: asOf })}`),
   redFlags: (id: string, asOf?: string) =>
     call<RedFlagsData>(`/instruments/${encodeURIComponent(id)}/red-flags${q({ as_of: asOf })}`),
   liquidity: (id: string, importoEur?: number, asOf?: string) =>
