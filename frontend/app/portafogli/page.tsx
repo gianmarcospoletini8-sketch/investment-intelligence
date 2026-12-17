@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import PortfolioView from "@/components/PortfolioView";
+import BrokerImportCard from "@/components/BrokerImportCard";
 import { ErrorNote, useLoad } from "@/components/bits";
 import { api, type Portfolio } from "@/lib/api";
 import { dateTime, num, pct } from "@/lib/format";
@@ -67,8 +68,9 @@ export default function Portafogli() {
       <h1>Portafogli</h1>
       <p className="muted">
         Portafogli modello ricostruiti giorno per giorno in euro, con i soli dati noti a ogni data: ordini alla seduta
-        successiva, costi, imposte, dividendi e cambi BCE. Nessun portafoglio reale viene importato.
+        successiva, costi, imposte, dividendi e cambi BCE. Le posizioni reali si possono leggere dal file del broker (qui sotto).
       </p>
+      <BrokerImportCard onUse={(spec) => setText(JSON.stringify(spec, null, 2))} />
       <div className="card">
         <textarea
           value={text}

@@ -29,6 +29,7 @@ from iip.analysis import (
     ai_usage,
     alerts,
     breadth,
+    broker_import,
     calibration,
     cb_liquidity,
     compare,
@@ -1546,6 +1547,28 @@ def buy_checks(instrument: str, session: SessionDep) -> list[dict[str, Any]]:
 
 
 # --- portafogli (Fase 4) -------------------------------------------------------------------
+
+
+class BrokerImportRequest(BaseModel):
+    testo: str = Field(min_length=1, max_length=2_000_000)
+
+
+@app.post("/api/v1/broker-import")
+def broker_import_view(
+    req: BrokerImportRequest,
+    session: SessionDep,
+    settings: SettingsDep,
+    wl: WatchlistDep,
+    browse: BrowseDep,
+) -> dict[str, Any]:
+    """Legge il CSV delle operazioni del broker (generico o Degiro, ADR 0121) e restituisce le
+    posizioni con il costo medio ponderato, collegate agli strumenti noti. Non salva nulla."""
+    last = Repository(session).last_bar_dates()
+    known = _general_rows(session, settings, wl, last.get)
+    try:
+        return broker_import.view(session, browse, known, req.testo, now())
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 class PortfolioRequest(BaseModel):

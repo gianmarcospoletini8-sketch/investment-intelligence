@@ -521,3 +521,21 @@ def test_first_run_guide(client: TestClient) -> None:
     assert keys["watchlist"]["fatto"] and keys["ai"]["fatto"]  # chiave di prova
     assert not keys["primi_dati"]["fatto"] and not out["pronto"]
     assert all(v != "test" for p in out["passi"] for v in p.values())  # mai il valore
+
+
+def test_broker_import(client: TestClient) -> None:
+    """Import dal broker (ADR 0121): posizioni, collegamento e specifica del portafoglio."""
+    csv_text = (
+        "data;tipo;ticker;quantita;prezzo;valuta;commissioni\n"
+        "2025-01-10;acquisto;EXMPL;10;100;USD;1\n"
+        "2025-02-10;acquisto;NONCE;5;20;USD;0\n"
+    )
+    out = client.post("/api/v1/broker-import", json={"testo": csv_text}).json()
+    assert out["formato"] == "generico" and out["operazioni"] == 2
+    pos = {p["chiave"]: p for p in out["posizioni"]}
+    assert pos["EXMPL"]["id"] == "EXMPL" and pos["EXMPL"]["prezzo_attuale"] is not None
+    assert pos["EXMPL"]["valore"] is not None
+    assert out["non_riconosciute"] == ["NONCE"]
+    assert out["specifica"]["quantita"] == {"EXMPL": 10}
+    bad = client.post("/api/v1/broker-import", json={"testo": "a,b\n1,2\n"})
+    assert bad.status_code == 422
