@@ -64,7 +64,7 @@ from iip.dal.reconcile import reconcile_closes
 from iip.dal.universe import diff_snapshots, universe_as_of
 from iip.dal.validation import validate_price_series
 from iip.db.repository import Repository
-from iip.jobs import backup
+from iip.jobs import backup, price_backup
 from iip.jobs.news import NewsSources, ingest_earnings, ingest_news
 from iip.jobs.scheduler import JobSpec, Mode
 from iip.jobs.watchlist import WatchedInstrument, Watchlist
@@ -248,6 +248,33 @@ def ingest_prices(
     return details
 
 
+def ingest_with_backup(
+    repo: Repository,
+    item: WatchedInstrument,
+    price_adapters: dict[str, Provider],
+    start: date,
+    day: date,
+    now: Now,
+    starts: dict[str, date],
+    used: list[str],
+) -> dict[str, Any]:
+    """``ingest_prices`` e, se nessuna fonte risponde e i prezzi sono vecchi, la fonte di
+    riserva (ADR 0088). ``used`` raccoglie i titoli passati alla riserva nella notte."""
+    res = ingest_prices(repo, item, price_adapters, start, day, now, starts)
+    backup_src = price_backup.backup_source(item, set(price_adapters))
+    if (
+        res.get("bars") != 0
+        or backup_src is None
+        or len(used) >= price_backup.MAX_PER_NIGHT
+        or not price_backup.is_stale(repo.bar_date_range(item.id)[1], day)
+    ):
+        return res
+    used.append(item.id)
+    alt = price_backup.with_backup(item, *backup_src)
+    retry = ingest_prices(repo, alt, price_adapters, start, day, now)
+    return res | {"riserva": backup_src[0], "riserva_esito": retry}
+
+
 def _confirm_stored(
     repo: Repository,
     instrument: str,
@@ -398,6 +425,7 @@ def build_jobs(
 
     def prices_job(repo: Repository, day: date) -> dict[str, Any]:
         out = []
+        backups: list[str] = []
         for item in watchlist.instruments:
             start = fetch_start(repo.bar_date_range(item.id), day, years)
             # Ogni fonte recupera il proprio storico (es. una seconda fonte aggiunta dopo):
@@ -412,8 +440,11 @@ def build_jobs(
                 continue
             # Se solo una seconda fonte deve recuperare storico, la primaria riscarica
             # l'ultimo giorno (gia' presente: il database lo ignora).
-            out.append(ingest_prices(repo, item, price_adapters, min(start, day), day, now, starts))
-        return {"instruments": out}
+            res = ingest_with_backup(
+                repo, item, price_adapters, min(start, day), day, now, starts, backups
+            )
+            out.append(res)
+        return {"instruments": out, "fonte_di_riserva": backups}
 
     jobs.append(JobSpec("prices", Mode.PER_DAY, with_repo(prices_job)))
 

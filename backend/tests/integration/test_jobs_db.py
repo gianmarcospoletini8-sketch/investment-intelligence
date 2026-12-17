@@ -365,3 +365,28 @@ def test_backup_roundtrip(engine: Engine, tmp_path: Path) -> None:
     wrong.write_text("sbagliata\n")
     with pytest.raises(backup.BackupError):
         backup.restore_backup(path, URL, wrong, pg_bin)
+
+
+def test_backup_source_when_all_sources_fail(repo: Repository) -> None:
+    """Fonte di riserva (ADR 0088): Yahoo non risponde, i prezzi arrivano da EODHD."""
+    from iip.dal.adapters import eodhd
+    from iip.jobs.tasks import ingest_with_backup
+
+    repo.upsert_source(yahoo.INFO)
+    repo.upsert_source(eodhd.INFO)
+    item = WatchedInstrument(id="SXR8", currency="EUR", sources={"yfinance": "SXR8.DE"})
+    adapters = {
+        "yfinance": FakePrices(yahoo.INFO, None, PriceAdjustment.UNKNOWN),
+        "eodhd": FakePrices(eodhd.INFO, {1: "500.0", 2: "501.0"}, PriceAdjustment.SPLIT),
+    }
+    used: list[str] = []
+    out = ingest_with_backup(
+        repo, item, adapters, date(2026, 12, 1), date(2026, 12, 2), lambda: FIXED_NOW, {}, used
+    )  # type: ignore[arg-type]
+    assert out["riserva"] == "eodhd" and out["riserva_esito"]["single_source"] == 2
+    assert used == ["SXR8"] and repo.bar_date_range("SXR8", "eodhd")[1] == date(2026, 12, 2)
+    # prezzi ora recenti: la notte dopo, con Yahoo ancora giu', niente riserva
+    again = ingest_with_backup(
+        repo, item, adapters, date(2026, 12, 3), date(2026, 12, 3), lambda: FIXED_NOW, {}, used
+    )  # type: ignore[arg-type]
+    assert "riserva" not in again and used == ["SXR8"]
