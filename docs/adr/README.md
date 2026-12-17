@@ -81,3 +81,4 @@
 | 0078 | [Stagione delle trimestrali](0078-stagione-delle-trimestrali.md) | accettata |
 | 0079 | [Inflazione personale](0079-inflazione-personale.md) | accettata |
 | 0080 | [Liquidità delle banche centrali](0080-liquidita-delle-banche-centrali.md) | accettata |
+| 0081 | [Verifica dei numeri dell'AI](0081-verifica-dei-numeri-dell-ai.md) | accettata |

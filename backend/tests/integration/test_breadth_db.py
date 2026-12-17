@@ -108,6 +108,9 @@ def client(brepo: Repository) -> Iterator[TestClient]:
 def test_api(client: TestClient) -> None:
     r = client.get("/api/v1/market-breadth")
     assert r.status_code == 200 and r.json()["stato"] == "non_valutabile"
+    # verifica dei numeri dell'AI (ADR 0081): nessun testo
+    r = client.get("/api/v1/ai/number-check")
+    assert r.status_code == 200 and r.json()["lavori"] == [] and r.json()["giorni"] == 90
     # liquidita' delle banche centrali (ADR 0080)
     r = client.get("/api/v1/central-bank-liquidity")
     assert r.status_code == 200 and "WALCL" in r.json()["motivo"]
@@ -117,6 +120,3 @@ def test_api(client: TestClient) -> None:
     # probabilita' di recessione (ADR 0077): senza serie FRED non e' valutabile
     r = client.get("/api/v1/recession-probability")
     assert r.status_code == 200 and r.json()["stato"] == "non_valutabile"
-    # liquidita' delle banche centrali (ADR 0080)
-    r = client.get("/api/v1/central-bank-liquidity")
-    assert r.status_code == 200 and "WALCL" in r.json()["motivo"]

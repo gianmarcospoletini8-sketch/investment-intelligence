@@ -20,7 +20,7 @@ from iip.db.schema import AiCommentRow, RiskSectionRow
 from iip.engines.fundamentals import risks as rk
 
 SHOWN = 30
-OK = ("validated",)
+OK = ("validated", "partial")  # partial: rischi con numeri sbagliati tolti (ADR 0081)
 
 
 def ingest_risks(
@@ -110,12 +110,17 @@ def summarize(
             break
         reply = client.call(req)
         output: dict[str, Any] | None = None
-        status, validation = "error", {"errore": reply.error or "risposta vuota"}
+        status = "error"
+        validation: dict[str, Any] = {"errore": reply.error or "risposta vuota"}
         if reply.stop_reason == "refusal":
             status = "refused"
         elif reply.output is not None:
-            output = risks_ai.RiskSummary.model_validate(reply.output).model_dump(mode="json")
-            status, validation = "validated", {}
+            clean, validation = risks_ai.check_numbers(
+                risks_ai.RiskSummary.model_validate(reply.output),
+                [cur.paragraphs[i] for i in d.new],
+            )
+            output = clean.model_dump(mode="json")
+            status = "partial" if validation["first"]["violations"] else "validated"
         repo.save_ai_comment(
             AiCommentRow(
                 created_at=t, kind="rischi", instrument=item.id, snapshot_id=None,
