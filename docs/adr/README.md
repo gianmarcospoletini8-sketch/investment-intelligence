@@ -90,6 +90,7 @@
 | 0086 | [Revisione della quarantena](0086-revisione-della-quarantena.md) | accettata |
 | 0087 | [Avviso di scadenza della chiave AI](0087-avviso-scadenza-chiave-ai.md) | accettata |
 | 0088 | [Fonte di riserva automatica per i prezzi](0088-fonte-di-riserva-prezzi.md) | accettata |
+| 0089 | [Numeri di controllo](0089-numeri-di-controllo.md) | accettata |
 | 0090 | [Arena contro indici e professionisti](0090-arena.md) | accettata |
 | 0091 | [Copia i maestri (13F)](0091-copia-i-maestri.md) | accettata |
 | 0092 | [Promemoria delle modalità e 13F automatici](0092-promemoria-modalita.md) | accettata |
