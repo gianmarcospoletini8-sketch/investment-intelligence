@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ErrorNote, useLoad } from "@/components/bits";
 import AbsenceSummary from "@/components/AbsenceSummary";
+import FirstRunGuide from "@/components/FirstRunGuide";
 import { GeneralList } from "@/components/GeneralList";
 import type { HistoricalUniverse, WatchItem } from "@/lib/api";
 import { api } from "@/lib/api";
@@ -34,6 +35,7 @@ export default function Home() {
         confronti e per i soldi non usati dai segnali.
       </p>
       <ErrorNote error={wl.error} />
+      <FirstRunGuide />
       <AbsenceSummary />
       {ai.data?.key_days_left != null && ai.data.key_days_left <= 30 ? (
         <div className="card">

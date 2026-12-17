@@ -512,3 +512,12 @@ def test_chart_notes(client: TestClient, tmp_path: Any) -> None:
     assert client.delete(f"{url}/{first}").status_code == 200
     assert client.delete(f"{url}/{first}").status_code == 404
     assert [n["testo"] for n in client.get(url).json()["note"]] == ["risultati"]
+
+
+def test_first_run_guide(client: TestClient) -> None:
+    """Guida al primo avvio (ADR 0099): senza job registrati mancano i primi dati."""
+    out = client.get("/api/v1/first-run").json()
+    keys = {p["chiave"]: p for p in out["passi"]}
+    assert keys["watchlist"]["fatto"] and keys["ai"]["fatto"]  # chiave di prova
+    assert not keys["primi_dati"]["fatto"] and not out["pronto"]
+    assert all(v != "test" for p in out["passi"] for v in p.values())  # mai il valore

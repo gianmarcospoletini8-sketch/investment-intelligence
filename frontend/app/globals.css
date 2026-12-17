@@ -143,3 +143,5 @@ button.star-btn:hover:not(:disabled) { background: var(--accent); color: #fff; }
 .quick-search-list li.active { background: var(--surface-0); }
 button.badge { border: 1px solid var(--border); background: var(--surface-0); color: var(--text-primary); cursor: pointer; margin: 0 4px 2px 0; font: inherit; font-size: 0.78rem; }
 .chart-notes { margin-top: 10px; }
+.plain-list { list-style: none; padding-left: 0; margin: 8px 0 12px; }
+.plain-list li { margin: 4px 0; }

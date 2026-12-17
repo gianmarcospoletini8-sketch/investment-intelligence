@@ -37,6 +37,7 @@ from iip.analysis import (
     dividends,
     earnings_season,
     emergency,
+    first_run,
     goals,
     inflation,
     liquidity,
@@ -783,6 +784,13 @@ def instrument_why_moved_explain(
         )
     except (BudgetExceededError, LookupError, ValueError) as exc:
         raise _ai_errors(exc) from exc
+
+
+@app.get("/api/v1/first-run")
+def first_run_guide(session: SessionDep, settings: SettingsDep, wl: WatchlistDep) -> dict[str, Any]:
+    """Guida al primo avvio (ADR 0099): passi di configurazione fatti e mancanti, con le
+    istruzioni per Windows. Dice solo se una chiave c'e', mai il suo valore."""
+    return first_run.view(Repository(session), wl, settings, now().date())
 
 
 @app.get("/api/v1/today")
