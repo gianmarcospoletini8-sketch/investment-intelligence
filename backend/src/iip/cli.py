@@ -80,6 +80,8 @@
   universo storico) per i concorrenti automatici (ADR 0073).
 - ``compensi [TITOLO ...]``: legge le deleghe DEF 14A non ancora lette e salva la tabella
   compensi contro risultati (ADR 0074), come il job notturno.
+- ``salute-mercato``: ricalcola subito la salute del mercato (ADR 0075) con i prezzi gia'
+  salvati.
 - ``sotp FILE``: somma delle parti da un file JSON di segmenti (vedi config/sotp_esempio.json).
 """
 
@@ -297,6 +299,22 @@ def _pay(settings: Settings, args: argparse.Namespace) -> int:
                 adapter,
                 _now,
                 only=args.instruments or None,
+            )
+    finally:
+        engine.dispose()
+    print(json.dumps(out, ensure_ascii=False, indent=1))  # noqa: T201
+    return 0
+
+
+def _breadth(settings: Settings) -> int:
+    """``iip salute-mercato``: partecipazione dei titoli dell'S&P 500 (ADR 0075)."""
+    from iip.analysis import breadth  # noqa: PLC0415
+
+    engine = create_engine(settings.database_url, pool_pre_ping=True)
+    try:
+        with sessionmaker(engine)() as session, session.begin():
+            out = breadth.run(
+                Repository(session), load_watchlist(Path(settings.watchlist_path)), _now
             )
     finally:
         engine.dispose()
@@ -659,6 +677,7 @@ def main(argv: list[str] | None = None) -> int:
     im.add_argument("--anni", type=int, default=10, help="anni di prezzi e comunicati (10)")
     sg = sub.add_parser("segmenti")
     sg.add_argument("instruments", nargs="*", help="id dei titoli (tutti se vuoto)")
+    sub.add_parser("salute-mercato")
     cp = sub.add_parser("compensi")
     cp.add_argument("instruments", nargs="*", help="id dei titoli (tutti se vuoto)")
     rk = sub.add_parser("rischi")
@@ -680,6 +699,8 @@ def main(argv: list[str] | None = None) -> int:
         return _profiles(settings)
     if args.cmd == "rischi":
         return _risks(settings, args)
+    if args.cmd == "salute-mercato":
+        return _breadth(settings)
     if args.cmd == "compensi":
         return _pay(settings, args)
     if args.cmd == "segmenti":

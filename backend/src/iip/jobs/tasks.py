@@ -17,7 +17,10 @@ from sqlalchemy.orm import Session
 from iip.ai.decision_ai import collect_batches, submit_weekly
 from iip.ai.llm import AnthropicStructured
 from iip.ai.news_ai import collect_news, submit_news
+from iip.analysis import breadth
 from iip.analysis.alerts import run_alerts
+from iip.analysis.breadth import current_members as breadth_members
+from iip.analysis.calibration import load_historical_plan
 from iip.analysis.decision import run_decisions
 from iip.analysis.pay import ingest_pay
 from iip.analysis.peers import ingest_profiles, profile_targets
@@ -388,6 +391,46 @@ def build_jobs(
         return {"instruments": out}
 
     jobs.append(JobSpec("prices", Mode.PER_DAY, with_repo(prices_job)))
+
+    # Salute del mercato (ADR 0075): ogni sera solo Yahoo per i titoli dell'universo storico
+    # ancora nell'S&P 500 (circa 200, la watchlist e' gia' aggiornata sopra) e per l'ETF a
+    # pesi uguali RSP, poi il calcolo della partecipazione salvato per la pagina.
+    yahoo_only: dict[str, Provider] = {"yfinance": price_adapters["yfinance"]}
+
+    def universe_prices_job(repo: Repository, day: date) -> dict[str, Any]:
+        plan = load_historical_plan(repo)
+        if plan is None:
+            return {"nota": "universo storico non scaricato"}
+        have = {i.id for i in watchlist.instruments}
+        items = [
+            WatchedInstrument(id=s.id, currency="USD", sources={"yfinance": s.sources["yfinance"]})
+            for s in breadth_members(plan)
+            if s.id not in have and "yfinance" in s.sources
+        ]
+        if breadth.EQUAL_WEIGHT not in have:
+            items.append(
+                WatchedInstrument(id=breadth.EQUAL_WEIGHT, currency="USD",
+                                  sources={"yfinance": breadth.EQUAL_WEIGHT})
+            )  # fmt: skip
+        updated = errors = 0
+        for item in items:
+            start = fetch_start(repo.bar_date_range(item.id, "yfinance"), day, years)
+            if start > day:
+                continue
+            start = max(start, day - timedelta(days=30))
+            rep = ingest_prices(repo, item, yahoo_only, start, day, now)
+            errors += bool(rep.get("errors"))
+            updated += 1
+        if updated and errors == updated:
+            raise ProviderError("universo: nessun prezzo Yahoo scaricato")
+        return {"titoli": len(items), "aggiornati": updated, "errori": errors}
+
+    jobs.append(JobSpec("universe_prices", Mode.LATEST, with_repo(universe_prices_job)))
+
+    def breadth_job(repo: Repository, day: date) -> dict[str, Any]:
+        return breadth.run(repo, watchlist, now)
+
+    jobs.append(JobSpec("breadth", Mode.LATEST, with_repo(breadth_job)))
 
     # Macro USA (FRED): ogni esecuzione scarica tutte le versioni, quindi LATEST.
     if settings.fred_api_key:
