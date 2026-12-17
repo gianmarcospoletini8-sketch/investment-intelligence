@@ -16,6 +16,7 @@ import RedFlagsView from "@/components/RedFlagsView";
 import PayView from "@/components/PayView";
 import SegmentsView from "@/components/SegmentsView";
 import RisksView from "@/components/RisksView";
+import WhyMovedView from "@/components/WhyMovedView";
 import PeersView from "@/components/PeersView";
 import SensitivityView from "@/components/SensitivityView";
 import { FundamentalsView, MultiplesView, PriceChart } from "@/components/Views";
@@ -161,6 +162,13 @@ export default function Titolo() {
         <section className="card" id="sensibilita">
           <h2>Sensibilità a tassi, petrolio e dollaro</h2>
           <SensitivityView id={id} asOf={asOf || undefined} />
+        </section>
+      ) : null}
+
+      {item?.valutabile && info.data?.in_watchlist ? (
+        <section className="card" id="movimento">
+          <h2>Perché si è mosso</h2>
+          <WhyMovedView id={id} asOf={asOf || undefined} />
         </section>
       ) : null}
 

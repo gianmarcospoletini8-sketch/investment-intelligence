@@ -36,6 +36,10 @@ FEATURES = {
     "notizie": "Classificazione delle notizie",
     "scenario": "Scenari a parole",
     "rischi": "Nuovi rischi nei 10-K",
+    "movimento": "Perche' si e' mosso",
+    "assenza": "Cosa mi sono perso",
+    "confronto": "Confronto ragionato",
+    "bilancio": "Bilancio del trimestre",
 }
 
 
