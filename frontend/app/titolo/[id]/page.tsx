@@ -13,6 +13,7 @@ import ValuationView from "@/components/ValuationView";
 import NewsView from "@/components/NewsView";
 import LiquidityView from "@/components/LiquidityView";
 import RedFlagsView from "@/components/RedFlagsView";
+import EarningsQualityView from "@/components/EarningsQualityView";
 import PayView from "@/components/PayView";
 import SegmentsView from "@/components/SegmentsView";
 import RisksView from "@/components/RisksView";
@@ -211,6 +212,13 @@ export default function Titolo() {
         <section className="card" id="campanelli">
           <h2>Campanelli d'allarme nei depositi</h2>
           <RedFlagsView id={id} asOf={asOf || undefined} />
+        </section>
+      ) : null}
+
+      {item?.valutabile ? (
+        <section className="card" id="qualita-bilanci">
+          <h2>Qualità dei bilanci</h2>
+          <EarningsQualityView id={id} asOf={asOf || undefined} />
         </section>
       ) : null}
 
