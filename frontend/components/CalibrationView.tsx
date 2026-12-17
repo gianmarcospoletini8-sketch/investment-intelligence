@@ -165,6 +165,7 @@ export function CalibrationView() {
                 taxNote={r.simulazione.imposte}
                 trials={r.simulazione.prove}
                 outOfSample={r.simulazione.fuori_campione}
+                distribution={r.simulazione.distribuzione}
                 strategies={r.simulazione.strategie}
               />
             </>
