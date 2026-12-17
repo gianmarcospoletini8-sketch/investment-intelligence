@@ -68,6 +68,8 @@ class AlertKind(StrEnum):
     AI_QUALITY = "qualita_ai"
     # Periodo di riflessione finito (ADR 0060)
     COOLING = "riflessione"
+    # Revisione di fine anno (ADR 0065)
+    YEAR_END = "fine_anno"
 
 
 KIND_ORDER = {k: i for i, k in enumerate(AlertKind)}
@@ -428,6 +430,20 @@ def cooling_alert(wait_id: int, instrument: str, reasons: list[str]) -> Alert:
     )
 
 
+def year_end_alert(year: int, todo: list[str]) -> Alert:
+    """Promemoria di dicembre per la revisione di fine anno (ADR 0065). Una volta l'anno."""
+    key = f"fine_anno:{year}"
+    what = f"da fare: {', '.join(todo)}" if todo else "niente di urgente, solo i promemoria"
+    return Alert(
+        kind=AlertKind.YEAR_END,
+        instrument="ANNO",
+        key=key,
+        ref=key,
+        text=f"Revisione di fine {year}: {what}. Lista completa nella pagina Fine anno.",
+        data={"anno": year, "da_fare": todo},
+    )
+
+
 def select_new(
     alerts: Iterable[Alert],
     sent_refs: set[str],
@@ -470,6 +486,7 @@ TITLES = {
     AlertKind.AI_MONTH: "Bilancio mensile di Claude",
     AlertKind.AI_QUALITY: "Qualita' dei testi AI",
     AlertKind.COOLING: "Periodo di riflessione finito",
+    AlertKind.YEAR_END: "Revisione di fine anno",
 }
 
 

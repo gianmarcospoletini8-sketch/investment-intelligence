@@ -28,6 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Link href="/sensibilita">Sensibilità</Link>
             <Link href="/scenario">Scenari</Link>
             <Link href="/fiscale">Fiscale</Link>
+            <Link href="/fine-anno">Fine anno</Link>
             <Link href="/ucits">ETF europei</Link>
             <Link href="/taratura">Taratura</Link>
             <Link href="/prova-modelli">Prova AI</Link>
