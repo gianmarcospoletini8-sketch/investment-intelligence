@@ -86,12 +86,21 @@ def comparables(
 
     target_item = wl.instrument(instrument)
     peer_ids = peers if peers is not None else (target_item.peers if target_item else [])
+    automatic = False
+    if not peer_ids:  # concorrenti automatici per settore SIC e dimensione (ADR 0073)
+        from iip.analysis.peers import suggest  # noqa: PLC0415
+
+        found = suggest(Repository(session), wl, instrument, as_of)["concorrenti"]
+        peer_ids, automatic = [p["id"] for p in found[:5]], True
     if not peer_ids:
-        raise ValueError("nessun concorrente: indicare 'peers' nella watchlist")
+        raise ValueError(
+            "nessun concorrente: indicare 'peers' nella watchlist (nessuno trovato "
+            "automaticamente per settore SIC)"
+        )
     target = company(instrument)
     peer_list = [company(p) for p in peer_ids]
     report = run_comparables(Repository(session), target, peer_list, as_of, now)
-    return report.model_dump(mode="json")
+    return report.model_dump(mode="json") | {"concorrenti_automatici": automatic}
 
 
 def price_history(

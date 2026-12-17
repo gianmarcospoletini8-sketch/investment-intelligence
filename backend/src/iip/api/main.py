@@ -38,6 +38,7 @@ from iip.analysis import (
     news_moves,
     operational,
     paper,
+    peers,
     portfolio,
     red_flags,
     regimes,
@@ -567,6 +568,17 @@ def instrument_red_flags(
     """Campanelli d'allarme nei depositi SEC (ADR 0067): ritardi, riesposizioni, revisore."""
     try:
         return red_flags.red_flags_view(Repository(session), wl, instrument, _as_of(as_of), anni)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@app.get("/api/v1/instruments/{instrument}/peers")
+def instrument_peers(
+    instrument: str, session: SessionDep, wl: BrowseDep, as_of: AsOf = None
+) -> dict[str, Any]:
+    """Concorrenti automatici per settore SIC e dimensione (ADR 0073)."""
+    try:
+        return peers.suggest(Repository(session), wl, instrument, _as_of(as_of))
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
 

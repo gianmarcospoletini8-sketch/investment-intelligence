@@ -430,6 +430,22 @@ class RiskSectionRow(Base):
     retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class CompanyProfileRow(Base):
+    """Anagrafica SEC di una societa': nome e codice SIC (ADR 0073)."""
+
+    __tablename__ = "company_profile"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    subject: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text, default="")
+    sic: Mapped[str] = mapped_column(String(4), default="")
+    sic_description: Mapped[str] = mapped_column(Text, default="")
+    source_id: Mapped[str] = mapped_column(ForeignKey("data_source.id"))
+    nature: Mapped[str] = mapped_column(String(16))
+    known_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    retrieved_on: Mapped[date] = mapped_column(Date)
+
+
 class NewsLabelRow(Base):
     """Classificazione AI di una notizia delle testate (ADR 0038)."""
 

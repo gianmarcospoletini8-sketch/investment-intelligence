@@ -1221,6 +1221,25 @@ export interface SensitivityData {
   avvertenza: string;
 }
 
+// --- concorrenti automatici (ADR 0073) ---
+export interface PeersData {
+  instrument: string;
+  scelti_a_mano: string[];
+  settore?: { sic: string; descrizione: string };
+  candidati?: number;
+  concorrenti: {
+    id: string;
+    nome: string;
+    sic: string;
+    cifre_in_comune: number;
+    ricavi_rispetto: number | null;
+    perche: string;
+    in_watchlist: boolean;
+  }[];
+  motivo?: string;
+  nota: string;
+}
+
 // --- nuovi rischi nel 10-K (ADR 0072) ---
 export interface RisksData {
   instrument: string;
@@ -2277,6 +2296,8 @@ export const api = {
   scenarioHistory: () => call<ScenarioHistoryItem[]>("/scenario/history"),
   sensitivities: (ids?: string[], asOf?: string) =>
     call<SensitivityData>(`/sensitivities${q({ titoli: ids?.join(","), as_of: asOf })}`),
+  peers: (id: string, asOf?: string) =>
+    call<PeersData>(`/instruments/${encodeURIComponent(id)}/peers${q({ as_of: asOf })}`),
   risks: (id: string, asOf?: string) =>
     call<RisksData>(`/instruments/${encodeURIComponent(id)}/risks${q({ as_of: asOf })}`),
   segments: (id: string, asOf?: string) =>

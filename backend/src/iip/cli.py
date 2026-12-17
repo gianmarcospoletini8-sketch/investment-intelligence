@@ -76,6 +76,8 @@
   utile per segmento (ADR 0069), come il job notturno.
 - ``rischi [TITOLO ...] [--ai]``: legge i 10-K non ancora letti e salva la sezione dei rischi
   (ADR 0072); con ``--ai`` fa riassumere a Claude Haiku i paragrafi nuovi.
+- ``anagrafiche``: scarica subito il codice di settore SIC delle societa' SEC (watchlist e
+  universo storico) per i concorrenti automatici (ADR 0073).
 - ``sotp FILE``: somma delle parti da un file JSON di segmenti (vedi config/sotp_esempio.json).
 """
 
@@ -299,6 +301,28 @@ def _risks(settings: Settings, args: argparse.Namespace) -> int:
     finally:
         engine.dispose()
     print(json.dumps(out, ensure_ascii=False, indent=1))  # noqa: T201
+    return 0
+
+
+def _profiles(settings: Settings) -> int:
+    """``iip anagrafiche``: codice SIC delle societa' SEC (ADR 0073)."""
+    from iip.analysis.peers import ingest_profiles, profile_targets  # noqa: PLC0415
+    from iip.dal.adapters import sec_profile  # noqa: PLC0415
+
+    if "@" not in settings.sec_user_agent:
+        print("IIP_SEC_USER_AGENT senza email: impossibile leggere la SEC", file=sys.stderr)  # noqa: T201
+        return 1
+    engine = create_engine(settings.database_url, pool_pre_ping=True)
+    try:
+        with sessionmaker(engine)() as session, session.begin():
+            repo = Repository(session)
+            repo.upsert_source(sec_profile.INFO)
+            items = profile_targets(repo, load_watchlist(Path(settings.watchlist_path)))
+            adapter = sec_profile.SecProfileAdapter(settings.sec_user_agent)
+            out = ingest_profiles(repo, items, adapter, _now)
+    finally:
+        engine.dispose()
+    print(json.dumps(out, ensure_ascii=False))  # noqa: T201
     return 0
 
 
@@ -609,6 +633,7 @@ def main(argv: list[str] | None = None) -> int:
     rk = sub.add_parser("rischi")
     rk.add_argument("instruments", nargs="*", help="id dei titoli (tutti se vuoto)")
     rk.add_argument("--ai", action="store_true", help="riassunto AI dei paragrafi nuovi")
+    sub.add_parser("anagrafiche")
     so = sub.add_parser("sotp")
     so.add_argument("file", type=Path, help="file JSON con i segmenti")
     args = parser.parse_args(argv)
@@ -620,6 +645,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if all(c.ok for c in results) else 1
     if args.cmd == "notizie":
         return _news(settings, args)
+    if args.cmd == "anagrafiche":
+        return _profiles(settings)
     if args.cmd == "rischi":
         return _risks(settings, args)
     if args.cmd == "segmenti":

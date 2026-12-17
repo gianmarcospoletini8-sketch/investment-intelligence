@@ -15,6 +15,7 @@ import LiquidityView from "@/components/LiquidityView";
 import RedFlagsView from "@/components/RedFlagsView";
 import SegmentsView from "@/components/SegmentsView";
 import RisksView from "@/components/RisksView";
+import PeersView from "@/components/PeersView";
 import SensitivityView from "@/components/SensitivityView";
 import { FundamentalsView, MultiplesView, PriceChart } from "@/components/Views";
 import { ErrorNote, useLoad } from "@/components/bits";
@@ -268,13 +269,16 @@ export default function Titolo() {
           <section className="card">
             <h2>Confronto con i concorrenti (multipli)</h2>
             <div className="actions" style={{ marginBottom: 12 }}>
-              <button className="secondary" onClick={() => run("comp")} disabled={busy !== "" || !item.peers.length}>
+              <button className="secondary" onClick={() => run("comp")} disabled={busy !== ""}>
                 {busy === "comp" ? "Calcolo in corso..." : "Calcola i multipli"}
               </button>
               {!item.peers.length ? (
-                <span className="small muted">Aggiungi &quot;peers&quot; (almeno tre concorrenti) nella watchlist.</span>
+                <span className="small muted">
+                  Nessun concorrente scelto nella watchlist: si usano quelli automatici qui sotto.
+                </span>
               ) : null}
             </div>
+            <PeersView id={id} asOf={asOf || undefined} />
             {comp ? <MultiplesView c={comp} /> : null}
           </section>
 
