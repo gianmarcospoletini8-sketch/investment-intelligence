@@ -1092,6 +1092,27 @@ export interface AiUsageBucket {
   batch_share: number | null;
 }
 
+export interface AiMonthlyReview {
+  month: string;
+  budget_usd: number;
+  total_usd: number;
+  prev_total_usd: number;
+  calls: number;
+  share: number | null;
+  cache_share: number | null;
+  batch_share: number | null;
+  lines: {
+    key: string;
+    label: string;
+    calls: number;
+    cost_usd: number;
+    cost_per_call_usd: number | null;
+    prev_cost_usd: number;
+    change: number | null;
+  }[];
+  advice: string[];
+}
+
 export interface AiUsage {
   as_of: string;
   limite: {
@@ -1114,6 +1135,7 @@ export interface AiUsage {
     da_usd: number | null;
     modelli: { lavoro: string; normale: string; ora: string }[];
   };
+  mese_scorso?: AiMonthlyReview;
   soglia_avviso: number;
   regole: string[];
 }

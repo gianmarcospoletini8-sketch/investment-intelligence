@@ -58,3 +58,4 @@
 | 0054 | [Errori ricorrenti dal diario](0054-errori-ricorrenti.md) | accettata |
 | 0056 | [Consumo AI: pagina e avviso all'80% del limite](0056-consumo-ai.md) | accettata |
 | 0057 | [Riduzione automatica dei modelli vicino al limite](0057-riduzione-automatica-modelli.md) | accettata |
+| 0058 | [Bilancio mensile di Claude: costo contro uso](0058-bilancio-mensile-consumo-ai.md) | accettata |

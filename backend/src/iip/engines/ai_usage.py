@@ -20,7 +20,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict
 
-MODEL_VERSION = "1.1"
+MODEL_VERSION = "1.2"
 WARN_SHARE = 0.80  # avviso all'80% del limite mensile
 DOWNGRADE_SHARE = 0.80  # da qui i lavori di routine passano al modello piu' economico
 
@@ -157,3 +157,101 @@ def routine_model(
         return configured, False
     cheaper = cheaper_model(configured)
     return cheaper, cheaper != configured
+
+
+# --- bilancio mensile costo contro uso (ADR 0058) -------------------------------------------
+
+BATCHABLE = {"commento", "report", "notizie"}  # lavori che possono aspettare il blocco
+MIN_CALLS = 5  # sotto, troppo poche chiamate per un consiglio
+LOW_CACHE = 0.30
+RISE = 0.50  # aumento del costo di una funzione rispetto al mese prima
+RISE_MIN_USD = 1.0
+NEAR_CAP = 0.90
+WIDE_MARGIN = 0.30
+
+
+class ReviewLine(BaseModel):
+    key: str
+    label: str
+    calls: int
+    cost_usd: float
+    cost_per_call_usd: float | None
+    prev_cost_usd: float
+    change: float | None  # variazione del costo rispetto al mese prima
+
+
+class MonthlyReview(BaseModel):
+    month: str
+    budget_usd: float
+    total_usd: float
+    prev_total_usd: float
+    calls: int
+    share: float | None
+    cache_share: float | None
+    batch_share: float | None
+    lines: list[ReviewLine]
+    advice: list[str]
+
+
+def monthly_review(
+    month: str, rows: list[UsageRow], prev: list[UsageRow], budget: float
+) -> MonthlyReview:
+    """Bilancio di un mese chiuso: costo e chiamate per funzione, confronto col mese prima
+    e consigli da regole fisse (nessun consiglio senza abbastanza chiamate)."""
+    tot = bucket(month, month, rows)
+    before = {b.key: b for b in group(prev, "feature")}
+    lines: list[ReviewLine] = []
+    advice: list[str] = []
+    for b in group(rows, "feature"):
+        p = before.get(b.key)
+        pc = p.cost_usd if p else 0.0
+        change = (b.cost_usd - pc) / pc if pc > 0 else None
+        lines.append(
+            ReviewLine(
+                key=b.key,
+                label=b.label,
+                calls=b.calls,
+                cost_usd=b.cost_usd,
+                cost_per_call_usd=b.cost_per_call_usd,
+                prev_cost_usd=pc,
+                change=change,
+            )
+        )
+        if b.calls < MIN_CALLS:
+            continue
+        if b.key in BATCHABLE and (b.batch_share or 0) < 0.5:
+            advice.append(
+                f"{b.label}: {1 - (b.batch_share or 0):.0%} delle chiamate subito; "
+                "in blocco costerebbero la meta'."
+            )
+        if b.cache_share is not None and b.cache_share < LOW_CACHE:
+            advice.append(
+                f"{b.label}: solo {b.cache_share:.0%} dei token d'ingresso dalla cache; "
+                "le istruzioni fisse andrebbero riusate di piu'."
+            )
+        if change is not None and change > RISE and b.cost_usd - pc >= RISE_MIN_USD:
+            advice.append(
+                f"{b.label}: costo salito del {change:.0%} ({pc:.2f} -> {b.cost_usd:.2f} $)."
+            )
+    share = tot.cost_usd / budget if budget > 0 else None
+    if share is not None and share >= NEAR_CAP:
+        advice.append(
+            f"Spesa al {share:.0%} del limite: valutare commenti alle schede meno frequenti "
+            "(IIP_AI_COMMENT_EVERY_DAYS) o un limite piu' alto."
+        )
+    elif share is not None and rows and share <= WIDE_MARGIN:
+        advice.append(
+            f"Spesa al {share:.0%} del limite: c'e' margine, nessun risparmio necessario."
+        )
+    return MonthlyReview(
+        month=month,
+        budget_usd=budget,
+        total_usd=tot.cost_usd,
+        prev_total_usd=float(sum((r.cost_usd for r in prev), Decimal(0))),
+        calls=tot.calls,
+        share=share,
+        cache_share=tot.cache_share,
+        batch_share=tot.batch_share,
+        lines=lines,
+        advice=advice,
+    )

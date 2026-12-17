@@ -7,7 +7,14 @@ from decimal import Decimal
 
 import pytest
 
-from iip.engines.ai_usage import UsageRow, budget_state, cheaper_model, group, routine_model
+from iip.engines.ai_usage import (
+    UsageRow,
+    budget_state,
+    cheaper_model,
+    group,
+    monthly_review,
+    routine_model,
+)
 
 
 def _r(day: int, feature: str, model: str, mode: str, cost: str, **kw: int) -> UsageRow:
@@ -53,3 +60,27 @@ def test_cheaper_model_and_routine_model() -> None:
     # soglia 1 o piu' = spenta finche' non si supera il limite; limite 0 = mai
     assert routine_model("claude-sonnet-5-5", Decimal("15.9"), 16.0, 1.0)[1] is False
     assert routine_model("claude-sonnet-5-5", Decimal("5"), 0.0)[1] is False
+
+
+def test_monthly_review_lines_and_advice() -> None:
+    prev = [_r(1, "commento", "sonnet", "blocco", "1.00")]
+    rows = [_r(d, "commento", "sonnet", "subito", "0.50", input_tokens=1000) for d in range(1, 7)]
+    rows += [_r(2, "notizie", "haiku", "blocco", "0.20", input_tokens=10, cache_read_tokens=90)]
+    rev = monthly_review("2026-11", rows, prev, 16.0)
+    assert rev.total_usd == pytest.approx(3.2) and rev.calls == 7
+    assert rev.prev_total_usd == pytest.approx(1.0)
+    c = rev.lines[0]
+    assert c.key == "commento" and c.prev_cost_usd == 1.0 and c.change == pytest.approx(2.0)
+    text = " ".join(rev.advice)
+    assert "subito" in text and "cache" in text and "salito" in text
+    assert "margine" in text  # 20% del limite
+    assert not any("Classificazione" in a for a in rev.advice)  # 1 sola chiamata
+
+
+def test_monthly_review_near_cap_and_empty() -> None:
+    rows = [_r(d, "analisi", "opus", "subito", "3.00", cache_read_tokens=500) for d in range(1, 6)]
+    rev = monthly_review("2026-11", rows, [], 16.0)
+    assert rev.lines[0].change is None
+    assert any("limite" in a and "94%" in a for a in rev.advice)
+    empty = monthly_review("2026-11", [], [], 16.0)
+    assert empty.calls == 0 and empty.advice == [] and empty.lines == []

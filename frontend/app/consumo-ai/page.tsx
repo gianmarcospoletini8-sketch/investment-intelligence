@@ -96,6 +96,57 @@ export default function ConsumoAi() {
               {d.modelli.notizie}.
             </p>
           </div>
+          {d.mese_scorso && (
+            <div className="card">
+              <h2>Bilancio del mese scorso ({d.mese_scorso.month})</h2>
+              {d.mese_scorso.calls === 0 ? (
+                <p className="small muted">Nessuna chiamata a Claude nel mese scorso.</p>
+              ) : (
+                <>
+                  <p className="small">
+                    Spesi {usd(d.mese_scorso.total_usd)} su {usd(d.mese_scorso.budget_usd)}
+                    {d.mese_scorso.share != null ? ` (${pct(d.mese_scorso.share, 0)})` : ""} in{" "}
+                    {d.mese_scorso.calls} chiamate; il mese prima {usd(d.mese_scorso.prev_total_usd)}. Il bilancio
+                    arriva anche su Telegram nei primi giorni del mese.
+                  </p>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Funzione</th>
+                        <th>Chiamate</th>
+                        <th>Costo</th>
+                        <th>Per chiamata</th>
+                        <th>Mese prima</th>
+                        <th>Variazione</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {d.mese_scorso.lines.map((l) => (
+                        <tr key={l.key}>
+                          <td>{l.label}</td>
+                          <td>{l.calls}</td>
+                          <td>{usd(l.cost_usd)}</td>
+                          <td>{usd(l.cost_per_call_usd, 4)}</td>
+                          <td>{usd(l.prev_cost_usd)}</td>
+                          <td>{l.change == null ? "-" : pct(l.change, 0)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <h3>Consigli</h3>
+                  {d.mese_scorso.advice.length === 0 ? (
+                    <p className="small muted">Nessuno: l&apos;uso è in linea con le regole di risparmio.</p>
+                  ) : (
+                    <ul className="small">
+                      {d.mese_scorso.advice.map((a) => (
+                        <li key={a}>{a}</li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              )}
+            </div>
+          )}
           {d.riduzione && (
             <div className="card">
               <h2>Riduzione automatica vicino al limite</h2>
