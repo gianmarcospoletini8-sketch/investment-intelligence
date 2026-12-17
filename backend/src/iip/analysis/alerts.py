@@ -27,6 +27,7 @@ from iip.analysis.news_moves import news_alerts
 from iip.analysis.paper import journal_view, paper_state
 from iip.analysis.screener import default_universe
 from iip.analysis.series import load_series
+from iip.analysis.tax import expiring_losses
 from iip.config import Settings
 from iip.core.watchlist import Watchlist
 from iip.db.repository import Repository
@@ -41,6 +42,7 @@ from iip.engines.alerts.rules import (
     format_message,
     review_alert,
     select_new,
+    tax_loss_alert,
     var_alert,
 )
 from iip.engines.series.returns import ReturnKind
@@ -51,6 +53,7 @@ LOOKBACK = timedelta(days=3)
 CORR_YEARS = 3
 
 Sender = Callable[[str], None]
+TAX_LOSS_WARN_DAYS = 90  # avviso sulle minusvalenze che scadono entro 3 mesi (ADR 0047)
 
 
 def _view(r: DecisionSnapshotRow) -> CardView:
@@ -127,6 +130,15 @@ def _paper_alerts(
     if repo.journal():
         for d in journal_view(repo, wl, as_of, settings)["da_rivedere"]:
             out.append(review_alert(d["id"], d["titolo"], d["mesi"]))
+    for c in expiring_losses(repo, wl, as_of, settings, TAX_LOSS_WARN_DAYS):
+        ideas = [
+            f"vendere il {i['share_to_sell']:.0%} di {i['instrument']} "
+            f"(risparmio {i['tax_saved_eur']:.0f} euro)"
+            for i in c["idee"]
+        ]
+        out.append(
+            tax_loss_alert(c["year"], c["amount_eur"], date.fromisoformat(c["scade"]), ideas)
+        )
     return out
 
 

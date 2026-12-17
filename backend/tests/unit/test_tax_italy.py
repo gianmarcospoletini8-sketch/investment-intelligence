@@ -99,3 +99,34 @@ def test_preview_expiring_and_stamp_duty() -> None:
     assert [c.year for c in expiring(carry, date(2026, 6, 1))] == [2022]
     assert expiring(carry, date(2025, 6, 1)) == []
     assert stamp_duty(10_000, 365) == pytest.approx(20)
+
+
+def test_harvest_ideas_use_only_offsettable_gains() -> None:
+    from iip.engines.tax.italy import Category, harvest_ideas
+
+    pos = [
+        ("ETF1", Category.ETF, 5000.0),  # reddito di capitale: non compensa
+        ("A", Category.STOCK, 300.0),
+        ("B", Category.STOCK, 800.0),
+        ("BTP", Category.GOVT, 1000.0),
+        ("C", Category.STOCK, -50.0),
+    ]
+    ideas = harvest_ideas(1000.0, pos)
+    assert [i.instrument for i in ideas] == ["BTP", "B"]
+    btp, b = ideas
+    # 1000 di plusvalenza su titoli di Stato valgono 480,80 di zainetto
+    assert btp.loss_used_eur == pytest.approx(480.8) and btp.share_to_sell == 1.0
+    assert b.loss_used_eur == pytest.approx(519.2)
+    assert b.share_to_sell == pytest.approx(519.2 / 800)
+    assert sum(i.tax_saved_eur for i in ideas) == pytest.approx(260.0)
+    assert harvest_ideas(100.0, [("ETF1", Category.ETF, 5000.0)]) == []
+
+
+def test_tax_loss_alert_text() -> None:
+    from datetime import date
+
+    from iip.engines.alerts.rules import AlertKind, tax_loss_alert
+
+    a = tax_loss_alert(2022, 1234.4, date(2026, 12, 31), ["vendere il 50% di B"])
+    assert a.kind is AlertKind.TAX_LOSS and a.ref == "minus:2022:1234"
+    assert "1.234 euro" in a.text and "31/12/2026" in a.text and "50% di B" in a.text

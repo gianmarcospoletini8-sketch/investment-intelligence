@@ -1528,6 +1528,14 @@ export interface PaperTax extends TaxResult {
     tipo: string;
   }[];
   bollo_stimato_eur?: number;
+  idee_zainetto?: {
+    instrument: string;
+    category: string;
+    gain_to_realize_eur: number;
+    share_to_sell: number;
+    loss_used_eur: number;
+    tax_saved_eur: number;
+  }[];
   simulato: {
     capitale_eur: number;
     valore_eur: number;
