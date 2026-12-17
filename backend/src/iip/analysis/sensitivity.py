@@ -37,6 +37,28 @@ def sensitivity_view(
     instruments: list[str] | None = None,
 ) -> dict[str, Any]:
     """Sensibilita' dei titoli scelti (o di tutti quelli valutabili della watchlist)."""
+    rows, notes, bench = compute(repo, wl, as_of, settings, instruments)
+    return {
+        "as_of": as_of.isoformat(),
+        "titoli": [r.model_dump(mode="json") for r in rows],
+        "shock": sens.SHOCKS,
+        "etichette": sens.LABELS,
+        "benchmark": bench,
+        "tassi": {c: lbl for c, (_, _, lbl) in TEN_YEAR.items()},
+        "note": notes,
+        "versione_modello": sens.MODEL_VERSION,
+        "avvertenza": DISCLAIMER,
+    }
+
+
+def compute(
+    repo: Repository,
+    wl: Watchlist,
+    as_of: datetime,
+    settings: Settings,
+    instruments: list[str] | None = None,
+) -> tuple[list[sens.InstrumentSensitivity], list[str], dict[str, float] | None]:
+    """Sensibilita' stimate, note sui dati mancanti e benchmark usato per il mercato."""
     bench = dict(settings.paper_benchmark)
     ids = instruments or [i.id for i in wl.instruments if not i.riferimento]
     unknown = [i for i in ids if wl.instrument(i) is None]
@@ -83,14 +105,4 @@ def sensitivity_view(
         if eur_per_usd:
             regs["dollaro"] = sens.weekly_changes(week_ends, eur_per_usd, relative=True)
         rows.append(sens.sensitivity(inst, [float(v) for v in wm[:, 0]], regs))
-    return {
-        "as_of": as_of.isoformat(),
-        "titoli": [r.model_dump(mode="json") for r in rows],
-        "shock": sens.SHOCKS,
-        "etichette": sens.LABELS,
-        "benchmark": bench if bench_ok else None,
-        "tassi": {c: lbl for c, (_, _, lbl) in TEN_YEAR.items()},
-        "note": notes,
-        "versione_modello": sens.MODEL_VERSION,
-        "avvertenza": DISCLAIMER,
-    }
+    return rows, notes, (bench if bench_ok else None)

@@ -40,6 +40,7 @@ from iip.analysis import (
     portfolio,
     regimes,
     reports,
+    scenario,
     sensitivity,
     tax,
     ucits,
@@ -86,6 +87,7 @@ from iip.engines.backtest.study import StudySpec
 from iip.engines.decision.operational import Answers
 from iip.engines.goals.montecarlo import GoalSpec
 from iip.engines.goals.pac import PacSpec
+from iip.engines.portfolio.scenario import Shocks as ScenarioShocks
 from iip.engines.portfolio.spec import PortfolioSpec
 from iip.engines.screener.spec import ScreenSpec
 
@@ -1331,6 +1333,46 @@ def _ai_errors(exc: Exception) -> HTTPException:
     if isinstance(exc, LookupError):
         return HTTPException(404, str(exc))
     return HTTPException(422, str(exc))
+
+
+class ScenarioRequest(BaseModel):
+    testo: str
+
+
+class ScenarioShocksRequest(BaseModel):
+    mercato_pct: float | None = None
+    tassi_pb: float | None = None
+    petrolio_pct: float | None = None
+    dollaro_pct: float | None = None
+
+
+@app.post("/api/v1/scenario")
+def scenario_ask(
+    body: ScenarioRequest,
+    session: SessionDep,
+    settings: SettingsDep,
+    wl: WatchlistDep,
+    llm: StructuredDep,
+) -> dict[str, Any]:
+    """Scenario a parole (ADR 0063): Claude traduce in shock, Python calcola l'impatto."""
+    try:
+        return scenario.ask(Repository(session), llm, wl, settings, body.testo, now(), now)
+    except (BudgetExceededError, LookupError, ValueError) as exc:
+        raise _ai_errors(exc) from exc
+
+
+@app.post("/api/v1/scenario/impact")
+def scenario_impact(
+    body: ScenarioShocksRequest, session: SessionDep, settings: SettingsDep, wl: WatchlistDep
+) -> dict[str, Any]:
+    """Impatto di shock scelti a mano, senza AI."""
+    shocks = ScenarioShocks(**body.model_dump())
+    return scenario.impact_view(Repository(session), wl, settings, now(), shocks)
+
+
+@app.get("/api/v1/scenario/history")
+def scenario_history(session: SessionDep) -> list[dict[str, Any]]:
+    return scenario.history(Repository(session))
 
 
 @app.get("/api/v1/ai/instruments/{instrument}")

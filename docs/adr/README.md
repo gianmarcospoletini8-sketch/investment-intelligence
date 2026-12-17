@@ -63,3 +63,4 @@
 | 0060 | [Periodo di riflessione per gli acquisti fuori piano](0060-periodo-di-riflessione.md) | accettata |
 | 0061 | [Liquidita' del titolo](0061-liquidita-del-titolo.md) | accettata |
 | 0062 | [Sensibilita' a tassi, petrolio e dollaro](0062-sensibilita-tassi-petrolio-dollaro.md) | accettata |
+| 0063 | [Scenario a parole](0063-scenario-a-parole.md) | accettata |
