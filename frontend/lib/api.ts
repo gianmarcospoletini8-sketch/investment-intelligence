@@ -243,10 +243,34 @@ export interface StabilityRow {
   motivo: string;
 }
 
+export interface Allocation {
+  voto: string;
+  motivo?: string;
+  voti?: Record<string, string>;
+  regole: Record<string, string>;
+  dal?: string;
+  al?: string;
+  esercizi?: number;
+  valuta?: string | null;
+  flusso_operativo?: number | null;
+  flusso_libero?: number | null;
+  impieghi?: Record<string, number | null>;
+  quote?: Record<string, number | null>;
+  debito_variazione?: number | null;
+  cassa_variazione?: number | null;
+  stock_option?: number | null;
+  rendimento_capitale_aggiunto?: number | null;
+  nota_rendimento?: string | null;
+  azioni_variazione_annua?: number | null;
+  distribuito_su_flusso_libero?: number | null;
+}
+
 export interface Fundamentals {
   avvertenza: string;
   bilanci: { currency: string | null; years: { fiscal_year_end: string }[]; warnings: string[] };
   indici: Ratio[];
+  // pagella dell'allocazione del capitale (ADR 0070)
+  allocazione?: Allocation;
   // stabilita' della redditivita' (ADR 0068)
   stabilita?: { giudizio: string; guida: string | null; indici: StabilityRow[]; regole: string };
 }
