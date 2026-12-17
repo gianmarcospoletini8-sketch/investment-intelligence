@@ -60,6 +60,7 @@ from iip.analysis import (
     risk_premium,
     risks,
     scenario,
+    seasonality,
     segments,
     sensitivity,
     side_by_side,
@@ -717,6 +718,24 @@ def instrument_earnings_quality(
         return earnings_quality.view(Repository(session), wl, instrument, _as_of(as_of))
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
+
+
+@app.get("/api/v1/instruments/{instrument}/seasonality")
+def instrument_seasonality(
+    instrument: str,
+    session: SessionDep,
+    wl: BrowseDep,
+    as_of: AsOf = None,
+    anni: Annotated[int, Query(ge=5, le=40)] = 30,
+) -> dict[str, Any]:
+    """Stagionalita' (ADR 0124): mesi migliori e peggiori e "sell in May", con test corretti
+    per le prove multiple."""
+    try:
+        return seasonality.view(Repository(session), wl, instrument, _as_of(as_of), anni)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @app.get("/api/v1/instruments/{instrument}/red-flags")
