@@ -26,7 +26,7 @@ from typing import Any
 from iip.analysis.crash_plan import crash_alerts
 from iip.analysis.decision import value_change
 from iip.analysis.news_moves import news_alerts
-from iip.analysis.paper import journal_view, paper_state
+from iip.analysis.paper import broken_theses, journal_view, paper_state
 from iip.analysis.screener import default_universe
 from iip.analysis.series import load_series
 from iip.analysis.tax import expiring_losses
@@ -45,8 +45,10 @@ from iip.engines.alerts.rules import (
     review_alert,
     select_new,
     tax_loss_alert,
+    thesis_alert,
     var_alert,
 )
+from iip.engines.paper.thesis import value_text
 from iip.engines.series.returns import ReturnKind
 
 log = logging.getLogger("iip")
@@ -132,6 +134,17 @@ def _paper_alerts(
     if repo.journal():
         for d in journal_view(repo, wl, as_of, settings)["da_rivedere"]:
             out.append(review_alert(d["id"], d["titolo"], d["mesi"]))
+        for b in broken_theses(repo, as_of):
+            c = b["condizione"]
+            out.append(
+                thesis_alert(
+                    b["id"],
+                    b["titolo"],
+                    c.text,
+                    value_text(c.metric, c.value),
+                    f"{c.metric}:{c.op}:{c.threshold:g}",
+                )  # fmt: skip
+            )
     out += crash_alerts(repo, wl, Path(settings.watchlist_path), as_of)
     for c in expiring_losses(repo, wl, as_of, settings, TAX_LOSS_WARN_DAYS):
         ideas = [

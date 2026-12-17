@@ -21,6 +21,7 @@ from iip.config import Settings
 from iip.core.watchlist import Watchlist
 from iip.db.repository import Repository
 from iip.db.schema import JournalEntryRow, PaperOrderRow
+from iip.engines.paper import thesis as thesis_rules
 from iip.engines.paper.journal import ACTION_LABELS, HORIZONS, Action, review
 from iip.engines.paper.ledger import (
     MODEL_VERSION,
@@ -281,12 +282,14 @@ def add_decision(
     buy_check_id: int | None = None,
     paper_amount_eur: float | None = None,
     paper_sell_all: bool = False,
+    conditions: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Registra una decisione con il prezzo e la scheda del momento; se richiesto, anche
-    l'ordine nel portafoglio simulato."""
+    l'ordine nel portafoglio simulato e le condizioni misurabili della tesi (ADR 0053)."""
     if wl.instrument(instrument) is None:
         raise ValueError(f"titolo non presente nella watchlist: {instrument}")
     act = Action(action)
+    conds = _conditions_json(conditions)
     t = now()
     card = next((c for c in latest_cards(repo, t)["schede"] if c["id"] == instrument), None)
     order_id = None
@@ -313,9 +316,16 @@ def add_decision(
             thesis=thesis.strip(),
             exit_condition=exit_condition.strip(),
             note=note.strip(),
+            conditions=conds,
         )
     )
     return {"id": entry_id, "ordine_simulato": order_id}
+
+
+def _conditions_json(raw: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
+    """Condizioni validate, nella forma salvata; None se non ce ne sono."""
+    conds = thesis_rules.parse(raw)
+    return [c.model_dump(mode="json") for c in conds] or None
 
 
 def _decision(repo: Repository, entry_id: int) -> JournalEntryRow:
@@ -354,10 +364,16 @@ def add_correction(
     thesis: str | None = None,
     exit_condition: str | None = None,
     note: str = "",
+    conditions: list[dict[str, Any]] | None = None,
 ) -> int:
+    """Correzione datata; ``conditions`` (anche vuota) sostituisce le condizioni della
+    tesi, None le lascia come sono."""
     parent = _decision(repo, entry_id)
-    if thesis is None and exit_condition is None and not note.strip():
+    if thesis is None and exit_condition is None and conditions is None and not note.strip():
         raise ValueError("niente da correggere")
+    conds = _conditions_json(conditions) if conditions is not None else None
+    if conditions is not None and conds is None:
+        conds = []  # condizioni tolte: lista vuota, diversa da "non cambiate"
     t = now()
     return repo.save_journal(
         JournalEntryRow(
@@ -371,8 +387,52 @@ def add_correction(
                 exit_condition if exit_condition is not None else parent.exit_condition
             ).strip(),
             note=note.strip(),
+            conditions=conds,
         )
     )
+
+
+def effective_conditions(
+    decision: JournalEntryRow, corrections: list[JournalEntryRow]
+) -> list[thesis_rules.Condition]:
+    """Condizioni in vigore: quelle dell'ultima correzione che le ha toccate, altrimenti
+    quelle della decisione."""
+    for c in reversed(corrections):
+        if c.conditions is not None:
+            return thesis_rules.parse(c.conditions)
+    return thesis_rules.parse(decision.conditions)
+
+
+def _thesis_check(
+    d: JournalEntryRow, corrections: list[JournalEntryRow], cards: dict[str, dict[str, Any]]
+) -> list[thesis_rules.ConditionResult]:
+    conds = effective_conditions(d, corrections)
+    if not conds:
+        return []
+    values = thesis_rules.card_values(
+        cards.get(d.instrument), float(d.price) if d.price is not None else None
+    )
+    return thesis_rules.check(conds, values)
+
+
+def broken_theses(repo: Repository, as_of: datetime) -> list[dict[str, Any]]:
+    """Condizioni rotte oggi sull'ultima decisione di ogni titolo (le precedenti sono
+    superate dalla piu' recente)."""
+    rows = repo.journal()
+    latest: dict[str, JournalEntryRow] = {}
+    for r in rows:
+        if r.kind == "decisione":
+            latest[r.instrument] = r
+    if not latest:
+        return []
+    cards = {c["id"]: c for c in latest_cards(repo, as_of)["schede"]}
+    out = []
+    for d in latest.values():
+        corrections = [r for r in rows if r.parent_id == d.id and r.kind == "correzione"]
+        for res in _thesis_check(d, corrections, cards):
+            if res.status == "rotta":
+                out.append({"id": d.id, "titolo": d.instrument, "condizione": res})
+    return out
 
 
 def journal_view(
@@ -383,6 +443,7 @@ def journal_view(
     decisions = [r for r in rows if r.kind == "decisione"]
     ids = {r.instrument for r in decisions} | set(settings.paper_benchmark)
     market = Market(repo, wl, ids, as_of) if decisions else None
+    cards = {c["id"]: c for c in latest_cards(repo, as_of)["schede"]} if decisions else {}
     today = local_day(as_of)
     out = []
     due: list[dict[str, Any]] = []
@@ -431,6 +492,9 @@ def journal_view(
                     for c in corrections
                 ],  # fmt: skip
                 "revisioni": reviews,
+                "condizioni": [
+                    r.model_dump(mode="json") for r in _thesis_check(d, corrections, cards)
+                ],
             }
         )
     return {
@@ -439,5 +503,9 @@ def journal_view(
         "da_rivedere": due,
         "benchmark_pesi": settings.paper_benchmark,
         "versione_modello": MODEL_VERSION,
+        "metriche_tesi": {
+            k: {"etichetta": lbl, "percentuale": pct}
+            for k, (lbl, pct) in thesis_rules.METRICS.items()
+        },
         "avvertenza": DISCLAIMER,
     }

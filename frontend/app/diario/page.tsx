@@ -16,6 +16,7 @@ export default function Diario() {
     setFrom({ titolo: q.get("titolo") ?? undefined, checklist: Number.isFinite(c) && c > 0 ? c : undefined });
   }, []);
   const due = j.data?.da_rivedere ?? [];
+  const broken = (j.data?.decisioni ?? []).filter((d) => (d.condizioni ?? []).some((c) => c.status === "rotta"));
   return (
     <>
       <h1>Diario delle decisioni</h1>
@@ -29,10 +30,22 @@ export default function Diario() {
           <strong>Da rivedere:</strong> {due.map((d) => `${d.titolo} (n. ${d.id}, ${d.mesi} mesi)`).join(", ")}
         </div>
       ) : null}
+      {broken.length ? (
+        <div className="notice">
+          <strong>Tesi rotte:</strong> {broken.map((d) => `${d.titolo} (n. ${d.id})`).join(", ")}. Una condizione che avevi
+          scritto non regge piu&apos;: rileggi la decisione.
+        </div>
+      ) : null}
       <div className="card">
         <h2>Nuova decisione</h2>
         {ids.length && from ? (
-          <JournalForm ids={ids} initial={from.titolo} checklistId={from.checklist} onDone={j.reload} />
+          <JournalForm
+            ids={ids}
+            initial={from.titolo}
+            checklistId={from.checklist}
+            metrics={j.data?.metriche_tesi}
+            onDone={j.reload}
+          />
         ) : null}
       </div>
       <div className="card">

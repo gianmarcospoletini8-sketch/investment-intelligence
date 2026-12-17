@@ -54,3 +54,4 @@
 | 0050 | [Piano per i crolli](0050-piano-per-i-crolli.md) | accettata |
 | 0051 | [Stime degli analisti da Yahoo come "stima di terzi"](0051-stime-analisti.md) | accettata |
 | 0052 | [Notizie nella pagina del titolo, movimenti anomali e risultati in arrivo](0052-notizie-nella-pagina-e-avvisi.md) | accettata, passo N.4 |
+| 0053 | [Tesi rotta: condizioni misurabili nel diario](0053-tesi-rotta.md) | accettata |

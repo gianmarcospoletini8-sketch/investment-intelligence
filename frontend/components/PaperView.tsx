@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import Chart, { AXIS, SERIES_1 } from "@/components/Plot";
 import { ErrorNote, Tile, Warnings } from "@/components/bits";
-import type { Journal, JournalDecision, Paper, PaperTrade } from "@/lib/api";
+import { ConditionsEditor, ConditionsStatus, conditionsFromRows, useConditionRows } from "@/components/ThesisConditions";
+import type { Journal, JournalDecision, Paper, PaperTrade, ThesisMetrics } from "@/lib/api";
 import { api } from "@/lib/api";
 import { dateTime, money, num, pct } from "@/lib/format";
 import { parseNumber } from "@/lib/operational";
@@ -245,13 +246,16 @@ export function JournalForm({
   ids,
   initial,
   checklistId,
+  metrics,
   onDone,
 }: {
   ids: string[];
   initial?: string;
   checklistId?: number | null;
+  metrics?: ThesisMetrics;
   onDone: () => void;
 }) {
+  const [rows, setRows] = useConditionRows();
   const [titolo, setTitolo] = useState(initial ?? ids[0] ?? "");
   const [azione, setAzione] = useState("non_compro");
   const [tesi, setTesi] = useState("");
@@ -275,7 +279,9 @@ export function JournalForm({
         checklist_id: checklistId ?? null,
         ordine_simulato_eur: azione === "compro" ? parseNumber(simulato) : null,
         vendi_simulato: azione === "vendo" && vendiSim,
+        condizioni: metrics && rows.length ? conditionsFromRows(rows, metrics) : null,
       });
+      setRows([]);
       setTesi("");
       setUscita("");
       setNota("");
@@ -330,6 +336,13 @@ export function JournalForm({
         Cosa ti farebbe cambiare idea (condizione di uscita o di ingresso)
         <textarea rows={2} value={uscita} onChange={(e) => setUscita(e.target.value)} />
       </label>
+      {metrics ? (
+        <div className="field">
+          Condizioni misurabili della tesi (facoltative): ogni notte si confrontano con la scheda del titolo e, se una
+          non regge piu&apos;, arriva un avviso su Telegram
+          <ConditionsEditor metrics={metrics} rows={rows} setRows={setRows} />
+        </div>
+      ) : null}
       <label className="field">
         Nota
         <input value={nota} onChange={(e) => setNota(e.target.value)} />
@@ -392,6 +405,7 @@ export function JournalList({ j, onChange }: { j: Journal; onChange: () => void 
           </div>
           {d.tesi ? <p style={{ margin: "6px 0" }}>{d.tesi}</p> : <p className="small muted">Nessuna tesi scritta.</p>}
           {d.uscita ? <p className="small">Cambio idea se: {d.uscita}</p> : null}
+          <ConditionsStatus id={d.id} conds={d.condizioni ?? []} metrics={j.metriche_tesi ?? {}} onChange={onChange} />
           {d.correzioni.length ? (
             <p className="small muted">Corretta il {d.correzioni.map((c) => dateTime(c.il)).join(", ")}.</p>
           ) : null}

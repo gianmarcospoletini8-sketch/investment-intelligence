@@ -58,6 +58,8 @@ class AlertKind(StrEnum):
     # Zainetto fiscale (ADR 0047)
     TAX_LOSS = "minusvalenza"
     CRASH = "crollo"
+    # Tesi rotta (ADR 0053)
+    THESIS = "tesi_rotta"
 
 
 KIND_ORDER = {k: i for i, k in enumerate(AlertKind)}
@@ -318,6 +320,25 @@ def crash_alert(index: str, drop: float, current: float, peak_day: date, plan: s
     )
 
 
+def thesis_alert(
+    entry_id: int, instrument: str, condition: str, value: str, threshold_key: str
+) -> Alert:
+    """Una condizione scritta nel diario non regge piu' (ADR 0053). Una volta per
+    condizione: se la correggi con una soglia diversa, la nuova avvisa di nuovo."""
+    key = f"tesi:{entry_id}:{threshold_key}"
+    return Alert(
+        kind=AlertKind.THESIS,
+        instrument=instrument,
+        key=key,
+        ref=key,
+        text=(
+            f"{instrument}: la tesi della decisione n. {entry_id} non regge piu'. "
+            f"Avevi scritto: {condition}; oggi: {value}. Rileggi la decisione nel diario."
+        ),
+        data={"decisione": entry_id, "condizione": condition, "valore": value},
+    )
+
+
 def select_new(
     alerts: Iterable[Alert],
     sent_refs: set[str],
@@ -355,6 +376,7 @@ TITLES = {
     AlertKind.EARNINGS: "Risultati in arrivo",
     AlertKind.TAX_LOSS: "Zainetto fiscale",
     AlertKind.CRASH: "Il tuo piano per i crolli",
+    AlertKind.THESIS: "Tesi rotte",
 }
 
 
