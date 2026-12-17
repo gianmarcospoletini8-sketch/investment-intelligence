@@ -60,6 +60,7 @@ from iip.analysis import (
     segments,
     sensitivity,
     tax,
+    today,
     ucits,
     weekly_report,
     why_moved,
@@ -653,6 +654,12 @@ def instrument_why_moved_explain(
         )
     except (BudgetExceededError, LookupError, ValueError) as exc:
         raise _ai_errors(exc) from exc
+
+
+@app.get("/api/v1/today")
+def today_view(session: SessionDep, settings: SettingsDep, wl: WatchlistDep) -> dict[str, Any]:
+    """Cosa e' cambiato da ieri: prezzi, schede, avvisi, notizie (ADR 0094)."""
+    return today.view(Repository(session), wl, settings, now())
 
 
 class AbsenceRequest(BaseModel):
