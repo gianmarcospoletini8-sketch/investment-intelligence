@@ -2385,6 +2385,23 @@ export interface EarningsSeason {
   nota: string;
 }
 
+/** Inflazione personale contro quella ufficiale (ADR 0079). */
+export interface PersonalInflation {
+  stato: "ok" | "solo_ufficiale" | "non_valutabile";
+  motivo?: string;
+  nota: string;
+  mese?: string;
+  ufficiale_12m?: number | null;
+  personale_12m?: number;
+  differenza_12m?: number | null;
+  cumulata_personale?: number | null;
+  cumulata_ufficiale?: number | null;
+  dal?: string | null;
+  capitoli?: { capitolo: string; nome: string; variazione_12m: number | null; peso: number; contributo: number | null }[];
+  serie?: { mese: string; personale: number; ufficiale: number }[];
+  pesi_senza_dati?: string[];
+}
+
 export interface Regimes {
   attuale: RegimeMonth | null;
   storico: RegimeMonth[];
@@ -2558,6 +2575,8 @@ export const api = {
   goalsPac: (body: Record<string, unknown>) =>
     call<PacResult>("/goals/pac", { method: "POST", body: JSON.stringify(body) }),
   yearEnd: () => call<YearEndReview>("/year-end"),
+  goalsInflation: (pesi: Record<string, number>) =>
+    call<PersonalInflation>("/goals/inflation", { method: "POST", body: JSON.stringify({ pesi }) }),
   goalsEmergency: (body: EmergencyRequest) =>
     call<EmergencyPlan>("/goals/emergency", { method: "POST", body: JSON.stringify(body) }),
   goalsSimulate: (body: Record<string, unknown>) =>
