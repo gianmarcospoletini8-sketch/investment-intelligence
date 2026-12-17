@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from iip.core.periods import Period, PeriodType
 from iip.core.provenance import Nature, Provenance, SourceTier, check_nature_against_tier
 from iip.core.units import Unit, UnitKind
+from iip.dal.adapters.sec_profile import CompanyProfile
 from iip.dal.adapters.sec_risks import RiskSection
 from iip.dal.contracts import ProviderInfo
 from iip.dal.models import (
@@ -38,6 +39,7 @@ from iip.db.schema import (
     AlertLogRow,
     BuyCheckRow,
     CalcRun,
+    CompanyProfileRow,
     CorporateActionRow,
     DataSource,
     DecisionSnapshotRow,
@@ -428,6 +430,35 @@ class Repository:
         if res.quarantined:
             out["scartati"] = self.quarantine(res.quarantined)
         return out
+
+    def add_profiles(self, items: Iterable[CompanyProfile]) -> int:
+        """Anagrafiche SEC (ADR 0073): una riga per societa' e giorno di scarico."""
+        rows = []
+        for c in items:
+            self._check_tier(c.source_id, Nature.OFFICIAL)
+            rows.append(
+                dict(
+                    subject=c.subject,
+                    name=c.name,
+                    sic=c.sic,
+                    sic_description=c.sic_description,
+                    source_id=c.source_id,
+                    nature=Nature.OFFICIAL.value,
+                    known_at=c.retrieved_at,
+                    retrieved_at=c.retrieved_at,
+                    retrieved_on=c.retrieved_at.date(),
+                )
+            )
+        return self._insert_new(CompanyProfileRow, rows)
+
+    def profiles(self, as_of: datetime) -> dict[str, CompanyProfileRow]:
+        """Per societa', l'anagrafica piu' recente nota entro ``as_of``."""
+        q = (
+            select(CompanyProfileRow)
+            .where(CompanyProfileRow.known_at <= as_of)
+            .order_by(CompanyProfileRow.retrieved_at)
+        )
+        return {r.subject: r for r in self.s.scalars(q)}
 
     def add_risk_section(self, sec: RiskSection) -> int:
         """Sezione dei rischi di un 10-K (ADR 0072); gia' salvata = ignorata."""

@@ -19,6 +19,7 @@ from iip.ai.llm import AnthropicStructured
 from iip.ai.news_ai import collect_news, submit_news
 from iip.analysis.alerts import run_alerts
 from iip.analysis.decision import run_decisions
+from iip.analysis.peers import ingest_profiles, profile_targets
 from iip.analysis.risks import ingest_risks
 from iip.analysis.risks import summarize as summarize_risks
 from iip.analysis.segments import ingest_segments
@@ -38,6 +39,7 @@ from iip.dal.adapters import (
     sec_edgar,
     sec_filings,
     sec_listings,
+    sec_profile,
     sec_risks,
     sec_segments,
     shiller,
@@ -303,6 +305,7 @@ def build_jobs(
         shiller.INFO,
     ]
     infos += [sec_filings.INFO, finnhub.INFO, yahoo_news.INFO, sec_segments.INFO, sec_risks.INFO]
+    infos += [sec_profile.INFO]
 
     def with_repo(
         fn: Callable[[Repository, date], dict[str, Any]],
@@ -536,6 +539,15 @@ def build_jobs(
             return out
 
         jobs.append(JobSpec("risks", Mode.LATEST, with_repo(risks_job)))
+
+        # Anagrafica SEC con il codice di settore SIC (ADR 0073), per i concorrenti
+        # automatici: solo le societa' che non ce l'hanno o l'hanno da oltre un anno.
+        profile_adapter = sec_profile.SecProfileAdapter(settings.sec_user_agent, clock=now)
+
+        def profiles_job(repo: Repository, day: date) -> dict[str, Any]:
+            return ingest_profiles(repo, profile_targets(repo, watchlist), profile_adapter, now)
+
+        jobs.append(JobSpec("profiles", Mode.LATEST, with_repo(profiles_job)))
 
     # Notizie per titolo (ADR 0035): comunicati SEC, Finnhub e Yahoo. Ogni fonte e' a se':
     # il job fallisce solo se nessuna risponde.
