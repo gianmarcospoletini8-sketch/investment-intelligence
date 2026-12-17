@@ -98,3 +98,4 @@
 | 0094 | [Pagina "Oggi"](0094-pagina-oggi.md) | accettata |
 | 0095 | [Confronto affiancato](0095-confronto-affiancato.md) | accettata |
 | 0096 | [Ricerca rapida](0096-ricerca-rapida.md) | accettata |
+| 0097 | [Più liste con etichette](0097-etichette-liste.md) | accettata |

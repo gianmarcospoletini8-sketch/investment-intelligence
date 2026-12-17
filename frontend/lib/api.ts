@@ -44,6 +44,13 @@ export interface GeneralItem {
   concorrenti: string[];
   isin?: string | null;
   simboli?: string[];
+  etichette?: string[];
+}
+
+export interface LabelGroup {
+  nome: string;
+  conteggio: number;
+  strumenti: string[];
 }
 
 export interface SearchHit extends GeneralItem {
@@ -2923,6 +2930,13 @@ export const api = {
   historicalUniverse: () => call<HistoricalUniverse>("/historical-universe"),
   instrumentInfo: (id: string) => call<GeneralItem>(`/instruments/${encodeURIComponent(id)}/info`),
   generalList: () => call<{ strumenti: GeneralItem[] }>("/general-list"),
+  labels: () => call<{ etichette: LabelGroup[]; strumenti: Record<string, string[]> }>("/labels"),
+  setLabels: (id: string, etichette: string[]) =>
+    call<{ id: string; etichette: string[] }>(`/labels/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ etichette }),
+    }),
   search: (text: string) => call<{ q: string; risultati: SearchHit[] }>(`/search${q({ q: text, limite: 8 })}`),
   addToWatchlist: (id: string) =>
     call<{ id: string }>("/watchlist/aggiunti", { method: "POST", body: JSON.stringify({ id }) }),

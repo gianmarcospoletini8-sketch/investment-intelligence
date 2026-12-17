@@ -388,6 +388,27 @@ def test_general_list_and_additions(
     assert client.get("/api/v1/search", params={"q": " "}).json()["risultati"] == []
     assert client.get("/api/v1/search", params={"q": "zzzz"}).json()["risultati"] == []
 
+    # etichette personali (ADR 0097)
+    r = client.put("/api/v1/labels/newco", json={"etichette": ["Da studiare", " dividendi "]})
+    assert r.status_code == 200 and r.json()["etichette"] == ["Da studiare", "dividendi"]
+    r = client.put("/api/v1/labels/EXMPL", json={"etichette": ["DIVIDENDI"]})
+    assert r.json()["etichette"] == ["dividendi"]
+    assert client.put("/api/v1/labels/ZZZ", json={"etichette": ["x"]}).status_code == 404
+    assert client.put("/api/v1/labels/EXMPL", json={"etichette": ["x" * 31]}).status_code == 422
+    tags = client.get("/api/v1/labels").json()
+    assert tags["etichette"][1] == {
+        "nome": "dividendi",
+        "conteggio": 2,
+        "strumenti": ["EXMPL", "NEWCO"],
+    }
+    rows = {r["id"]: r for r in client.get("/api/v1/general-list").json()["strumenti"]}
+    assert (
+        rows["NEWCO"]["etichette"] == ["Da studiare", "dividendi"]
+        and rows["VTI"]["etichette"] == []
+    )
+    client.put("/api/v1/labels/NEWCO", json={"etichette": []})
+    assert client.get("/api/v1/labels").json()["strumenti"] == {"EXMPL": ["dividendi"]}
+
     # pagina apribile anche fuori dalla watchlist (prezzi e bilanci dallo storico)
     info = client.get("/api/v1/instruments/NEWCO/info").json()
     assert info["nome"] == "New Co" and info["valutabile"] and not info["in_watchlist"]
