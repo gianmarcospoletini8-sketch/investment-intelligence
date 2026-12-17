@@ -12,6 +12,13 @@ function tokens(x: number): string {
   return x >= 1_000_000 ? `${(x / 1_000_000).toFixed(1)} M` : x >= 1000 ? `${(x / 1000).toFixed(0)} k` : String(x);
 }
 
+const QUALITY: Record<string, { text: string; color: string }> = {
+  approvato: { text: "approvato", color: "#2e7d32" },
+  primo: { text: "primo uso, nessun confronto", color: "#555" },
+  da_provare: { text: "da provare", color: "#e65100" },
+  bocciato: { text: "bocciato", color: "#c62828" },
+};
+
 const LEVEL: Record<string, { text: string; color: string }> = {
   ok: { text: "nel limite", color: "#2e7d32" },
   attenzione: { text: "oltre l'80% del limite", color: "#e65100" },
@@ -145,6 +152,54 @@ export default function ConsumoAi() {
                   )}
                 </>
               )}
+            </div>
+          )}
+          {d.qualita && (
+            <div className="card">
+              <h2>Controllo di qualità dei modelli</h2>
+              <p className="small muted">
+                Prima di usare un modello o un formato nuovo si confrontano i suoi testi con quelli del riferimento: testi
+                falliti, frasi tolte dal validatore dei numeri e voto della prova alla cieca. Un modello nuovo per i
+                commenti parte solo dopo una prova alla cieca superata.
+              </p>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Lavoro</th>
+                    <th>Modello (istruzioni)</th>
+                    <th>Esito</th>
+                    <th>Testi</th>
+                    <th>Frasi tolte</th>
+                    <th>Voto</th>
+                    <th>Riferimento</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {d.qualita.lavori.map((t) => (
+                    <tr key={t.lavoro}>
+                      <td>{t.nome}</td>
+                      <td>
+                        {t.modello} ({t.versione})
+                      </td>
+                      <td title={t.motivi.join("; ")}>
+                        <span style={{ color: QUALITY[t.esito].color }}>{QUALITY[t.esito].text}</span>
+                        <div className="small muted">{t.motivi.join("; ")}</div>
+                      </td>
+                      <td>{t.in_uso?.texts ?? 0}</td>
+                      <td>{t.in_uso?.removed_share == null ? "-" : pct(t.in_uso.removed_share, 0)}</td>
+                      <td>{t.in_uso?.avg_score == null ? "-" : t.in_uso.avg_score.toFixed(1)}</td>
+                      <td>
+                        {t.riferimento
+                          ? `${t.riferimento.model} (${t.riferimento.texts} testi${
+                              t.riferimento.removed_share == null ? "" : `, ${pct(t.riferimento.removed_share, 0)} tolte`
+                            })`
+                          : "-"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {d.qualita.commenti_nota && <p className="small">{d.qualita.commenti_nota}.</p>}
             </div>
           )}
           {d.riduzione && (

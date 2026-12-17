@@ -23,6 +23,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from iip.analysis.ai_quality import quality_alerts
 from iip.analysis.ai_usage import budget_alerts, month_review_alerts
 from iip.analysis.crash_plan import crash_alerts
 from iip.analysis.decision import value_change
@@ -182,6 +183,7 @@ def evaluate_alerts(
     out = _card_alerts(repo, wl, now) + correlation_alerts(_returns(repo, wl, as_of))
     if settings is not None:
         out += budget_alerts(repo, settings, now) + month_review_alerts(repo, settings, now)
+        out += quality_alerts(repo, settings, now)
     out += _safe_news_alerts(repo, wl, as_of, now)
     if settings is not None:
         out += _paper_alerts(repo, wl, as_of, settings)

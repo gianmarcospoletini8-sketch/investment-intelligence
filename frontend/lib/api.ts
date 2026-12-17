@@ -1113,6 +1113,32 @@ export interface AiMonthlyReview {
   advice: string[];
 }
 
+export interface AiPairStats {
+  model: string;
+  prompt_version: string;
+  texts: number;
+  production_texts: number;
+  failed_share: number;
+  removed_share: number | null;
+  avg_score: number | null;
+  rated: number;
+}
+
+export interface AiQuality {
+  lavori: {
+    lavoro: string;
+    nome: string;
+    modello: string;
+    versione: string;
+    esito: "approvato" | "bocciato" | "da_provare" | "primo";
+    motivi: string[];
+    in_uso: AiPairStats | null;
+    riferimento: AiPairStats | null;
+  }[];
+  commenti_modello: string;
+  commenti_nota: string;
+}
+
 export interface AiUsage {
   as_of: string;
   limite: {
@@ -1136,6 +1162,7 @@ export interface AiUsage {
     modelli: { lavoro: string; normale: string; ora: string }[];
   };
   mese_scorso?: AiMonthlyReview;
+  qualita?: AiQuality;
   soglia_avviso: number;
   regole: string[];
 }

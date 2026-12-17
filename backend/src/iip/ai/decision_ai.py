@@ -581,12 +581,15 @@ def submit_weekly(
             "motivo": f"commenti gia' inviati negli ultimi {spacing} giorni "
             f"(ogni {settings.ai_comment_every_days} giorni)",
         }
+    # controllo di qualita' (ADR 0059): un modello nuovo non approvato non parte da solo
+    from iip.analysis.ai_quality import comment_model  # noqa: PLC0415 - evita un ciclo
+
+    checked, quality_note = comment_model(repo, settings, t)
     spent = repo.ai_spend_since(month_start(t))
     budget = Decimal(str(settings.ai_monthly_budget_usd))
     model, reduced = routine_model(
-        settings.ai_model_routine, spent, settings.ai_monthly_budget_usd,
-        settings.ai_downgrade_share,
-    )  # fmt: skip
+        checked, spent, settings.ai_monthly_budget_usd, settings.ai_downgrade_share
+    )
     items: dict[str, Any] = {}
     skipped: list[str] = []
     reserved = Decimal(0)
@@ -631,6 +634,7 @@ def submit_weekly(
         "esclusi_per_limite": skipped,
         "modello": model,
         "modello_ridotto": reduced,
+        "nota_qualita": quality_note,
     }
 
 
@@ -746,7 +750,7 @@ def check_trial_budget(
     return worst
 
 
-def _removed(validation: dict[str, Any]) -> tuple[int, int, int]:
+def removed_counts(validation: dict[str, Any]) -> tuple[int, int, int]:
     """(frasi controllate, frasi tolte, errori di natura) del primo tentativo."""
     first = validation.get("first") or {}
     violations = first.get("violations") or []
@@ -815,7 +819,7 @@ def trial_metrics(rows: list[AiCommentRow], ratings: dict[int, Any]) -> list[dic
         scores = [ratings[r.id].score for r in rs if r.id in ratings]
         checked = removed = nature = 0
         for r in rs:
-            c, rm, na = _removed(r.validation)
+            c, rm, na = removed_counts(r.validation)
             checked, removed, nature = checked + c, removed + rm, nature + na
         n = len(rs)
         cost = sum((r.cost_usd for r in rs), Decimal(0))
