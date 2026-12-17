@@ -102,3 +102,4 @@
 | 0098 | [Note sul grafico](0098-note-sul-grafico.md) | accettata |
 | 0099 | [Guida al primo avvio](0099-guida-primo-avvio.md) | accettata |
 | 0120 | [Versione inglese (prima parte)](0120-versione-inglese.md) | accettata |
+| 0121 | [Import dal broker](0121-import-dal-broker.md) | accettata |

@@ -65,6 +65,38 @@ export interface FirstRun {
   mancano_obbligatori: string[];
 }
 
+export interface BrokerPosition {
+  chiave: string;
+  id: string | null;
+  isin: string | null;
+  ticker: string | null;
+  nome: string | null;
+  valuta: string;
+  quantita: number;
+  costo_medio: number | null;
+  costo_totale: number;
+  realizzato: number;
+  operazioni: number;
+  prima: string;
+  ultima: string;
+  aperta: boolean;
+  avvisi: string[];
+  prezzo_attuale: number | null;
+  prezzo_al: string | null;
+  valore: number | null;
+  non_realizzato: number | null;
+}
+
+export interface BrokerImport {
+  formato: string;
+  operazioni: number;
+  scartate: { riga: number | null; motivo: string }[];
+  posizioni: BrokerPosition[];
+  non_riconosciute: string[];
+  specifica: Record<string, unknown> | null;
+  nota: string;
+}
+
 export interface ChartNote {
   id: string;
   data: string;
@@ -2957,6 +2989,8 @@ export const api = {
   instrumentInfo: (id: string) => call<GeneralItem>(`/instruments/${encodeURIComponent(id)}/info`),
   generalList: () => call<{ strumenti: GeneralItem[] }>("/general-list"),
   firstRun: () => call<FirstRun>("/first-run"),
+  brokerImport: (testo: string) =>
+    call<BrokerImport>("/broker-import", { method: "POST", body: JSON.stringify({ testo }) }),
   chartNotes: (id: string) =>
     call<{ id: string; note: ChartNote[] }>(`/instruments/${encodeURIComponent(id)}/chart-notes`),
   addChartNote: (id: string, note: { data: string; testo: string; prezzo?: number | null }) =>
