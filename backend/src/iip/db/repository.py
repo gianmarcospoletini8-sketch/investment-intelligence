@@ -758,6 +758,32 @@ class Repository:
         )
         return Decimal(a or 0) + Decimal(c or 0) + Decimal(n or 0)
 
+    def ai_usage_rows(self, start: datetime) -> list[dict[str, Any]]:
+        """Tutte le chiamate all'API di Claude da ``start``, in una forma sola (ADR 0056):
+        momento, funzione, modello, modo, token e costo."""
+        out: list[dict[str, Any]] = []
+        for a in self.s.scalars(select(AiAnalysisRow).where(AiAnalysisRow.created_at >= start)):
+            out.append({
+                "created_at": a.created_at, "feature": "analisi", "model": a.model,
+                "mode": "subito", "input_tokens": a.input_tokens,
+                "output_tokens": a.output_tokens, "cost_usd": a.cost_usd,
+            })  # fmt: skip
+        for c in self.s.scalars(select(AiCommentRow).where(AiCommentRow.created_at >= start)):
+            out.append({
+                "created_at": c.created_at, "feature": c.kind, "model": c.model, "mode": c.mode,
+                "input_tokens": c.input_tokens, "output_tokens": c.output_tokens,
+                "cache_read_tokens": c.cache_read_tokens,
+                "cache_write_tokens": c.cache_write_tokens, "cost_usd": c.cost_usd,
+            })  # fmt: skip
+        for n in self.s.scalars(select(NewsLabelRow).where(NewsLabelRow.created_at >= start)):
+            out.append({
+                "created_at": n.created_at, "feature": "notizie", "model": n.model,
+                "mode": n.mode, "input_tokens": n.input_tokens,
+                "output_tokens": n.output_tokens, "cache_read_tokens": n.cache_read_tokens,
+                "cache_write_tokens": n.cache_write_tokens, "cost_usd": n.cost_usd,
+            })  # fmt: skip
+        return sorted(out, key=lambda r: r["created_at"])
+
     def ai_spend_by_kind(self, start: datetime) -> dict[str, Decimal]:
         q = (
             select(AiCommentRow.kind, func.sum(AiCommentRow.cost_usd))

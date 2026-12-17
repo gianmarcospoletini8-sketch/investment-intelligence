@@ -1,0 +1,69 @@
+"""Consumo AI sul database (ADR 0056): righe dalle tabelle dei testi, limite e avviso."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+
+import pytest
+
+from iip.analysis.ai_usage import budget_alerts, usage_view
+from iip.config import Settings
+from iip.db.repository import Repository
+from iip.db.schema import AiCommentRow
+from tests.integration.conftest import URL  # noqa: F401
+
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.skipif(not URL, reason="IIP_TEST_DATABASE_URL non impostata"),
+]
+
+NOW = datetime(2026, 12, 15, 12, tzinfo=UTC)
+
+
+def _comment(repo: Repository, t: datetime, kind: str, model: str, mode: str, cost: str) -> None:
+    repo.save_ai_comment(
+        AiCommentRow(
+            created_at=t,
+            kind=kind,
+            instrument="REPORT",
+            snapshot_id=None,
+            fingerprint="x" * 64,
+            model=model,
+            effort="low",
+            prompt_version="1",
+            mode=mode,
+            status="validated",
+            evidence_pack={},
+            output={},
+            validation={},
+            input_tokens=1000,
+            output_tokens=200,
+            cache_read_tokens=3000,
+            cache_write_tokens=0,
+            cost_usd=Decimal(cost),
+        )  # fmt: skip
+    )
+
+
+def test_usage_view_and_budget_alert(repo: Repository) -> None:
+    _comment(repo, NOW - timedelta(days=2), "commento", "claude-sonnet-5-5", "blocco", "4.00")
+    _comment(repo, NOW - timedelta(days=1), "report", "claude-sonnet-5-5", "blocco", "2.00")
+    _comment(repo, NOW - timedelta(days=1), "avvocato", "claude-opus-5-5", "subito", "7.00")
+    _comment(repo, NOW - timedelta(days=40), "commento", "claude-sonnet-5-5", "blocco", "1.00")
+    settings = Settings(database_url="postgresql://x", ai_monthly_budget_usd=16.0)
+
+    out = usage_view(repo, settings, NOW)
+    assert out["limite"]["spent_usd"] == pytest.approx(13.0)
+    assert out["limite"]["level"] == "attenzione"  # 81%
+    feats = {b["key"]: b for b in out["mese"]["per_funzione"]}
+    assert set(feats) == {"commento", "report", "avvocato"}
+    assert feats["avvocato"]["label"] == "Avvocato del diavolo"
+    assert out["mese"]["per_funzione"][0]["key"] == "avvocato"  # il piu' costoso prima
+    assert out["mese"]["totale"]["cache_share"] == pytest.approx(0.75)
+    assert [m["key"] for m in out["per_mese"]] == ["2026-11", "2026-12"]
+
+    alerts = budget_alerts(repo, settings, NOW)
+    assert len(alerts) == 1 and alerts[0].key == "consumo_ai:2026-12"
+    roomy = settings.model_copy(update={"ai_monthly_budget_usd": 50.0})
+    assert budget_alerts(repo, roomy, NOW) == []

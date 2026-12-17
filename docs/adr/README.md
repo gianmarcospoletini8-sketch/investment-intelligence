@@ -56,3 +56,4 @@
 | 0052 | [Notizie nella pagina del titolo, movimenti anomali e risultati in arrivo](0052-notizie-nella-pagina-e-avvisi.md) | accettata, passo N.4 |
 | 0053 | [Tesi rotta: condizioni misurabili nel diario](0053-tesi-rotta.md) | accettata |
 | 0054 | [Errori ricorrenti dal diario](0054-errori-ricorrenti.md) | accettata |
+| 0056 | [Consumo AI: pagina e avviso all'80% del limite](0056-consumo-ai.md) | accettata |

@@ -1076,6 +1076,41 @@ export interface JournalPatterns {
   avvertenza: string;
 }
 
+// --- consumo AI (ADR 0056) ---
+export interface AiUsageBucket {
+  key: string;
+  label: string;
+  calls: number;
+  input_tokens: number;
+  output_tokens: number;
+  cache_read_tokens: number;
+  cache_write_tokens: number;
+  batch_calls: number;
+  cost_usd: number;
+  cost_per_call_usd: number | null;
+  cache_share: number | null;
+  batch_share: number | null;
+}
+
+export interface AiUsage {
+  as_of: string;
+  limite: {
+    budget_usd: number;
+    spent_usd: number;
+    share: number | null;
+    projected_usd: number;
+    projected_share: number | null;
+    level: "ok" | "attenzione" | "superato";
+    days_elapsed: number;
+    days_in_month: number;
+  };
+  mese: { totale: AiUsageBucket; per_funzione: AiUsageBucket[]; per_modello: AiUsageBucket[] };
+  per_mese: AiUsageBucket[];
+  modelli: { abituale: string; approfondito: string; notizie: string };
+  soglia_avviso: number;
+  regole: string[];
+}
+
 export interface JournalRequest {
   titolo: string;
   azione: string;
@@ -1976,6 +2011,7 @@ export const api = {
     call<{ id: number }>("/paper/orders", { method: "POST", body: JSON.stringify(body) }),
   paperCancel: (id: number) => call<{ id: number }>(`/paper/orders/${id}/cancel`, { method: "POST" }),
   journal: () => call<Journal>("/journal"),
+  aiUsage: () => call<AiUsage>("/ai/usage"),
   journalPatterns: () => call<JournalPatterns>("/journal/patterns"),
   journalAdd: (body: JournalRequest) =>
     call<{ id: number; ordine_simulato: number | null }>("/journal", { method: "POST", body: JSON.stringify(body) }),
