@@ -107,6 +107,7 @@ from iip.dal.historical_universe import (
 )
 from iip.db.repository import Repository
 from iip.db.schema import AiAnalysisRow, AiRatingRow, CalcRun
+from iip.engines import search as search_engine
 from iip.engines.backtest.study import StudySpec
 from iip.engines.decision.operational import Answers
 from iip.engines.goals.emergency import EmergencyInput
@@ -423,6 +424,8 @@ def _general_rows(
                 "nota": None,
                 "valutabile": w["valutabile"],
                 "concorrenti": w["peers"],
+                "isin": item.isin,
+                "simboli": sorted(set(item.sources.values())),
             }
         )
     for st in sorted(stocks, key=lambda x: x.id):
@@ -449,6 +452,8 @@ def _general_rows(
                 "stato": st.status,
                 "valutabile": st.cik is not None,
                 "concorrenti": [],
+                "isin": None,
+                "simboli": sorted(set(st.sources.values())),
             }
         )
     for e in etfs:
@@ -473,6 +478,8 @@ def _general_rows(
                 "nota": None if e.id in with_prices else "prezzi non ancora scaricati",
                 "valutabile": False,
                 "concorrenti": [],
+                "isin": None,
+                "simboli": [],
             }
         )
     return rows
@@ -487,6 +494,24 @@ def general_list(session: SessionDep, settings: SettingsDep, wl: WatchlistDep) -
     se c'e', la pagina dello strumento si puo' aprire anche fuori dalla watchlist."""
     last = Repository(session).last_bar_dates()
     return {"strumenti": _general_rows(session, settings, wl, last.get)}
+
+
+@app.get("/api/v1/search")
+def quick_search(
+    session: SessionDep,
+    settings: SettingsDep,
+    wl: WatchlistDep,
+    q: Annotated[str, Query(max_length=60)] = "",
+    limite: Annotated[int, Query(ge=1, le=50)] = search_engine.MAX_RESULTS,
+) -> dict[str, Any]:
+    """Ricerca rapida per nome, ticker o ISIN tra tutti gli strumenti noti (ADR 0096): la
+    watchlist e l'universo storico. Ogni risultato ha 'dati_al' (se c'e', la pagina dello
+    strumento si apre) e 'punteggio' (0 = ticker o ISIN identico)."""
+    if not search_engine.normalize(q):
+        return {"q": q, "risultati": []}
+    last = Repository(session).last_bar_dates()
+    rows = _general_rows(session, settings, wl, last.get)
+    return {"q": q, "risultati": search_engine.search(q, rows, limite)}
 
 
 @app.get("/api/v1/instruments/{instrument}/info")
