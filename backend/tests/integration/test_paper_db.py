@@ -153,3 +153,41 @@ def test_journal_reviews_and_alerts(market: Repository) -> None:
     res = run_alerts(market, WL, END, lambda: END, save=False, settings=low)
     kinds = {a["kind"] for a in res["nuovi"]}
     assert {"revisione", "rischio"} <= kinds, res["nuovi"]
+
+
+def test_thesis_conditions_and_alert(market: Repository, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tesi rotta (ADR 0053): condizioni salvate, correzioni e avviso una volta sola."""
+    card = {"id": "AAA", "upside_to_base": 0.10, "quality": {"score": 70.0},
+            "facts": {"roic": 0.15, "wacc": 0.09}, "prezzo_quotazione": 120.0}  # fmt: skip
+    monkeypatch.setattr(paper, "latest_cards", lambda repo, as_of=None: {"schede": [card]})
+    conds = [
+        {"metric": "rialzo_base", "op": "min", "threshold": 0.20},
+        {"metric": "qualita", "op": "min", "threshold": 60},
+        {"metric": "debito_netto_ebitda", "op": "max", "threshold": 3},
+    ]
+    out = paper.add_decision(market, WL, "AAA", "compro", lambda: _at(date(2025, 6, 2)),
+                             thesis="Tesi", conditions=conds)  # fmt: skip
+    with pytest.raises(ValueError):
+        paper.add_decision(market, WL, "AAA", "compro", lambda: END,
+                           conditions=[{"metric": "boh", "op": "min", "threshold": 1}])  # fmt: skip
+
+    view = paper.journal_view(market, WL, END, SETTINGS)
+    d = next(x for x in view["decisioni"] if x["id"] == out["id"])
+    assert [c["status"] for c in d["condizioni"]] == ["rotta", "regge", "non_misurabile"]
+    assert "rialzo_base" in view["metriche_tesi"]
+
+    res = run_alerts(market, WL, END, lambda: END, save=True, settings=SETTINGS)
+    thesis = [a for a in res["nuovi"] if a["kind"] == "tesi_rotta"]
+    assert len(thesis) == 1 and "almeno 20.0%" in thesis[0]["text"], thesis
+    again = run_alerts(market, WL, END, lambda: END, save=True, settings=SETTINGS)
+    assert not [a for a in again["nuovi"] if a["kind"] == "tesi_rotta"]
+
+    # correzione: soglia piu' bassa, la tesi regge di nuovo; lista vuota = condizioni tolte
+    paper.add_correction(market, out["id"], lambda: END, conditions=conds[1:] + [
+        {"metric": "rialzo_base", "op": "min", "threshold": 0.05}])  # fmt: skip
+    d = next(x for x in paper.journal_view(market, WL, END, SETTINGS)["decisioni"])
+    assert all(c["status"] != "rotta" for c in d["condizioni"])
+    paper.add_correction(market, out["id"], lambda: END, conditions=[])
+    d = next(x for x in paper.journal_view(market, WL, END, SETTINGS)["decisioni"])
+    assert d["condizioni"] == []
+    assert not paper.broken_theses(market, END)

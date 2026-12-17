@@ -1028,13 +1028,30 @@ export interface JournalDecision {
   nota: string;
   correzioni: { il: string; tesi: string; uscita: string; nota: string }[];
   revisioni: JournalReview[];
+  condizioni: ThesisResult[];
 }
+
+// --- tesi rotta (ADR 0053) ---
+export interface ThesisCondition {
+  metric: string;
+  op: "min" | "max";
+  threshold: number; // percentuali come frazioni: 0.20 = 20%
+}
+
+export interface ThesisResult extends ThesisCondition {
+  text: string;
+  value: number | null;
+  status: "regge" | "rotta" | "non_misurabile";
+}
+
+export type ThesisMetrics = Record<string, { etichetta: string; percentuale: boolean }>;
 
 export interface Journal {
   as_of: string;
   decisioni: JournalDecision[];
   da_rivedere: { id: number; titolo: string; mesi: number }[];
   benchmark_pesi: Record<string, number>;
+  metriche_tesi: ThesisMetrics;
   avvertenza: string;
 }
 
@@ -1047,6 +1064,7 @@ export interface JournalRequest {
   checklist_id?: number | null;
   ordine_simulato_eur?: number | null;
   vendi_simulato?: boolean;
+  condizioni?: ThesisCondition[] | null;
 }
 
 // --- avvisi (Fase 5.3, ADR 0027) ---
@@ -1941,7 +1959,10 @@ export const api = {
     call<{ id: number; ordine_simulato: number | null }>("/journal", { method: "POST", body: JSON.stringify(body) }),
   journalReview: (id: number, mesi: number, nota: string) =>
     call<{ id: number }>(`/journal/${id}/review`, { method: "POST", body: JSON.stringify({ mesi, nota }) }),
-  journalCorrection: (id: number, body: { tesi?: string; uscita?: string; nota: string }) =>
+  journalCorrection: (
+    id: number,
+    body: { tesi?: string; uscita?: string; nota: string; condizioni?: ThesisCondition[] | null },
+  ) =>
     call<{ id: number }>(`/journal/${id}/correction`, { method: "POST", body: JSON.stringify(body) }),
   alerts: (giorni = 30) => call<Alerts>(`/alerts${q({ giorni })}`),
   operational: (asOf?: string) => call<Operational>(`/operational${q({ as_of: asOf })}`),

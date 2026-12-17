@@ -940,6 +940,8 @@ class JournalRequest(BaseModel):
     checklist_id: int | None = None
     ordine_simulato_eur: float | None = None  # con "compro": anche l'acquisto simulato
     vendi_simulato: bool = False  # con "vendo": vende tutto nel simulato
+    # condizioni misurabili della tesi (ADR 0053): [{"metric", "op", "threshold"}]
+    condizioni: list[dict[str, Any]] | None = None
 
 
 @app.post("/api/v1/journal")
@@ -948,8 +950,9 @@ def journal_add(req: JournalRequest, session: SessionDep, wl: WatchlistDep) -> d
         return paper.add_decision(
             Repository(session), wl, req.titolo, req.azione, now, req.tesi, req.uscita,
             req.nota, req.checklist_id, req.ordine_simulato_eur, req.vendi_simulato,
+            req.condizioni,
         )  # fmt: skip
-    except ValueError as exc:
+    except (ValueError, ValidationError) as exc:
         raise HTTPException(422, str(exc)) from exc
 
 
@@ -970,6 +973,7 @@ class CorrectionRequest(BaseModel):
     tesi: str | None = None
     uscita: str | None = None
     nota: str = ""
+    condizioni: list[dict[str, Any]] | None = None  # None = non cambiate, [] = tolte
 
 
 @app.post("/api/v1/journal/{entry_id}/correction")
@@ -978,9 +982,9 @@ def journal_correction(
 ) -> dict[str, Any]:
     try:
         rid = paper.add_correction(
-            Repository(session), entry_id, now, req.tesi, req.uscita, req.nota
+            Repository(session), entry_id, now, req.tesi, req.uscita, req.nota, req.condizioni
         )
-    except ValueError as exc:
+    except (ValueError, ValidationError) as exc:
         raise HTTPException(422, str(exc)) from exc
     return {"id": rid}
 

@@ -261,6 +261,8 @@ class JournalEntryRow(Base):
     thesis: Mapped[str] = mapped_column(Text, default="")
     exit_condition: Mapped[str] = mapped_column(Text, default="")
     note: Mapped[str] = mapped_column(Text, default="")
+    # condizioni misurabili della tesi (ADR 0053): [{"metric", "op", "threshold"}]
+    conditions: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
 
 
 class AiBatchRow(Base):
