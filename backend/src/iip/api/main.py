@@ -42,6 +42,7 @@ from iip.analysis import (
     first_run,
     goals,
     inflation,
+    insider,
     liquidity,
     news,
     news_impact,
@@ -736,6 +737,22 @@ def instrument_seasonality(
         raise HTTPException(404, str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+
+
+@app.get("/api/v1/instruments/{instrument}/insider")
+def instrument_insider(
+    instrument: str,
+    session: SessionDep,
+    wl: BrowseDep,
+    as_of: AsOf = None,
+    mesi: Annotated[int, Query(ge=1, le=36)] = 12,
+) -> dict[str, Any]:
+    """Operazioni degli insider (ADR 0125): acquisti e vendite sul mercato, grappoli di
+    acquisti, ultime operazioni."""
+    try:
+        return insider.view(Repository(session), wl, instrument, _as_of(as_of), mesi)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
 
 
 @app.get("/api/v1/instruments/{instrument}/red-flags")

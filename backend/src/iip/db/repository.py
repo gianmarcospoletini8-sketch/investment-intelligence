@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session, aliased
 from iip.core.periods import Period, PeriodType
 from iip.core.provenance import Nature, Provenance, SourceTier, check_nature_against_tier
 from iip.core.units import Unit, UnitKind
+from iip.dal.adapters.sec_insider import InsiderTrade
 from iip.dal.adapters.sec_pay import PayResult
 from iip.dal.adapters.sec_profile import CompanyProfile
 from iip.dal.adapters.sec_risks import RiskSection
@@ -47,6 +48,8 @@ from iip.db.schema import (
     EarningsDateRow,
     EntryTargetRow,
     FactRow,
+    InsiderQuarterRow,
+    InsiderTradeRow,
     JournalEntryRow,
     ListingEventRow,
     NewsItemRow,
@@ -539,6 +542,37 @@ class Repository:
             select(PayFactRow)
             .where(PayFactRow.subject == subject, PayFactRow.known_at <= as_of)
             .order_by(PayFactRow.known_at, PayFactRow.id)
+        )
+        return list(self.s.scalars(q))
+
+    def add_insider(
+        self, year: int, quarter: int, ciks: int, trades: list[InsiderTrade], at: datetime
+    ) -> int:
+        """Operazioni insider di un trimestre (ADR 0125); restituisce quante sono nuove."""
+        self._check_tier("sec_insider", Nature.OFFICIAL)
+        rows = [{**t.model_dump(), "source_id": "sec_insider"} for t in trades if t.row_key]
+        added = self._insert_new(InsiderTradeRow, rows)
+        self.s.add(
+            InsiderQuarterRow(
+                year=year, quarter=quarter, ciks=ciks, trades=len(rows), retrieved_at=at
+            )
+        )
+        return added
+
+    def insider_quarters(self) -> set[tuple[int, int]]:
+        return {(r.year, r.quarter) for r in self.s.scalars(select(InsiderQuarterRow))}
+
+    def insider_trades(
+        self, issuer_cik: str, since: date, as_of: datetime
+    ) -> list[InsiderTradeRow]:
+        q = (
+            select(InsiderTradeRow)
+            .where(
+                InsiderTradeRow.issuer_cik == issuer_cik,
+                InsiderTradeRow.trans_date >= since,
+                InsiderTradeRow.known_at <= as_of,
+            )
+            .order_by(InsiderTradeRow.trans_date.desc(), InsiderTradeRow.id)
         )
         return list(self.s.scalars(q))
 

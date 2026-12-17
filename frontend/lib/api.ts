@@ -182,6 +182,43 @@ export interface Seasonality {
   nota: string;
 }
 
+export interface InsiderSide {
+  operazioni: number;
+  insider: number;
+  azioni: number;
+  controvalore: number;
+  senza_prezzo: number;
+}
+
+export interface InsiderData {
+  instrument: string;
+  dal: string;
+  mesi: number;
+  acquisti: InsiderSide;
+  vendite: InsiderSide;
+  saldo_controvalore: number;
+  altre_operazioni: Record<string, number>;
+  grappoli: { dal: string; al: string; insider: string[] }[];
+  verdetto: string;
+  ultime: {
+    data: string;
+    depositato: string;
+    code: string;
+    acquired: boolean;
+    owner_name: string;
+    relationship: string;
+    title: string;
+    shares: number | null;
+    price: number | null;
+    controvalore: number | null;
+    owned_after: number | null;
+    direct: boolean;
+    form: string;
+  }[];
+  trimestri_letti: string[];
+  nota: string;
+}
+
 export interface ChartNote {
   id: string;
   data: string;
@@ -3042,6 +3079,8 @@ export const api = {
     call<EarningsQuality>(`/instruments/${encodeURIComponent(id)}/earnings-quality${q({ as_of: asOf })}`),
   seasonality: (id: string, asOf?: string) =>
     call<Seasonality>(`/instruments/${encodeURIComponent(id)}/seasonality${q({ as_of: asOf })}`),
+  insider: (id: string, asOf?: string) =>
+    call<InsiderData>(`/instruments/${encodeURIComponent(id)}/insider${q({ as_of: asOf })}`),
   redFlags: (id: string, asOf?: string) =>
     call<RedFlagsData>(`/instruments/${encodeURIComponent(id)}/red-flags${q({ as_of: asOf })}`),
   liquidity: (id: string, importoEur?: number, asOf?: string) =>

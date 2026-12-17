@@ -23,6 +23,7 @@ from iip.analysis.breadth import current_members as breadth_members
 from iip.analysis.calibration import load_historical_plan
 from iip.analysis.decision import run_decisions
 from iip.analysis.earnings_season import run as run_earnings_season
+from iip.analysis.insider import ingest_insider
 from iip.analysis.pay import ingest_pay
 from iip.analysis.peers import ingest_profiles, profile_targets
 from iip.analysis.risks import ingest_risks
@@ -46,6 +47,7 @@ from iip.dal.adapters import (
     sec_edgar,
     sec_filings,
     sec_frames,
+    sec_insider,
     sec_listings,
     sec_pay,
     sec_profile,
@@ -355,7 +357,7 @@ def build_jobs(
         shiller.INFO,
     ]
     infos += [sec_filings.INFO, finnhub.INFO, yahoo_news.INFO, sec_segments.INFO, sec_risks.INFO]
-    infos += [sec_profile.INFO, sec_pay.INFO, sec_frames.INFO, ecb_hicp.INFO]
+    infos += [sec_profile.INFO, sec_pay.INFO, sec_frames.INFO, ecb_hicp.INFO, sec_insider.INFO]
 
     def with_repo(
         fn: Callable[[Repository, date], dict[str, Any]],
@@ -659,6 +661,15 @@ def build_jobs(
             return ingest_pay(repo, watchlist, pay_adapter, now)
 
         jobs.append(JobSpec("pay", Mode.LATEST, with_repo(pay_job)))
+
+        # Insider (ADR 0125): data set trimestrali SEC dei moduli 4 e 5, al massimo due
+        # trimestri per sera finche' non ci sono gli ultimi otto.
+        insider_adapter = sec_insider.SecInsiderAdapter(settings.sec_user_agent, clock=now)
+
+        def insider_job(repo: Repository, day: date) -> dict[str, Any]:
+            return ingest_insider(repo, watchlist, insider_adapter, now)
+
+        jobs.append(JobSpec("insider", Mode.LATEST, with_repo(insider_job)))
 
         # Stagione delle trimestrali (ADR 0090): "frames" SEC, una richiesta per voce e
         # trimestre per tutte le societa'; ogni sera solo gli ultimi due trimestri.
