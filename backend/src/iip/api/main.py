@@ -24,6 +24,7 @@ from iip.ai.analyst import BudgetExceededError, month_start, run_analysis
 from iip.ai.client import AnthropicClient, LlmClient
 from iip.ai.llm import AnthropicStructured, StructuredClient
 from iip.analysis import (
+    absence,
     ai_numbers,
     ai_usage,
     alerts,
@@ -649,6 +650,40 @@ def instrument_why_moved_explain(
         )
     except (BudgetExceededError, LookupError, ValueError) as exc:
         raise _ai_errors(exc) from exc
+
+
+class AbsenceRequest(BaseModel):
+    dal: datetime
+
+
+@app.get("/api/v1/absence")
+def absence_view(
+    dal: datetime, session: SessionDep, settings: SettingsDep, wl: WatchlistDep
+) -> dict[str, Any]:
+    """Cosa e' cambiato dalla tua ultima visita (ADR 0083)."""
+    try:
+        return absence.view(Repository(session), wl, settings, _aware(dal), now())
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.post("/api/v1/absence/explain")
+def absence_explain(
+    body: AbsenceRequest,
+    session: SessionDep,
+    settings: SettingsDep,
+    wl: WatchlistDep,
+    llm: StructuredDep,
+) -> dict[str, Any]:
+    """Poche frasi di Claude Haiku su cosa e' cambiato (ADR 0083)."""
+    try:
+        return absence.explain(Repository(session), llm, wl, settings, _aware(body.dal), now)
+    except (BudgetExceededError, LookupError, ValueError) as exc:
+        raise _ai_errors(exc) from exc
+
+
+def _aware(t: datetime) -> datetime:
+    return t if t.tzinfo else t.replace(tzinfo=UTC)
 
 
 @app.get("/api/v1/instruments/{instrument}/segments")

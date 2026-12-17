@@ -2466,6 +2466,38 @@ export interface WhyMovedText {
   nota?: string | null;
 }
 
+/** Cosa mi sono perso (ADR 0083). */
+export interface Absence {
+  stato: "ok" | "breve";
+  dal: string;
+  giorni: number;
+  mercato: { indice: string; movimento: number | null }[];
+  posizioni: { titolo: string; movimento: number | null; giudizio: string | null }[];
+  giudizi_cambiati: {
+    titolo: string;
+    prima: string;
+    zona_prima: string | null;
+    ora: string;
+    zona_ora: string | null;
+    in_portafoglio: boolean;
+  }[];
+  nuove_schede: string[];
+  movimenti_maggiori: { titolo: string; movimento: number }[];
+  titoli_oltre_5: number;
+  avvisi_per_tipo: Record<string, number>;
+  avvisi: { tipo: string; titolo: string; testo: string; quando: string }[];
+  avvisi_totali: number;
+  niente_di_nuovo: boolean;
+  nota: string;
+}
+
+export interface AbsenceText {
+  testo: string | null;
+  riusato: boolean;
+  costo_usd: number;
+  nota?: string | null;
+}
+
 export interface Regimes {
   attuale: RegimeMonth | null;
   storico: RegimeMonth[];
@@ -2688,6 +2720,9 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ giorni }),
     }),
+  absence: (dal: string) => call<Absence>(`/absence${q({ dal })}`),
+  absenceExplain: (dal: string) =>
+    call<AbsenceText>(`/absence/explain`, { method: "POST", body: JSON.stringify({ dal }) }),
   segments: (id: string, asOf?: string) =>
     call<SegmentsData>(`/instruments/${encodeURIComponent(id)}/segments${q({ as_of: asOf })}`),
   redFlags: (id: string, asOf?: string) =>
