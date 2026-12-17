@@ -42,9 +42,11 @@ from iip.analysis import (
     pay,
     peers,
     portfolio,
+    recession,
     red_flags,
     regimes,
     reports,
+    risk_premium,
     risks,
     scenario,
     segments,
@@ -1652,6 +1654,20 @@ def market_regimes(session: SessionDep, wl: WatchlistDep) -> dict[str, Any]:
 def market_breadth(session: SessionDep) -> dict[str, Any]:
     """Salute del mercato: partecipazione dei titoli dell'S&P 500 (ADR 0075), ultimo calcolo."""
     return breadth.view(Repository(session))
+
+
+@app.get("/api/v1/risk-premium")
+def market_risk_premium(
+    session: SessionDep, wl: WatchlistDep, as_of: AsOf = None
+) -> dict[str, Any]:
+    """Premio al rischio implicito dell'S&P 500 (ADR 0076)."""
+    return risk_premium.view(Repository(session), wl, _as_of(as_of))
+
+
+@app.get("/api/v1/recession-probability")
+def recession_probability(session: SessionDep, as_of: AsOf = None) -> dict[str, Any]:
+    """Probabilita' di recessione USA a 12 mesi dalla curva dei tassi (ADR 0077)."""
+    return recession.view(Repository(session), _as_of(as_of))
 
 
 # --- fiscalita' italiana (ADR 0039) -------------------------------------------------------

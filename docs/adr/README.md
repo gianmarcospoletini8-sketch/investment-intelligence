@@ -76,3 +76,5 @@
 | 0073 | [Concorrenti automatici](0073-concorrenti-automatici.md) | accettata |
 | 0074 | [Compensi contro risultati](0074-compensi-contro-risultati.md) | accettata |
 | 0075 | [Salute del mercato](0075-salute-del-mercato.md) | accettata |
+| 0076 | [Premio al rischio implicito](0076-premio-al-rischio-implicito.md) | accettata |
+| 0077 | [Probabilità di recessione](0077-probabilita-di-recessione.md) | accettata |

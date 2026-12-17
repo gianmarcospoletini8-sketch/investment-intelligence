@@ -2323,6 +2323,46 @@ export interface MarketBreadth {
   calcolata_il?: string | null;
 }
 
+/** Premio al rischio implicito dell'S&P 500 (ADR 0076). */
+export interface RiskPremium {
+  stato: "basso" | "nella_media" | "alto" | "non_valutabile";
+  motivo?: string;
+  nota: string;
+  regole: string;
+  giorno?: string;
+  cape_mese?: string;
+  cape_oggi?: number;
+  cape_portato_a_oggi?: boolean;
+  rendimento_atteso_reale?: number;
+  tasso_reale_10a?: number | null;
+  tasso_nominale_10a?: number | null;
+  premio?: number;
+  premio_nominale?: number | null;
+  percentile_storico?: number | null;
+  media_storica?: number | null;
+  storico?: { mese: string; premio: number }[];
+}
+
+export interface RecessionMonth {
+  mese: string;
+  spread: number;
+  probabilita: number;
+  per_il_mese: string;
+}
+
+/** Probabilita' di recessione dalla curva dei tassi (ADR 0077). */
+export interface RecessionProbability {
+  stato: "ok" | "non_valutabile";
+  motivo?: string;
+  nota: string;
+  regole: string;
+  mese_completo?: RecessionMonth;
+  mese_in_corso?: RecessionMonth | null;
+  massimo_12_mesi?: number;
+  curva_invertita?: boolean;
+  storico?: RecessionMonth[];
+}
+
 export interface Regimes {
   attuale: RegimeMonth | null;
   storico: RegimeMonth[];
@@ -2481,6 +2521,8 @@ export const api = {
   weeklyReports: () => call<WeeklyReports>("/weekly-reports"),
   regimes: () => call<Regimes>("/regimes"),
   marketBreadth: () => call<MarketBreadth>("/market-breadth"),
+  riskPremium: () => call<RiskPremium>("/risk-premium"),
+  recession: () => call<RecessionProbability>("/recession-probability"),
   crashPlan: () => call<CrashPlanView>("/crash-plan"),
   saveCrashPlan: (plan: CrashPlan) => call<CrashPlan>("/crash-plan", { method: "PUT", body: JSON.stringify(plan) }),
   ucits: () => call<UcitsResult>("/ucits"),

@@ -92,6 +92,7 @@ HISTORY_TOLERANCE = timedelta(days=31)
 # (media a 3 mesi, con versioni) e curva 10 anni - 3 mesi. Brent per le sensibilita' (ADR 0062).
 REQUIRED_FRED_SERIES = frozenset(
     {"DTB3", "VIXCLS", "BAA10Y", "BAMLH0A0HYM2", "CFNAIMA3", "T10Y3M", "DCOILBRENTEU"}
+    | {"DGS10", "DFII10"}  # premio al rischio (ADR 0076) e probabilita' di recessione (0077)
 )
 REQUIRED_ECB_MATURITIES = frozenset({"3M"})
 
