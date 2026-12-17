@@ -2605,6 +2605,39 @@ export interface TodayData {
   nota: string;
 }
 
+/** Confronto affiancato (ADR 0095). */
+export interface SideColumn {
+  id: string;
+  valuta: string;
+  settore: string | null;
+  tipo: "titolo" | "etf_o_indice";
+  dal: string | null;
+  rendimento_1a: number | null;
+  rendimento_3a: number | null;
+  rendimento_5a: number | null;
+  volatilita_1a: number | null;
+  perdita_massima_5a: number | null;
+  scheda: {
+    giudizio: string | null;
+    zona: string | null;
+    qualita: number | null;
+    prezzo: number | null;
+    rischio: number | null;
+    rialzo_base: number | null;
+    pe: number | null;
+    rendimento_fcf: number | null;
+    roic: number | null;
+    margine_operativo: number | null;
+    debito_netto_ebitda: number | null;
+  } | null;
+}
+
+export interface SideBySide {
+  colonne: SideColumn[];
+  correlazioni: Record<string, Record<string, number | null>>;
+  nota: string;
+}
+
 export interface Regimes {
   attuale: RegimeMonth | null;
   storico: RegimeMonth[];
@@ -2844,6 +2877,7 @@ export const api = {
       body: JSON.stringify({ chiave, azione }),
     }),
   today: () => call<TodayData>(`/today`),
+  sideBySide: (ids: string[]) => call<SideBySide>(`/side-by-side${q({ ids: ids.join(",") })}`),
   segments: (id: string, asOf?: string) =>
     call<SegmentsData>(`/instruments/${encodeURIComponent(id)}/segments${q({ as_of: asOf })}`),
   redFlags: (id: string, asOf?: string) =>

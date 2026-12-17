@@ -59,6 +59,7 @@ from iip.analysis import (
     scenario,
     segments,
     sensitivity,
+    side_by_side,
     tax,
     today,
     ucits,
@@ -713,6 +714,20 @@ def quarantine_resolve(body: QuarantineRequest, session: SessionDep) -> dict[str
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     return out
+
+
+@app.get("/api/v1/side-by-side")
+def side_by_side_view(
+    ids: str, session: SessionDep, wl: BrowseDep, as_of: AsOf = None
+) -> dict[str, Any]:
+    """Da 2 a 4 titoli o ETF affiancati sugli stessi indicatori (ADR 0095); ids separati da
+    virgole."""
+    try:
+        return side_by_side.view(Repository(session), wl, ids.split(","), _as_of(as_of))
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 class CompareRequest(BaseModel):
