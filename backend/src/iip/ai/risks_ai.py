@@ -7,6 +7,8 @@ sezione Item 1A e li raggruppa in pochi rischi, in italiano.
 from __future__ import annotations
 
 import json
+import re
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -16,6 +18,7 @@ PROMPT_VERSION = "R1"
 MAX_TOKENS = 1500
 MAX_PARAGRAPHS = 15
 MAX_CHARS = 700
+_DIGITS = re.compile(r"\d+(?:[.,]\d+)*")
 
 
 class NewRisk(BaseModel):
@@ -58,3 +61,41 @@ def risks_request(model: str, symbol: str, paragraphs: list[str]) -> Request:
         schema=RiskSummary,
         thinking={"type": "disabled"},
     )
+
+
+def check_numbers(
+    summary: RiskSummary, paragraphs: list[str]
+) -> tuple[RiskSummary, dict[str, Any]]:
+    """Verifica dei numeri (ADR 0081): ogni numero di un rischio deve comparire nei paragrafi
+    che cita, ogni numero della sintesi in almeno un paragrafo. I rischi che non tornano
+    vengono tolti; la sintesi sbagliata viene sostituita."""
+    shown = [p[:MAX_CHARS] for p in paragraphs[:MAX_PARAGRAPHS]]
+    tokens = [set(_DIGITS.findall(p)) for p in shown]
+    every = set().union(*tokens) if tokens else set()
+    removed: list[dict[str, str]] = []
+    checked = 0
+    kept = []
+    for i, r in enumerate(summary.nuovi):
+        nums = _DIGITS.findall(f"{r.titolo} {r.spiegazione}")
+        checked += 1
+        allowed: set[str] = set()
+        for k in r.paragrafi:
+            if 1 <= k <= len(tokens):
+                allowed |= tokens[k - 1]
+        missing = [n for n in nums if n not in allowed]
+        if missing:
+            detail = f"{missing} non compaiono nei paragrafi {r.paragrafi}"
+            removed.append(
+                {"where": f"nuovi[{i}]", "rule": "numero_non_corrispondente", "detail": detail}
+            )
+        else:
+            kept.append(r)
+    sintesi = summary.sintesi
+    checked += 1
+    missing = [n for n in _DIGITS.findall(sintesi) if n not in every]
+    if missing:
+        removed.append({"where": "sintesi", "rule": "numero_non_corrispondente",
+                        "detail": f"{missing} non compaiono nei paragrafi"})  # fmt: skip
+        sintesi = "Sintesi rimossa dal controllo perche' citava numeri non presenti nel 10-K."
+    clean = RiskSummary(sintesi=sintesi, nuovi=kept)
+    return clean, {"first": {"statements_checked": checked, "violations": removed}}

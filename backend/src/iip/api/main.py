@@ -24,6 +24,7 @@ from iip.ai.analyst import BudgetExceededError, month_start, run_analysis
 from iip.ai.client import AnthropicClient, LlmClient
 from iip.ai.llm import AnthropicStructured, StructuredClient
 from iip.analysis import (
+    ai_numbers,
     ai_usage,
     alerts,
     breadth,
@@ -1366,6 +1367,12 @@ def ai_status(session: SessionDep, settings: SettingsDep) -> dict[str, Any]:
         "model_deep": settings.ai_model_deep,
         "weekly_comments": settings.ai_weekly_comments,
     }
+
+
+@app.get("/api/v1/ai/number-check")
+def ai_number_check(session: SessionDep, as_of: AsOf = None) -> dict[str, Any]:
+    """Verifica dei numeri scritti dall'AI, ultimi 90 giorni (ADR 0081)."""
+    return ai_numbers.view(Repository(session), _as_of(as_of))
 
 
 @app.get("/api/v1/ai/usage")

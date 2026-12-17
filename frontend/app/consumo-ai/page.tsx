@@ -1,5 +1,6 @@
 "use client";
 
+import AiNumberCheck from "@/components/AiNumberCheck";
 import { ErrorNote, Tile, useLoad } from "@/components/bits";
 import { api, type AiUsageBucket } from "@/lib/api";
 import { pct } from "@/lib/format";
@@ -241,6 +242,10 @@ export default function ConsumoAi() {
               )}
             </div>
           )}
+          <div className="card">
+            <h2>Verifica dei numeri scritti dall&apos;AI</h2>
+            <AiNumberCheck />
+          </div>
           <div className="card">
             <h2>Ultimi mesi</h2>
             <Table rows={d.per_mese} first="Mese" />
