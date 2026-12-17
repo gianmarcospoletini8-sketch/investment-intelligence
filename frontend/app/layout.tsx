@@ -16,6 +16,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             Investment Intelligence
           </Link>
           <nav>
+            <Link href="/inizia">Inizia qui</Link>
             <Link href="/">Titoli</Link>
             <Link href="/decisioni">Decisioni</Link>
             <Link href="/operativa">Operativa</Link>

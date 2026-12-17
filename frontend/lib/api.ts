@@ -2405,6 +2405,131 @@ export interface GoalResult {
   avvertenza: string;
 }
 
+// --- modalita' guidate (ADR 0055) ---
+
+export type ModeKey = "pilota" | "nucleo_satellite" | "fattori" | "cacciatore" | "prudente";
+
+export interface ModeInfo {
+  nome: string;
+  per_chi: string;
+  cosa_fa: string;
+  metodi: string[];
+  tempo: string;
+}
+
+export interface ModeProduct {
+  id: string;
+  nome: string;
+  isin: string;
+  codice: string;
+  ter: number;
+  dividendi: string;
+  fiscale: string;
+  dati: string;
+  nota_dati: string;
+  fonte: string;
+}
+
+export interface InvestorProfile {
+  obiettivo: "pensione" | "casa" | "figli" | "crescita" | "altro";
+  anni: number;
+  calo_massimo: number;
+  tempo: "minimo" | "poco" | "medio" | "molto";
+  aziende: boolean;
+  iniziale_eur: number;
+  mensile_eur: number;
+  obiettivo_eur: number | null;
+}
+
+export interface ModeHolding {
+  valore_eur: number;
+  versato_eur: number | null;
+}
+
+export interface SavedModes {
+  profilo: InvestorProfile;
+  modalita: ModeKey;
+  posizioni: Record<string, ModeHolding>;
+  commissione_eur: number;
+  aggiornato: string | null;
+}
+
+export interface PromotionCheck {
+  prova: string;
+  superata: boolean | null;
+  dettaglio: string;
+}
+
+export interface Promotion {
+  scelta: string | null;
+  verdetti: { strategia: string; promossa: boolean; margine: number | null; controlli: PromotionCheck[] }[];
+  taratura_breve: number | null;
+  taratura_lunga: number | null;
+  pesi: { data: string; pesi: Record<string, number> } | null;
+  avvisi: string[];
+}
+
+export interface ModesOverview {
+  modalita: Record<ModeKey, ModeInfo>;
+  prodotti: Record<string, ModeProduct>;
+  verificato: string | null;
+  tempi: Record<string, string>;
+  promozione: Promotion;
+  nomi_strategie: Record<string, string>;
+  salvato: SavedModes | null;
+  avvertenza: string;
+}
+
+export interface ModeSuggestion {
+  consigliata: ModeKey;
+  motivo: string;
+  alternative: ModeKey[];
+  avvisi: string[];
+  quote: Record<string, number>;
+  obiettivo: (GoalResult & { note_modalita: string[] }) | null;
+  obiettivo_motivo: string | null;
+}
+
+export interface ModeOrder {
+  id: string;
+  nome: string;
+  gruppo: string;
+  azione: "compra" | "vendi";
+  importo_eur: number;
+  motivo: string;
+  imposta_stimata_eur: number | null;
+  isin: string | null;
+  codice: string | null;
+}
+
+export interface ModePlan {
+  modalita: ModeKey;
+  nome: string;
+  mese: string;
+  piano: {
+    versamento_eur: number;
+    totale_attuale_eur: number;
+    totale_dopo_eur: number;
+    ordini: ModeOrder[];
+    pesi: {
+      id: string;
+      nome: string;
+      gruppo: string;
+      obiettivo: number;
+      attuale: number | null;
+      dopo: number;
+      valore_eur: number;
+      valore_dopo_eur: number;
+    }[];
+    fuori_modalita: Record<string, number>;
+    ribilanciamento_con_vendite: boolean;
+    avvisi: string[];
+  };
+  note: string[];
+  dettagli: { satellite: { strategia: string; data_pesi: string; nome: string } | null; occasioni: string[] | null };
+  avvertenza: string;
+}
+
 export const api = {
   watchlist: () => call<WatchItem[]>("/watchlist"),
   scenarioAsk: (testo: string) =>
@@ -2562,4 +2687,10 @@ export const api = {
     call<EmergencyPlan>("/goals/emergency", { method: "POST", body: JSON.stringify(body) }),
   goalsSimulate: (body: Record<string, unknown>) =>
     call<GoalResult>("/goals/simulate", { method: "POST", body: JSON.stringify(body) }),
+  modes: () => call<ModesOverview>("/modes"),
+  modesSuggest: (p: InvestorProfile) =>
+    call<ModeSuggestion>("/modes/suggest", { method: "POST", body: JSON.stringify(p) }),
+  modesSave: (s: Omit<SavedModes, "aggiornato">) =>
+    call<SavedModes>("/modes/profile", { method: "PUT", body: JSON.stringify(s) }),
+  modesPlan: () => call<ModePlan>("/modes/plan"),
 };
