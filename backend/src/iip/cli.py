@@ -40,6 +40,8 @@
   mese i titoli del campione che erano nell'S&P 500 e gli ETF dell'elenco (fino a 16 anni).
 - ``taratura --lordo``: simulazione senza imposte italiane e bollo (di norma incluse,
   ADR 0042).
+- ``promemoria-mese [--invia]``: il promemoria "Cosa fare questo mese" della modalita'
+  scelta, con la pagella dell'Arena; senza ``--invia`` lo mostra soltanto (ADR 0092).
 - ``maestri``: scarica i portafogli 13F dei grandi gestori di ``config/maestri.json`` e i
   prezzi dei loro titoli, per la strategia "Copia i maestri" (ADR 0091).
 - ``universo-storico [--campione N] [--limite-tiingo N] [--riprova]``: sceglie 300 titoli
@@ -193,6 +195,42 @@ def _masters(settings: Settings) -> int:
     finally:
         engine.dispose()
     print(format_summary(out))  # noqa: T201
+    return 0
+
+
+def _modes_notice(settings: Settings, really: bool) -> int:
+    """``iip promemoria-mese``: mostra (o manda con --invia) il promemoria del mese della
+    modalita' scelta, con la pagella dell'Arena (ADR 0092)."""
+    from iip.analysis.modes_notice import run_notices  # noqa: PLC0415
+
+    def show(text: str) -> None:
+        print(text + "\n")  # noqa: T201
+
+    def send(text: str) -> None:
+        notify.send_telegram(settings.telegram_bot_token, settings.telegram_chat_id, text)
+
+    wl = load_watchlist(Path(settings.watchlist_path))
+    engine = create_engine(settings.database_url, pool_pre_ping=True)
+    try:
+        with sessionmaker(engine)() as session:
+            out = run_notices(
+                Repository(session),
+                wl,
+                Path(settings.watchlist_path).parent,
+                _now,
+                send if really else show,
+                force_monthly=True,
+            )
+            if really:
+                session.commit()
+            else:
+                session.rollback()
+    finally:
+        engine.dispose()
+    if out.get("nota"):
+        print(out["nota"])  # noqa: T201
+    for e in out.get("errori", []):
+        print(f"Errore: {e}", file=sys.stderr)  # noqa: T201
     return 0
 
 
@@ -710,6 +748,8 @@ def main(argv: list[str] | None = None) -> int:
         help="simulazione senza imposte italiane e bollo (di norma incluse, ADR 0042)",
     )
     sub.add_parser("maestri")
+    pm = sub.add_parser("promemoria-mese")
+    pm.add_argument("--invia", action="store_true", help="manda subito su Telegram e registra")
     us = sub.add_parser("universo-storico")
     us.add_argument("--campione", type=int, default=300, help="titoli del campione (300)")
     us.add_argument(
@@ -881,6 +921,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.cmd == "maestri":
         return _masters(settings)
+    if args.cmd == "promemoria-mese":
+        return _modes_notice(settings, args.invia)
     if args.cmd == "universo-storico":
         return _historical(settings, args)
     if args.cmd == "taratura":
