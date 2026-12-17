@@ -48,6 +48,7 @@ from iip.analysis import (
     pay,
     peers,
     portfolio,
+    quarantine,
     quarter,
     recession,
     red_flags,
@@ -682,6 +683,29 @@ def absence_explain(
         return absence.explain(Repository(session), llm, wl, settings, _aware(body.dal), now)
     except (BudgetExceededError, LookupError, ValueError) as exc:
         raise _ai_errors(exc) from exc
+
+
+@app.get("/api/v1/quarantine")
+def quarantine_view(session: SessionDep) -> dict[str, Any]:
+    """Dati in quarantena non ancora decisi, raggruppati (ADR 0086)."""
+    return quarantine.view(Repository(session))
+
+
+class QuarantineRequest(BaseModel):
+    chiave: str
+    azione: str
+
+
+@app.post("/api/v1/quarantine/resolve")
+def quarantine_resolve(body: QuarantineRequest, session: SessionDep) -> dict[str, Any]:
+    """Scarta o accetta in blocco un gruppo della quarantena (ADR 0086)."""
+    try:
+        out = quarantine.resolve(Repository(session), body.chiave, body.azione, now())
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return out
 
 
 class CompareRequest(BaseModel):

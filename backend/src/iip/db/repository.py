@@ -9,9 +9,9 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from iip.core.periods import Period, PeriodType
 from iip.core.provenance import Nature, Provenance, SourceTier, check_nature_against_tier
@@ -265,6 +265,38 @@ class Repository:
         for chunk in _chunks(rows):
             self.s.execute(insert(QuarantineRow).values(chunk))
         return len(rows)
+
+    def open_quarantine(self) -> list[QuarantineRow]:
+        """Righe in quarantena non decise, tolte quelle gia' decise un'altra volta (stessa
+        fonte, entita' e motivo: le fonti scaricate per intero le ripropongono ogni notte)."""
+        older = aliased(QuarantineRow)
+        decided = (
+            select(older.id)
+            .where(
+                older.source_id == QuarantineRow.source_id,
+                older.entity == QuarantineRow.entity,
+                older.reason == QuarantineRow.reason,
+                older.resolved_at.is_not(None),
+            )
+            .exists()
+        )
+        q = (
+            select(QuarantineRow)
+            .where(QuarantineRow.resolved_at.is_(None), ~decided)
+            .order_by(QuarantineRow.detected_at, QuarantineRow.id)
+        )
+        return list(self.s.scalars(q))
+
+    def resolve_quarantine(self, ids: list[int], resolution: str, at: datetime) -> int:
+        """Segna le righe come decise (l'unico cambiamento ammesso sulla quarantena)."""
+        if not ids:
+            return 0
+        res = self.s.execute(
+            update(QuarantineRow)
+            .where(QuarantineRow.id.in_(ids), QuarantineRow.resolved_at.is_(None))
+            .values(resolved_at=at, resolution=resolution)
+        )
+        return int(res.rowcount or 0)  # type: ignore[attr-defined]
 
     def add_listing_events(self, events: Iterable[ListingEvent]) -> int:
         rows = []
