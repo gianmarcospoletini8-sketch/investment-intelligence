@@ -64,6 +64,8 @@ class AlertKind(StrEnum):
     AI_BUDGET = "consumo_ai"
     # Bilancio mensile costo contro uso (ADR 0058)
     AI_MONTH = "consumo_ai_mese"
+    # Controllo di qualita' dei testi AI (ADR 0059)
+    AI_QUALITY = "qualita_ai"
 
 
 KIND_ORDER = {k: i for i, k in enumerate(AlertKind)}
@@ -391,6 +393,23 @@ def ai_month_alert(
     )
 
 
+def ai_quality_alert(task: str, model: str, version: str, reasons: list[str]) -> Alert:
+    """Il modello o il formato in uso per un lavoro AI non passa il controllo di qualita'
+    (ADR 0059). Una volta per modello e versione delle istruzioni."""
+    key = f"qualita_ai:{task}:{model}:{version}"
+    return Alert(
+        kind=AlertKind.AI_QUALITY,
+        instrument="AI",
+        key=key,
+        ref=key,
+        text=(
+            f"{task}: {model} (istruzioni {version}) non passa il controllo di qualita': "
+            f"{'; '.join(reasons)}. Dettagli nella pagina Consumo AI."
+        ),
+        data={"lavoro": task, "modello": model, "versione": version, "motivi": reasons},
+    )
+
+
 def select_new(
     alerts: Iterable[Alert],
     sent_refs: set[str],
@@ -431,6 +450,7 @@ TITLES = {
     AlertKind.THESIS: "Tesi rotte",
     AlertKind.AI_BUDGET: "Consumo AI",
     AlertKind.AI_MONTH: "Bilancio mensile di Claude",
+    AlertKind.AI_QUALITY: "Qualita' dei testi AI",
 }
 
 

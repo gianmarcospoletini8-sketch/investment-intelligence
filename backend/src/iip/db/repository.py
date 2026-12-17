@@ -784,6 +784,24 @@ class Repository:
             })  # fmt: skip
         return sorted(out, key=lambda r: r["created_at"])
 
+    def ai_comments_since(self, kinds: tuple[str, ...], start: datetime) -> list[AiCommentRow]:
+        """Testi AI dei tipi dati da ``start``, dal piu' vecchio (controllo di qualita',
+        ADR 0059)."""
+        q = (
+            select(AiCommentRow)
+            .where(AiCommentRow.kind.in_(kinds), AiCommentRow.created_at >= start)
+            .order_by(AiCommentRow.created_at, AiCommentRow.id)
+        )
+        return list(self.s.scalars(q))
+
+    def news_label_outcomes(self, start: datetime) -> list[tuple[str, str, str]]:
+        """(modello, versione delle istruzioni, stato) delle notizie classificate da
+        ``start`` (ADR 0059)."""
+        q = select(NewsLabelRow.model, NewsLabelRow.prompt_version, NewsLabelRow.status).where(
+            NewsLabelRow.created_at >= start
+        )
+        return [(m, v, st) for m, v, st in self.s.execute(q)]
+
     def ai_spend_by_kind(self, start: datetime) -> dict[str, Decimal]:
         q = (
             select(AiCommentRow.kind, func.sum(AiCommentRow.cost_usd))

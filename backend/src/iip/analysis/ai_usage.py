@@ -7,6 +7,7 @@ from decimal import Decimal
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from iip.analysis.ai_quality import quality_view
 from iip.config import Settings
 from iip.db.repository import Repository
 from iip.engines import ai_usage as usage
@@ -46,6 +47,7 @@ def usage_view(
         },
         "per_mese": [b.model_dump(mode="json") for b in usage.group(rows, "month")],
         "mese_scorso": last_review(every, settings, now).model_dump(mode="json"),
+        "qualita": quality_view(repo, settings, now),
         "modelli": {
             "abituale": settings.ai_model_routine,
             "approfondito": settings.ai_model_deep,
