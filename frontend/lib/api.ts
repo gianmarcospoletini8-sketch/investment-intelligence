@@ -2377,7 +2377,7 @@ export interface SeasonQuarter {
   titoli: { id: string; utile_sopra_anno_prima: boolean | null; crescita_utile: number | null; crescita_ricavi: number | null }[];
 }
 
-/** Stagione delle trimestrali (ADR 0078). */
+/** Stagione delle trimestrali (ADR 0090). */
 export interface EarningsSeason {
   trimestri: SeasonQuarter[];
   ultimo?: SeasonQuarter;
@@ -2527,6 +2527,41 @@ export interface ModePlan {
   };
   note: string[];
   dettagli: { satellite: { strategia: string; data_pesi: string; nome: string } | null; occasioni: string[] | null };
+  avvertenza: string;
+}
+
+// --- arena (ADR 0090) ---
+
+export interface ArenaRow {
+  key: string;
+  nome: string;
+  gruppo: "modalita" | "indice" | "professionista" | "strategia";
+  finale_eur: number;
+  rendimento_annuo: number;
+  calo_massimo: number;
+  meta: (number | null)[];
+  vs_riferimento: number | null;
+  batte_riferimento_in_entrambe: boolean | null;
+  posto: number;
+  nota: string | null;
+}
+
+export interface ArenaResult {
+  dal: string | null;
+  al: string | null;
+  anni: number;
+  riferimento: string;
+  righe: ArenaRow[];
+  esclusi: Record<string, string>;
+  professionisti_battuti: Record<string, { battuti: number; su: number }>;
+  senza_dati: Record<string, string>;
+  nucleo: string | null;
+  spiva: {
+    data: string;
+    righe: { categoria: string; anni: number; peggio_dell_indice: number; fonte: string }[];
+    persistenza: string;
+    fonte_persistenza: string;
+  } | null;
   avvertenza: string;
 }
 
@@ -2693,4 +2728,5 @@ export const api = {
   modesSave: (s: Omit<SavedModes, "aggiornato">) =>
     call<SavedModes>("/modes/profile", { method: "PUT", body: JSON.stringify(s) }),
   modesPlan: () => call<ModePlan>("/modes/plan"),
+  arena: (anni?: number) => call<ArenaResult>(`/arena${q({ anni })}`),
 };

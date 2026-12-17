@@ -57,6 +57,7 @@ from iip.analysis import (
     weekly_report,
     year_end,
 )
+from iip.analysis import arena as arena_analysis
 from iip.analysis import estimates as estimates_report
 from iip.analysis import modes as modes_analysis
 from iip.analysis.backtest import MODEL, run_backtest, strategies_catalog
@@ -1648,6 +1649,18 @@ def modes_save(body: modes_analysis.Saved, settings: SettingsDep) -> dict[str, A
     return saved.model_dump(mode="json")
 
 
+@app.get("/api/v1/arena")
+def arena_overview(
+    session: SessionDep,
+    settings: SettingsDep,
+    wl: WatchlistDep,
+    anni: Annotated[int | None, Query(ge=3, le=30)] = None,
+    as_of: AsOf = None,
+) -> dict[str, Any]:
+    """Modalita' e strategie contro indici e gestori professionali, alle stesse regole."""
+    return arena_analysis.arena(Repository(session), wl, _config_dir(settings), _as_of(as_of), anni)
+
+
 @app.get("/api/v1/modes/plan")
 def modes_plan(
     session: SessionDep, settings: SettingsDep, wl: WatchlistDep, as_of: AsOf = None
@@ -1737,7 +1750,7 @@ def recession_probability(session: SessionDep, as_of: AsOf = None) -> dict[str, 
 
 @app.get("/api/v1/earnings-season")
 def earnings_season_view(session: SessionDep) -> dict[str, Any]:
-    """Stagione delle trimestrali: utili e ricavi contro l'anno prima (ADR 0078)."""
+    """Stagione delle trimestrali: utili e ricavi contro l'anno prima (ADR 0090)."""
     return earnings_season.view(Repository(session))
 
 

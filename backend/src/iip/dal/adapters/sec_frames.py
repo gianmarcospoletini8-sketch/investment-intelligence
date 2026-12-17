@@ -1,4 +1,4 @@
-"""SEC EDGAR "frames": un valore per societa' per un trimestre di calendario (ADR 0078).
+"""SEC EDGAR "frames": un valore per societa' per un trimestre di calendario (ADR 0090).
 
 ``/api/xbrl/frames/{tassonomia}/{voce}/{unita'}/CY{anno}Q{n}.json`` restituisce in una sola
 richiesta il valore di una voce per tutte le societa' che l'hanno depositata per quel

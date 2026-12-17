@@ -1,4 +1,4 @@
-"""Stagione delle trimestrali (ADR 0078): quante societa' guadagnano piu' dell'anno prima e
+"""Stagione delle trimestrali (ADR 0090): quante societa' guadagnano piu' dell'anno prima e
 di quanto crescono, tutte insieme, utili e ricavi. Dati depositati alla SEC, nessuna stima
 degli analisti (non gratuita): il confronto e' con lo stesso trimestre dell'anno prima."""
 

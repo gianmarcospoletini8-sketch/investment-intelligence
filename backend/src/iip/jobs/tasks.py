@@ -606,7 +606,7 @@ def build_jobs(
 
         jobs.append(JobSpec("pay", Mode.LATEST, with_repo(pay_job)))
 
-        # Stagione delle trimestrali (ADR 0078): "frames" SEC, una richiesta per voce e
+        # Stagione delle trimestrali (ADR 0090): "frames" SEC, una richiesta per voce e
         # trimestre per tutte le societa'; ogni sera solo gli ultimi due trimestri.
         frames_adapter = sec_frames.SecFramesAdapter(settings.sec_user_agent)
 
