@@ -343,3 +343,47 @@ def test_year_end_review(market: Repository) -> None:
     (a,) = year_end_alerts(market, WL, dec, SETTINGS)
     assert a.key == "fine_anno:2025" and "Ribilanciamento" in a.text
     assert year_end_alerts(market, WL, _at(date(2025, 6, 2)), SETTINGS) == []
+
+
+def test_quarter_review(market: Repository) -> None:
+    """Bilancio del trimestre (ADR 0085): numeri, testo AI verificato, riuso."""
+    from iip.ai.llm import Reply, Request, Usage
+    from iip.analysis import quarter
+
+    now = _at(date(2025, 12, 20))
+    empty = quarter.view(market, WL, SETTINGS, now)
+    assert empty["trimestre"] == "2025-T3" and empty["vuoto"] and not empty["in_corso"]
+    with pytest.raises(ValueError, match="nessun ordine"):
+        quarter.explain(market, None, WL, SETTINGS, lambda: now)  # type: ignore[arg-type]
+    paper.add_decision(market, WL, "AAA", "compro", lambda: _at(date(2025, 10, 6)), thesis="t")
+    paper.place_order(market, WL, "AAA", "compra", lambda: _at(date(2025, 10, 6)), 2000.0)
+    paper.add_decision(market, WL, "ITA", "non_compro", lambda: _at(date(2025, 11, 3)))
+    v = quarter.view(market, WL, SETTINGS, now, 2025, 4)
+    assert v["in_corso"] and v["al"] == "2025-12-20" and not v["vuoto"]
+    assert v["decisioni"] == 2 and v["decisioni_per_azione"] == {"compro": 1, "non_compro": 1}
+    assert v["ordini_eseguiti"] == 1 and v["acquisti"] == 1 and v["costi_eur"] > 0
+    assert v["portafoglio"] is not None and v["benchmark"] is not None
+    assert v["migliori"][0]["titolo"] in ("AAA", "ITA") and v["decisioni_valutate"] == 1
+    with pytest.raises(ValueError, match="futuro"):
+        quarter.view(market, WL, SETTINGS, now, 2026, 2)
+
+    class Fake:
+        calls = 0
+
+        def call(self, req: Request) -> Reply:
+            Fake.calls += 1
+            out = {
+                "sintesi": "Trimestre con 2 decisioni.",
+                "ha_funzionato": "Poco da dire.",
+                "non_ha_funzionato": "Campione piccolo.",
+                "regola": "Scrivi la tesi.",
+            }
+            return Reply(output=out, stop_reason="end_turn", model=req.model,
+                         usage=Usage(input_tokens=1500, output_tokens=300))  # fmt: skip
+
+    ai_settings = SETTINGS.model_copy(update={"anthropic_api_key": "x",
+                                              "ai_monthly_budget_usd": 16.0})  # fmt: skip
+    out = quarter.explain(market, Fake(), WL, ai_settings, lambda: now, 2025, 4)  # type: ignore[arg-type]
+    assert out["testo"]["sintesi"] == "Trimestre con 2 decisioni." and not out["riusato"]
+    again = quarter.explain(market, Fake(), WL, ai_settings, lambda: now, 2025, 4)  # type: ignore[arg-type]
+    assert again["riusato"] and Fake.calls == 1

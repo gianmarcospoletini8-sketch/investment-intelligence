@@ -18,6 +18,7 @@ LABELS = {
     "movimento": "Perche' si e' mosso",
     "assenza": "Cosa mi sono perso",
     "confronto": "Confronto ragionato",
+    "bilancio": "Bilancio del trimestre",
 }
 RULES = {
     "numero_non_corrispondente": "numero assente dai dati citati",

@@ -48,6 +48,7 @@ from iip.analysis import (
     pay,
     peers,
     portfolio,
+    quarter,
     recession,
     red_flags,
     regimes,
@@ -1154,6 +1155,43 @@ def journal_patterns(
 ) -> dict[str, Any]:
     """Errori ricorrenti dalle decisioni del diario (ADR 0054)."""
     return paper.journal_patterns(Repository(session), wl, _as_of(as_of), settings)
+
+
+@app.get("/api/v1/journal/quarter")
+def journal_quarter(
+    session: SessionDep,
+    wl: WatchlistDep,
+    settings: SettingsDep,
+    anno: int | None = None,
+    trimestre: int | None = None,
+) -> dict[str, Any]:
+    """Bilancio di un trimestre: portafoglio simulato e decisioni del diario (ADR 0085)."""
+    try:
+        return quarter.view(Repository(session), wl, settings, now(), anno, trimestre)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+class QuarterRequest(BaseModel):
+    anno: int | None = None
+    trimestre: int | None = None
+
+
+@app.post("/api/v1/journal/quarter/explain")
+def journal_quarter_explain(
+    body: QuarterRequest,
+    session: SessionDep,
+    wl: WatchlistDep,
+    settings: SettingsDep,
+    llm: StructuredDep,
+) -> dict[str, Any]:
+    """Claude rilegge il trimestre sui numeri gia' calcolati (ADR 0085)."""
+    try:
+        return quarter.explain(
+            Repository(session), llm, wl, settings, now, body.anno, body.trimestre
+        )
+    except (BudgetExceededError, LookupError, ValueError) as exc:
+        raise _ai_errors(exc) from exc
 
 
 class JournalRequest(BaseModel):

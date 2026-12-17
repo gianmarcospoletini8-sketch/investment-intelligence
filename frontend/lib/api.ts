@@ -2520,6 +2520,51 @@ export interface CompareText {
   nota?: string | null;
 }
 
+/** Bilancio del trimestre personale (ADR 0085). */
+export interface QuarterOutcome {
+  titolo: string;
+  azione: string;
+  giorno: string;
+  rendimento: number | null;
+  eccesso: number | null;
+}
+
+export interface QuarterReview {
+  trimestre: string;
+  anno: number;
+  numero: number;
+  in_corso: boolean;
+  dal: string;
+  al: string;
+  portafoglio: number | null;
+  benchmark: number | null;
+  differenza: number | null;
+  ordini_eseguiti: number;
+  acquisti: number;
+  vendite: number;
+  realizzato_eur: number;
+  costi_eur: number;
+  decisioni: number;
+  decisioni_per_azione: Record<string, number>;
+  revisioni: number;
+  attese: number;
+  attese_annullate: number;
+  migliori: QuarterOutcome[];
+  peggiori: QuarterOutcome[];
+  decisioni_nella_direzione_giusta: number;
+  decisioni_valutate: number;
+  abitudini: string[];
+  vuoto: boolean;
+  nota: string;
+}
+
+export interface QuarterText {
+  testo: { sintesi: string; ha_funzionato: string; non_ha_funzionato: string; regola: string } | null;
+  riusato: boolean;
+  costo_usd: number;
+  nota?: string | null;
+}
+
 export interface Regimes {
   attuale: RegimeMonth | null;
   storico: RegimeMonth[];
@@ -2748,6 +2793,10 @@ export const api = {
   compare: (a: string, b: string) => call<CompareData>(`/compare${q({ a, b })}`),
   compareExplain: (a: string, b: string) =>
     call<CompareText>(`/compare/explain`, { method: "POST", body: JSON.stringify({ a, b }) }),
+  quarterReview: (anno?: number, trimestre?: number) =>
+    call<QuarterReview>(`/journal/quarter${q({ anno, trimestre })}`),
+  quarterExplain: (anno: number, trimestre: number) =>
+    call<QuarterText>(`/journal/quarter/explain`, { method: "POST", body: JSON.stringify({ anno, trimestre }) }),
   segments: (id: string, asOf?: string) =>
     call<SegmentsData>(`/instruments/${encodeURIComponent(id)}/segments${q({ as_of: asOf })}`),
   redFlags: (id: string, asOf?: string) =>
