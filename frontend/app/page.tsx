@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ErrorNote, useLoad } from "@/components/bits";
 import AbsenceSummary from "@/components/AbsenceSummary";
+import { useTr } from "@/components/LangProvider";
 import FirstRunGuide from "@/components/FirstRunGuide";
 import { GeneralList } from "@/components/GeneralList";
 import type { HistoricalUniverse, WatchItem } from "@/lib/api";
@@ -12,6 +13,7 @@ import { dateTime, num } from "@/lib/format";
 const MODEL_LABEL: Record<string, string> = { dcf_fcff: "Valutazione DCF", multiples: "Multipli" };
 
 export default function Home() {
+  const tr = useTr();
   const wl = useLoad(() => api.watchlist(), []);
   const ai = useLoad(() => api.aiStatus(), []);
   const runs = useLoad(() => api.calcRuns({ limit: 8 }), []);
@@ -28,11 +30,12 @@ export default function Home() {
   const indices = all.filter((w) => kind(w) === "indice");
   return (
     <>
-      <h1>Titoli, ETF e indici seguiti</h1>
+      <h1>{tr("Titoli, ETF e indici seguiti", "Followed stocks, ETFs and indices")}</h1>
       <p className="muted">
-        Elenco dalla watchlist (config/watchlist.json, piu&apos; quelli aggiunti con la stella dall&apos;elenco generale in
-        fondo), diviso in tre sezioni. I titoli con l&apos;emittente indicato si possono valutare; ETF e indici servono per
-        confronti e per i soldi non usati dai segnali.
+        {tr(
+          "Elenco dalla watchlist (config/watchlist.json, più quelli aggiunti con la stella dall'elenco generale in fondo), diviso in tre sezioni. I titoli con l'emittente indicato si possono valutare; ETF e indici servono per confronti e per i soldi non usati dai segnali.",
+          "List from the watchlist (config/watchlist.json, plus those added with the star from the general list below), in three sections. Stocks with a known issuer can be valued; ETFs and indices are used for comparisons and for money not used by the signals.",
+        )}
       </p>
       <ErrorNote error={wl.error} />
       <FirstRunGuide />
@@ -41,24 +44,34 @@ export default function Home() {
         <div className="card">
           <strong>
             {ai.data.key_days_left <= 0
-              ? `La chiave API di Claude è scaduta il ${ai.data.key_expires}.`
-              : `La chiave API di Claude scade tra ${ai.data.key_days_left} giorni (${ai.data.key_expires}).`}
+              ? tr(
+                  `La chiave API di Claude è scaduta il ${ai.data.key_expires}.`,
+                  `The Claude API key expired on ${ai.data.key_expires}.`,
+                )
+              : tr(
+                  `La chiave API di Claude scade tra ${ai.data.key_days_left} giorni (${ai.data.key_expires}).`,
+                  `The Claude API key expires in ${ai.data.key_days_left} days (${ai.data.key_expires}).`,
+                )}
           </strong>{" "}
-          Creane una nuova nella Claude Console, mettila nel file .env (IIP_ANTHROPIC_API_KEY, con la nuova scadenza in
-          IIP_AI_KEY_EXPIRES) e lancia aggiorna.bat.
+          {tr(
+            "Creane una nuova nella Claude Console, mettila nel file .env (IIP_ANTHROPIC_API_KEY, con la nuova scadenza in IIP_AI_KEY_EXPIRES) e lancia aggiorna.bat.",
+            "Create a new one in the Claude Console, put it in the .env file (IIP_ANTHROPIC_API_KEY, with the new expiry in IIP_AI_KEY_EXPIRES) and run aggiorna.bat.",
+          )}
         </div>
       ) : null}
       <div className="card">
-        <h2>Titoli ({stocks.length})</h2>
+        <h2>
+          {tr("Titoli", "Stocks")} ({stocks.length})
+        </h2>
         <table>
           <thead>
             <tr>
-              <th>Titolo</th>
-              <th>Settore</th>
-              <th>Valuta</th>
-              <th>Fonti dei prezzi</th>
-              <th>Indice per il beta</th>
-              <th>Valutazione</th>
+              <th>{tr("Titolo", "Stock")}</th>
+              <th>{tr("Settore", "Sector")}</th>
+              <th>{tr("Valuta", "Currency")}</th>
+              <th>{tr("Fonti dei prezzi", "Price sources")}</th>
+              <th>{tr("Indice per il beta", "Beta index")}</th>
+              <th>{tr("Valutazione", "Valuation")}</th>
             </tr>
           </thead>
           <tbody>
@@ -74,32 +87,47 @@ export default function Home() {
                 <td className="small">{w.sources.join(", ")}</td>
                 <td>{w.benchmark ?? <span className="muted">-</span>}</td>
                 <td className="small">
-                  {w.valutabile ? "bilanci, DCF" + (w.peers.length ? ", multipli" : "") : <span className="muted">solo prezzi</span>}
+                  {w.valutabile ? (
+                    tr("bilanci, DCF", "financials, DCF") + (w.peers.length ? tr(", multipli", ", multiples") : "")
+                  ) : (
+                    <span className="muted">{tr("solo prezzi", "prices only")}</span>
+                  )}
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
-        {wl.loading ? <p className="muted small">Caricamento...</p> : null}
+        {wl.loading ? <p className="muted small">{tr("Caricamento...", "Loading...")}</p> : null}
       </div>
       <div className="card">
         <h2>ETF ({etfs.length})</h2>
-        <p className="small muted">Candidati del modello per i soldi non usati: se ne scaricano i prezzi, non si valutano.</p>
+        <p className="small muted">
+          {tr(
+            "Candidati del modello per i soldi non usati: se ne scaricano i prezzi, non si valutano.",
+            "Candidates of the model for money not in use: prices are downloaded, they are not valued.",
+          )}
+        </p>
         <OtherTable rows={etfs} index={false} />
       </div>
       <div className="card">
-        <h2>Indici di riferimento ({indices.length})</h2>
+        <h2>
+          {tr("Indici di riferimento", "Benchmark indices")} ({indices.length})
+        </h2>
         <p className="small muted">
-          Seguiti tramite il loro ETF: indice per il beta dei titoli e termine di confronto delle simulazioni.
+          {tr(
+            "Seguiti tramite il loro ETF: indice per il beta dei titoli e termine di confronto delle simulazioni.",
+            "Followed through their ETF: index for the stocks' beta and yardstick for the simulations.",
+          )}
         </p>
         <OtherTable rows={indices} index />
       </div>
       <div className="card">
-        <h2>Titoli, indici ed ETF generali</h2>
+        <h2>{tr("Titoli, indici ed ETF generali", "All stocks, indices and ETFs")}</h2>
         <p className="small muted">
-          Tutto cio&apos; che la piattaforma conosce: la watchlist e i titoli ed ETF scaricati per la taratura (universo
-          storico). Quelli fuori dalla watchlist servono solo a rigiocare il passato: con la stella ☆ li aggiungi alla
-          watchlist e da quella sera vengono aggiornati, valutati e hanno la loro pagina.
+          {tr(
+            "Tutto ciò che la piattaforma conosce: la watchlist e i titoli ed ETF scaricati per la taratura (universo storico). Quelli fuori dalla watchlist servono solo a rigiocare il passato: con la stella ☆ li aggiungi alla watchlist e da quella sera vengono aggiornati, valutati e hanno la loro pagina.",
+            "Everything the platform knows: the watchlist and the stocks and ETFs downloaded for calibration (historical universe). Those outside the watchlist only replay the past: the ☆ star adds them to the watchlist, and from that night they are updated, valued and get their page.",
+          )}
         </p>
         <ErrorNote error={hist.error} />
         {hist.data ? <HistoricalSummary data={hist.data} /> : null}
@@ -107,7 +135,7 @@ export default function Home() {
       </div>
       <div className="grid2">
         <div className="card">
-          <h2>Analista AI</h2>
+          <h2>{tr("Analista AI", "AI analyst")}</h2>
           <ErrorNote error={ai.error} />
           {ai.data ? (
             ai.data.configured ? (
@@ -128,7 +156,7 @@ export default function Home() {
           ) : null}
         </div>
         <div className="card">
-          <h2>Ultimi calcoli</h2>
+          <h2>{tr("Ultimi calcoli", "Latest calculations")}</h2>
           <ErrorNote error={runs.error} />
           <ul className="plain small">
             {(runs.data ?? []).map((r) => (
@@ -140,7 +168,7 @@ export default function Home() {
               </li>
             ))}
           </ul>
-          {runs.data && !runs.data.length ? <p className="muted small">Nessun calcolo ancora.</p> : null}
+          {runs.data && !runs.data.length ? <p className="muted small">{tr("Nessun calcolo ancora.", "No calculations yet.")}</p> : null}
         </div>
       </div>
     </>
@@ -148,25 +176,26 @@ export default function Home() {
 }
 
 function OtherTable({ rows, index }: { rows: WatchItem[]; index: boolean }) {
-  if (!rows.length) return <p className="muted small">Nessuno.</p>;
+  const tr = useTr();
+  if (!rows.length) return <p className="muted small">{tr("Nessuno.", "None.")}</p>;
   return (
     <table>
       <thead>
         <tr>
-          <th>{index ? "Indice (ETF)" : "ETF"}</th>
-          <th>Cosa segue</th>
-          <th>Area</th>
-          <th>Valuta</th>
-          <th>Fonti dei prezzi</th>
-          <th>Usato per</th>
+          <th>{index ? tr("Indice (ETF)", "Index (ETF)") : "ETF"}</th>
+          <th>{tr("Cosa segue", "Tracks")}</th>
+          <th>{tr("Area", "Region")}</th>
+          <th>{tr("Valuta", "Currency")}</th>
+          <th>{tr("Fonti dei prezzi", "Price sources")}</th>
+          <th>{tr("Usato per", "Used for")}</th>
         </tr>
       </thead>
       <tbody>
         {rows.map((w) => {
           const uses = [
-            w.titoli_collegati ? `beta di ${w.titoli_collegati} titoli` : null,
-            w.in_modello_etf ? "modello ETF" : null,
-            index ? "confronti" : null,
+            w.titoli_collegati ? tr(`beta di ${w.titoli_collegati} titoli`, `beta of ${w.titoli_collegati} stocks`) : null,
+            w.in_modello_etf ? tr("modello ETF", "ETF model") : null,
+            index ? tr("confronti", "comparisons") : null,
           ].filter(Boolean);
           return (
             <tr key={w.id}>

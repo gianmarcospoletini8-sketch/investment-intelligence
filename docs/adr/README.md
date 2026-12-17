@@ -101,3 +101,4 @@
 | 0097 | [Più liste con etichette](0097-etichette-liste.md) | accettata |
 | 0098 | [Note sul grafico](0098-note-sul-grafico.md) | accettata |
 | 0099 | [Guida al primo avvio](0099-guida-primo-avvio.md) | accettata |
+| 0120 | [Versione inglese (prima parte)](0120-versione-inglese.md) | accettata |

@@ -2,17 +2,18 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { useTr } from "@/components/LangProvider";
 import { api, type SearchHit } from "@/lib/api";
-
-const KIND: Record<string, string> = {
-  titolo: "titolo",
-  etf: "ETF",
-  indice: "indice",
-};
 
 /** Ricerca rapida per nome, ticker o ISIN da ogni pagina (ADR 0096). Tasto "/" per iniziare. */
 export default function QuickSearch() {
   const router = useRouter();
+  const tr = useTr();
+  const KIND: Record<string, string> = {
+    titolo: tr("titolo", "stock"),
+    etf: "ETF",
+    indice: tr("indice", "index"),
+  };
   const box = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
@@ -95,8 +96,11 @@ export default function QuickSearch() {
         ref={box}
         type="search"
         value={text}
-        placeholder="Cerca nome, ticker o ISIN ( / )"
-        aria-label="Ricerca rapida"
+        placeholder={tr(
+          "Cerca nome, ticker o ISIN ( / )",
+          "Search name, ticker or ISIN ( / )",
+        )}
+        aria-label={tr("Ricerca rapida", "Quick search")}
         onChange={(e) => {
           setText(e.target.value);
           setOpen(true);
@@ -108,10 +112,14 @@ export default function QuickSearch() {
       {show && (
         <ul className="quick-search-list" role="listbox">
           {error && (
-            <li className="muted small">Ricerca non riuscita: {error}</li>
+            <li className="muted small">
+              {tr("Ricerca non riuscita", "Search failed")}: {error}
+            </li>
           )}
           {!error && hits.length === 0 && (
-            <li className="muted small">Nessuno strumento trovato.</li>
+            <li className="muted small">
+              {tr("Nessuno strumento trovato.", "No instrument found.")}
+            </li>
           )}
           {hits.map((h, i) => (
             <li
@@ -130,7 +138,12 @@ export default function QuickSearch() {
                 {" "}
                 · {KIND[h.tipo] ?? h.tipo}
                 {h.in_watchlist ? " · watchlist" : ""}
-                {h.dati_al ? "" : " · prezzi non ancora scaricati"}
+                {h.dati_al
+                  ? ""
+                  : tr(
+                      " · prezzi non ancora scaricati",
+                      " · prices not downloaded yet",
+                    )}
               </span>
             </li>
           ))}
