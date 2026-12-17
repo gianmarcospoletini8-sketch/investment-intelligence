@@ -99,3 +99,4 @@
 | 0095 | [Confronto affiancato](0095-confronto-affiancato.md) | accettata |
 | 0096 | [Ricerca rapida](0096-ricerca-rapida.md) | accettata |
 | 0097 | [Più liste con etichette](0097-etichette-liste.md) | accettata |
+| 0098 | [Note sul grafico](0098-note-sul-grafico.md) | accettata |

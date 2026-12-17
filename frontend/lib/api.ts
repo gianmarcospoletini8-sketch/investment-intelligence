@@ -47,6 +47,14 @@ export interface GeneralItem {
   etichette?: string[];
 }
 
+export interface ChartNote {
+  id: string;
+  data: string;
+  prezzo: number | null;
+  testo: string;
+  creata: string;
+}
+
 export interface LabelGroup {
   nome: string;
   conteggio: number;
@@ -2930,6 +2938,17 @@ export const api = {
   historicalUniverse: () => call<HistoricalUniverse>("/historical-universe"),
   instrumentInfo: (id: string) => call<GeneralItem>(`/instruments/${encodeURIComponent(id)}/info`),
   generalList: () => call<{ strumenti: GeneralItem[] }>("/general-list"),
+  chartNotes: (id: string) =>
+    call<{ id: string; note: ChartNote[] }>(`/instruments/${encodeURIComponent(id)}/chart-notes`),
+  addChartNote: (id: string, note: { data: string; testo: string; prezzo?: number | null }) =>
+    call<ChartNote>(`/instruments/${encodeURIComponent(id)}/chart-notes`, {
+      method: "POST",
+      body: JSON.stringify(note),
+    }),
+  deleteChartNote: (id: string, noteId: string) =>
+    call<{ id: string }>(`/instruments/${encodeURIComponent(id)}/chart-notes/${encodeURIComponent(noteId)}`, {
+      method: "DELETE",
+    }),
   labels: () => call<{ etichette: LabelGroup[]; strumenti: Record<string, string[]> }>("/labels"),
   setLabels: (id: string, etichette: string[]) =>
     call<{ id: string; etichette: string[] }>(`/labels/${encodeURIComponent(id)}`, {

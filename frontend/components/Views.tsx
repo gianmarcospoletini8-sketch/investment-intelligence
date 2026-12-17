@@ -3,10 +3,20 @@
 import type { Data } from "plotly.js";
 import Chart, { AXIS, SERIES_1 } from "@/components/Plot";
 import { Warnings } from "@/components/bits";
-import type { Comparables, Fundamentals, Prices } from "@/lib/api";
+import type { ChartNote, Comparables, Fundamentals, Prices } from "@/lib/api";
 import { money, multiple, num, pct } from "@/lib/format";
 
-export function PriceChart({ p }: { p: Prices }) {
+/** Posizione di una nota sul grafico: il suo prezzo, oppure la chiusura dell'ultimo giorno
+ * di borsa fino alla sua data. Fuori dal periodo mostrato = non si disegna. */
+function notePoint(p: Prices, n: ChartNote): [string, number] | null {
+  if (!p.dates.length || n.data < p.dates[0] || n.data > p.dates[p.dates.length - 1]) return null;
+  let k = 0;
+  for (let i = 0; i < p.dates.length && p.dates[i] <= n.data; i++) k = i;
+  const y = n.prezzo ?? p.close[k];
+  return y == null ? null : [p.dates[k], y];
+}
+
+export function PriceChart({ p, notes = [] }: { p: Prices; notes?: ChartNote[] }) {
   if (!p.dates.length) {
     return (
       <div className="notice">
@@ -28,6 +38,7 @@ export function PriceChart({ p }: { p: Prices }) {
             hovertemplate: `%{x|%d/%m/%Y}: %{y:,.2f} ${p.currency ?? ""}<extra></extra>`,
             name: "Chiusura",
           } as Data,
+          ...noteTrace(p, notes),
         ]}
         layout={{
           height: 300,
@@ -43,6 +54,23 @@ export function PriceChart({ p }: { p: Prices }) {
       </p>
     </>
   );
+}
+
+function noteTrace(p: Prices, notes: ChartNote[]): Data[] {
+  const pts = notes.map((n) => [n, notePoint(p, n)] as const).filter(([, pt]) => pt !== null);
+  if (!pts.length) return [];
+  return [
+    {
+      type: "scatter",
+      mode: "markers",
+      x: pts.map(([, pt]) => pt![0]),
+      y: pts.map(([, pt]) => pt![1]),
+      text: pts.map(([n]) => n.testo),
+      marker: { symbol: "diamond", size: 10, color: "#c2410c", line: { color: "#fff", width: 1 } },
+      hovertemplate: "Nota: %{text}<extra></extra>",
+      name: "Le tue note",
+    } as Data,
+  ];
 }
 
 const RATIO_LABEL: Record<string, string> = {
