@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import QuickSearch from "@/components/QuickSearch";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -15,6 +16,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Link href="/" className="brand">
             Investment Intelligence
           </Link>
+          <QuickSearch />
           <nav>
             <Link href="/inizia">Inizia qui</Link>
             <Link href="/oggi">Oggi</Link>

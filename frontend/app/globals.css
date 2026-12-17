@@ -129,3 +129,15 @@ select.plain-select { font: inherit; padding: 6px 8px; border: 1px solid var(--b
 button.star-btn { background: none; border: 1px solid var(--border); color: var(--accent); font-size: 1.15rem; line-height: 1; padding: 2px 8px; border-radius: 6px; }
 button.star-btn:hover:not(:disabled) { background: var(--accent); color: #fff; }
 .nowrap { white-space: nowrap; }
+.quick-search { position: relative; }
+.quick-search input {
+  width: 240px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface-0); color: var(--text-primary);
+}
+.quick-search-list {
+  position: absolute; top: 100%; left: 0; z-index: 50; width: 380px; margin: 4px 0 0;
+  padding: 4px 0; list-style: none; background: var(--surface-1);
+  border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15);
+}
+.quick-search-list li { padding: 6px 12px; cursor: pointer; }
+.quick-search-list li.active { background: var(--surface-0); }

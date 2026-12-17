@@ -378,6 +378,16 @@ def test_general_list_and_additions(
     assert rows["VTI"]["tipo"] == "indice" and rows["XLK"]["tipo"] == "etf"
     assert rows["XLK"]["nota"] == "prezzi non ancora scaricati"
 
+    # ricerca rapida (ADR 0096): ticker, nome, simbolo della fonte
+    found = client.get("/api/v1/search", params={"q": "new co"}).json()["risultati"]
+    assert [r["id"] for r in found] == ["NEWCO"] and found[0]["punteggio"] == 3
+    found = client.get("/api/v1/search", params={"q": "exmpl"}).json()["risultati"]
+    assert found[0]["id"] == "EXMPL" and found[0]["punteggio"] == 0
+    found = client.get("/api/v1/search", params={"q": "tecnologia"}).json()["risultati"]
+    assert [r["id"] for r in found] == ["XLK"]
+    assert client.get("/api/v1/search", params={"q": " "}).json()["risultati"] == []
+    assert client.get("/api/v1/search", params={"q": "zzzz"}).json()["risultati"] == []
+
     # pagina apribile anche fuori dalla watchlist (prezzi e bilanci dallo storico)
     info = client.get("/api/v1/instruments/NEWCO/info").json()
     assert info["nome"] == "New Co" and info["valutabile"] and not info["in_watchlist"]

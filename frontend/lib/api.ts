@@ -42,6 +42,12 @@ export interface GeneralItem {
   stato?: string;
   valutabile: boolean;
   concorrenti: string[];
+  isin?: string | null;
+  simboli?: string[];
+}
+
+export interface SearchHit extends GeneralItem {
+  punteggio: number;
 }
 
 export interface Prices {
@@ -2917,6 +2923,7 @@ export const api = {
   historicalUniverse: () => call<HistoricalUniverse>("/historical-universe"),
   instrumentInfo: (id: string) => call<GeneralItem>(`/instruments/${encodeURIComponent(id)}/info`),
   generalList: () => call<{ strumenti: GeneralItem[] }>("/general-list"),
+  search: (text: string) => call<{ q: string; risultati: SearchHit[] }>(`/search${q({ q: text, limite: 8 })}`),
   addToWatchlist: (id: string) =>
     call<{ id: string }>("/watchlist/aggiunti", { method: "POST", body: JSON.stringify({ id }) }),
   removeFromWatchlist: (id: string) =>
