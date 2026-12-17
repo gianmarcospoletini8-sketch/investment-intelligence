@@ -83,3 +83,4 @@
 | 0080 | [Liquidità delle banche centrali](0080-liquidita-delle-banche-centrali.md) | accettata |
 | 0081 | [Verifica dei numeri dell'AI](0081-verifica-dei-numeri-dell-ai.md) | accettata |
 | 0082 | [Perché si è mosso](0082-perche-si-e-mosso.md) | accettata |
+| 0083 | [Cosa mi sono perso](0083-cosa-mi-sono-perso.md) | accettata |

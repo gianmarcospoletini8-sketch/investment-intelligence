@@ -16,6 +16,7 @@ LABELS = {
     "report": "Report settimanale",
     "rischi": "Rischi nuovi del 10-K",
     "movimento": "Perche' si e' mosso",
+    "assenza": "Cosa mi sono perso",
 }
 RULES = {
     "numero_non_corrispondente": "numero assente dai dati citati",
