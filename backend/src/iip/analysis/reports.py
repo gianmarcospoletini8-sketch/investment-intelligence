@@ -20,7 +20,7 @@ from iip.analysis.technical import technical_report
 from iip.analysis.valuation import ValuationRequest, run_valuation
 from iip.core.watchlist import Watchlist
 from iip.db.repository import Repository
-from iip.engines.fundamentals import stability
+from iip.engines.fundamentals import allocation, stability
 from iip.engines.fundamentals.concepts import ALL_CONCEPTS
 from iip.engines.fundamentals.ratios import compute_ratios
 from iip.engines.fundamentals.statements import build_history
@@ -38,6 +38,7 @@ def fundamentals(session: Session, subject: str, as_of: datetime) -> dict[str, A
         "bilanci": history.model_dump(mode="json"),
         "indici": [r.model_dump(mode="json") for r in ratios],
         "stabilita": stability.overview(ratios),
+        "allocazione": allocation.scorecard(history),
         "riferimenti_storici": reference_metrics(history).model_dump(mode="json"),
     }
 

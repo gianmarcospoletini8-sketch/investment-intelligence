@@ -49,6 +49,8 @@ class Item(StrEnum):
     CAPEX = "capex"
     DIVIDENDS_PAID = "dividends_paid"
     BUYBACKS = "buybacks"
+    # pagamenti per acquisire societa', al netto della cassa acquisita (ADR 0070)
+    ACQUISITIONS = "acquisitions"
     # costo delle azioni date ai dipendenti, aggiunto al flusso operativo (ADR 0066)
     SHARE_BASED_COMP = "share_based_compensation"
     # Voci derivate (calcolate dalla piattaforma, natura 'derived')
@@ -317,6 +319,15 @@ REPORTED: tuple[ItemDef, ...] = (
         _one(
             "us-gaap:PaymentsForRepurchaseOfCommonStock",
             "ifrs-full:PaymentsToAcquireOrRedeemEntitysShares",
+        ),
+    ),
+    ItemDef(
+        Item.ACQUISITIONS,
+        D,
+        M,
+        _one(
+            "us-gaap:PaymentsToAcquireBusinessesNetOfCashAcquired",
+            "ifrs-full:CashFlowsUsedInObtainingControlOfSubsidiariesOrOtherBusinessesClassifiedAsInvestingActivities",
         ),
     ),
     ItemDef(

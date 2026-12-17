@@ -111,6 +111,103 @@ export function FundamentalsView({ f }: { f: Fundamentals }) {
       </p>
       <Warnings items={f.bilanci.warnings} title="Avvisi sui bilanci" />
       {f.stabilita ? <StabilityTable s={f.stabilita} /> : null}
+      {f.allocazione ? <AllocationCard a={f.allocazione} /> : null}
+    </>
+  );
+}
+
+const GRADE_COLOR: Record<string, string> = { A: "#2e7d32", B: "#558b2f", C: "#e65100", D: "#c62828" };
+const GRADE_NAME: Record<string, string> = {
+  reinvestimento: "Rendimento del capitale aggiunto",
+  azioni: "Azioni in circolazione",
+  finanziamento: "Dividendi e riacquisti pagati con la cassa generata",
+};
+const USE_NAME: Record<string, string> = {
+  investimenti: "Investimenti (capex)",
+  acquisizioni: "Acquisizioni",
+  dividendi: "Dividendi",
+  riacquisti: "Riacquisti di azioni",
+};
+
+function bigMoney(x: number | null | undefined, ccy?: string | null): string {
+  if (x == null) return "-";
+  const c = ccy ?? "";
+  if (Math.abs(x) >= 1e9) return `${num(x / 1e9, 1)} mld ${c}`;
+  if (Math.abs(x) >= 1e6) return `${num(x / 1e6, 0)} mln ${c}`;
+  return `${num(x, 0)} ${c}`;
+}
+
+/** Pagella dell'allocazione del capitale (ADR 0070). */
+function AllocationCard({ a }: { a: NonNullable<Fundamentals["allocazione"]> }) {
+  const g = (v: string) => <strong style={{ color: GRADE_COLOR[v] ?? "#555" }}>{v}</strong>;
+  if (a.voto === "n.d." && !a.voti) {
+    return (
+      <>
+        <h3>Allocazione del capitale</h3>
+        <p className="muted">Non valutabile: {a.motivo}.</p>
+      </>
+    );
+  }
+  return (
+    <>
+      <h3>Allocazione del capitale</h3>
+      <p>
+        Voto complessivo {g(a.voto)} sugli esercizi dal {a.dal} al {a.al} ({a.esercizi} anni di flussi).
+      </p>
+      <table className="small">
+        <tbody>
+          {Object.entries(a.voti ?? {}).map(([k, v]) => (
+            <tr key={k}>
+              <td title={a.regole[k]}>{GRADE_NAME[k] ?? k}</td>
+              <td>{g(v)}</td>
+              <td className="num">
+                {k === "reinvestimento"
+                  ? a.rendimento_capitale_aggiunto == null
+                    ? a.nota_rendimento
+                    : pct(a.rendimento_capitale_aggiunto)
+                  : k === "azioni"
+                    ? a.azioni_variazione_annua == null
+                      ? "-"
+                      : `${pct(a.azioni_variazione_annua)} l'anno`
+                    : a.distribuito_su_flusso_libero == null
+                      ? "flusso libero non positivo"
+                      : `${pct(a.distribuito_su_flusso_libero, 0)} del flusso libero`}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <table className="small">
+        <thead>
+          <tr>
+            <th>Dove è andata la cassa</th>
+            <th className="num">Totale</th>
+            <th className="num">Quota</th>
+          </tr>
+        </thead>
+        <tbody>
+          {Object.entries(a.impieghi ?? {}).map(([k, v]) => (
+            <tr key={k}>
+              <td>{USE_NAME[k] ?? k}</td>
+              <td className="num">{v == null ? "non riportato" : bigMoney(v, a.valuta)}</td>
+              <td className="num">{a.quote?.[k] == null ? "-" : pct(a.quote[k], 0)}</td>
+            </tr>
+          ))}
+          <tr>
+            <td>Flusso di cassa operativo del periodo</td>
+            <td className="num">{bigMoney(a.flusso_operativo, a.valuta)}</td>
+            <td />
+          </tr>
+          <tr>
+            <td>Variazione del debito / della cassa</td>
+            <td className="num">
+              {bigMoney(a.debito_variazione, a.valuta)} / {bigMoney(a.cassa_variazione, a.valuta)}
+            </td>
+            <td />
+          </tr>
+        </tbody>
+      </table>
+      <p className="small muted">Passa il mouse su ogni voce per la regola del voto.</p>
     </>
   );
 }
