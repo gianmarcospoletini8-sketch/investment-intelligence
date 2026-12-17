@@ -38,6 +38,7 @@ from iip.analysis import (
     news_moves,
     operational,
     paper,
+    pay,
     peers,
     portfolio,
     red_flags,
@@ -590,6 +591,17 @@ def instrument_risks(
     """Nuovi rischi nel 10-K rispetto all'anno prima (ADR 0072)."""
     try:
         return risks.risks_view(Repository(session), wl, instrument, _as_of(as_of))
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@app.get("/api/v1/instruments/{instrument}/pay")
+def instrument_pay(
+    instrument: str, session: SessionDep, wl: BrowseDep, as_of: AsOf = None
+) -> dict[str, Any]:
+    """Compensi del capo azienda contro rendimento per l'azionista (ADR 0074)."""
+    try:
+        return pay.pay_view(Repository(session), wl, instrument, _as_of(as_of))
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
 

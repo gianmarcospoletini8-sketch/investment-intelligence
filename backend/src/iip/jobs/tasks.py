@@ -19,6 +19,7 @@ from iip.ai.llm import AnthropicStructured
 from iip.ai.news_ai import collect_news, submit_news
 from iip.analysis.alerts import run_alerts
 from iip.analysis.decision import run_decisions
+from iip.analysis.pay import ingest_pay
 from iip.analysis.peers import ingest_profiles, profile_targets
 from iip.analysis.risks import ingest_risks
 from iip.analysis.risks import summarize as summarize_risks
@@ -39,6 +40,7 @@ from iip.dal.adapters import (
     sec_edgar,
     sec_filings,
     sec_listings,
+    sec_pay,
     sec_profile,
     sec_risks,
     sec_segments,
@@ -305,7 +307,7 @@ def build_jobs(
         shiller.INFO,
     ]
     infos += [sec_filings.INFO, finnhub.INFO, yahoo_news.INFO, sec_segments.INFO, sec_risks.INFO]
-    infos += [sec_profile.INFO]
+    infos += [sec_profile.INFO, sec_pay.INFO]
 
     def with_repo(
         fn: Callable[[Repository, date], dict[str, Any]],
@@ -548,6 +550,15 @@ def build_jobs(
             return ingest_profiles(repo, profile_targets(repo, watchlist), profile_adapter, now)
 
         jobs.append(JobSpec("profiles", Mode.LATEST, with_repo(profiles_job)))
+
+        # Compensi contro risultati dalle deleghe DEF 14A (ADR 0074): la prima volta solo
+        # la delega piu' recente, poi una l'anno.
+        pay_adapter = sec_pay.SecPayAdapter(settings.sec_user_agent, clock=now)
+
+        def pay_job(repo: Repository, day: date) -> dict[str, Any]:
+            return ingest_pay(repo, watchlist, pay_adapter, now)
+
+        jobs.append(JobSpec("pay", Mode.LATEST, with_repo(pay_job)))
 
     # Notizie per titolo (ADR 0035): comunicati SEC, Finnhub e Yahoo. Ogni fonte e' a se':
     # il job fallisce solo se nessuna risponde.

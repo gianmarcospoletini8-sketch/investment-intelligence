@@ -78,6 +78,8 @@
   (ADR 0072); con ``--ai`` fa riassumere a Claude Haiku i paragrafi nuovi.
 - ``anagrafiche``: scarica subito il codice di settore SIC delle societa' SEC (watchlist e
   universo storico) per i concorrenti automatici (ADR 0073).
+- ``compensi [TITOLO ...]``: legge le deleghe DEF 14A non ancora lette e salva la tabella
+  compensi contro risultati (ADR 0074), come il job notturno.
 - ``sotp FILE``: somma delle parti da un file JSON di segmenti (vedi config/sotp_esempio.json).
 """
 
@@ -263,6 +265,33 @@ def _segments(settings: Settings, args: argparse.Namespace) -> int:
             repo = Repository(session)
             repo.upsert_source(sec_segments.INFO)
             out = ingest_segments(
+                repo,
+                load_watchlist(Path(settings.watchlist_path)),
+                adapter,
+                _now,
+                only=args.instruments or None,
+            )
+    finally:
+        engine.dispose()
+    print(json.dumps(out, ensure_ascii=False, indent=1))  # noqa: T201
+    return 0
+
+
+def _pay(settings: Settings, args: argparse.Namespace) -> int:
+    """``iip compensi``: compensi del capo azienda contro rendimento (ADR 0074)."""
+    from iip.analysis.pay import ingest_pay  # noqa: PLC0415
+    from iip.dal.adapters import sec_pay  # noqa: PLC0415
+
+    if "@" not in settings.sec_user_agent:
+        print("IIP_SEC_USER_AGENT senza email: impossibile leggere le deleghe SEC", file=sys.stderr)  # noqa: T201
+        return 1
+    adapter = sec_pay.SecPayAdapter(settings.sec_user_agent)
+    engine = create_engine(settings.database_url, pool_pre_ping=True)
+    try:
+        with sessionmaker(engine)() as session, session.begin():
+            repo = Repository(session)
+            repo.upsert_source(sec_pay.INFO)
+            out = ingest_pay(
                 repo,
                 load_watchlist(Path(settings.watchlist_path)),
                 adapter,
@@ -630,6 +659,8 @@ def main(argv: list[str] | None = None) -> int:
     im.add_argument("--anni", type=int, default=10, help="anni di prezzi e comunicati (10)")
     sg = sub.add_parser("segmenti")
     sg.add_argument("instruments", nargs="*", help="id dei titoli (tutti se vuoto)")
+    cp = sub.add_parser("compensi")
+    cp.add_argument("instruments", nargs="*", help="id dei titoli (tutti se vuoto)")
     rk = sub.add_parser("rischi")
     rk.add_argument("instruments", nargs="*", help="id dei titoli (tutti se vuoto)")
     rk.add_argument("--ai", action="store_true", help="riassunto AI dei paragrafi nuovi")
@@ -649,6 +680,8 @@ def main(argv: list[str] | None = None) -> int:
         return _profiles(settings)
     if args.cmd == "rischi":
         return _risks(settings, args)
+    if args.cmd == "compensi":
+        return _pay(settings, args)
     if args.cmd == "segmenti":
         return _segments(settings, args)
     if args.cmd == "impatto-notizie":

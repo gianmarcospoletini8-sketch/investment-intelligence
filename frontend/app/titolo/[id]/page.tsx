@@ -13,6 +13,7 @@ import ValuationView from "@/components/ValuationView";
 import NewsView from "@/components/NewsView";
 import LiquidityView from "@/components/LiquidityView";
 import RedFlagsView from "@/components/RedFlagsView";
+import PayView from "@/components/PayView";
 import SegmentsView from "@/components/SegmentsView";
 import RisksView from "@/components/RisksView";
 import PeersView from "@/components/PeersView";
@@ -174,6 +175,13 @@ export default function Titolo() {
         <section className="card" id="segmenti">
           <h2>Crescita per segmento</h2>
           <SegmentsView id={id} asOf={asOf || undefined} />
+        </section>
+      ) : null}
+
+      {item?.valutabile && info.data?.in_watchlist ? (
+        <section className="card" id="compensi">
+          <h2>Compensi contro risultati</h2>
+          <PayView id={id} asOf={asOf || undefined} />
         </section>
       ) : null}
 
