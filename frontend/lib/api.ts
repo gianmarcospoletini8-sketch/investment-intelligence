@@ -1711,6 +1711,7 @@ export interface PacResult {
   titolo: string;
   pac: PacOutcome;
   trimestrale: PacOutcome;
+  con_regole?: PacOutcome & { cash_left_eur: number; boosted: number; reduced: number };
   finestre: {
     prove: number;
     anni?: number;

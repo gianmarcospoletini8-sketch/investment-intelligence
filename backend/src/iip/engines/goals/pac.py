@@ -5,6 +5,13 @@ scelto in poi, al livello a rendimento totale in euro (dividendi reinvestiti), c
 commissione per acquisto. Confronto: la stessa somma totale investita tutta il primo
 giorno (unica soluzione). Imposta finale facoltativa: 26% sul guadagno (ETF, reddito di
 capitale) e bollo 0,2% all'anno sul valore.
+
+PAC con regole (``rule="cali"``, ADR 0049): si mette da parte la stessa somma ogni mese,
+ma si investe di piu' dopo i cali e meno vicino ai massimi, guardando solo i prezzi gia'
+visti (calo dal massimo degli ultimi 12 mesi): -20% o peggio il doppio, -10% una volta e
+mezza, entro -3% dal massimo la meta'. Quello che non si investe resta da parte in
+liquidita' (non rende) e conta nel valore finale; non si investe piu' di quanto messo da
+parte. Stessi versamenti del PAC fisso: il confronto e' alla pari.
 """
 
 from __future__ import annotations
@@ -17,7 +24,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from iip.engines.portfolio.attribution import xirr
 
-MODEL_VERSION = "1.0"
+MODEL_VERSION = "1.1"  # 1.1: PAC con regole
+RULE_STEPS = ((-0.20, 2.0), (-0.10, 1.5))  # calo dal massimo a 12 mesi -> moltiplicatore
+NEAR_HIGH = -0.03
+NEAR_HIGH_MULT = 0.5
 
 
 class PacSpec(BaseModel):
@@ -30,6 +40,7 @@ class PacSpec(BaseModel):
     fee_pct: float = Field(default=0.0, ge=0, le=0.05)
     tax_rate: float = Field(default=0.26, ge=0, le=0.5)  # sul guadagno alla fine
     stamp_duty: float = Field(default=0.002, ge=0, le=0.01)  # annuo sul valore
+    rule: str = Field(default="fisso", pattern="^(fisso|cali)$")
 
 
 class PacPoint(BaseModel):
@@ -58,6 +69,10 @@ class PacOutcome(BaseModel):
     lump_value_eur: float  # stessa somma tutta all'inizio
     lump_net_value_eur: float
     lump_irr: float | None
+    rule: str = "fisso"
+    cash_left_eur: float = 0.0  # messo da parte e non investito (regola "cali")
+    boosted: int = 0  # acquisti maggiorati dopo un calo
+    reduced: int = 0  # acquisti ridotti vicino ai massimi
     curve: list[PacPoint]
     model_version: str = MODEL_VERSION
 
@@ -82,6 +97,19 @@ def _schedule(days: Sequence[date], spec: PacSpec, start: date, end: date) -> li
     return out
 
 
+def multiplier(levels: Sequence[tuple[date, float]], i: int) -> float:
+    """Moltiplicatore del versamento al giorno ``i`` dal calo rispetto al massimo dei 365
+    giorni precedenti (compreso il giorno stesso, gia' visto)."""
+    d, lv = levels[i]
+    lo = bisect.bisect_left([x for x, _ in levels], date.fromordinal(d.toordinal() - 365))
+    peak = max(v for _, v in levels[lo : i + 1])
+    dd = lv / peak - 1
+    for threshold, mult in RULE_STEPS:
+        if dd <= threshold:
+            return mult
+    return NEAR_HIGH_MULT if dd >= NEAR_HIGH else 1.0
+
+
 def simulate_pac(
     levels: Sequence[tuple[date, float]], spec: PacSpec, start: date, end: date
 ) -> PacOutcome:
@@ -94,6 +122,9 @@ def simulate_pac(
     if not buys:
         raise ValueError("nessun giorno di acquisto nel periodo")
     units = invested = fees = stamp = 0.0
+    bought = reserve = 0.0
+    boosted = reduced = 0
+    offset = next(k for k, (d, _) in enumerate(levels) if d >= days[0])
     curve: list[PacPoint] = []
     flows: list[tuple[date, float]] = []
     peak = 0.0
@@ -107,21 +138,30 @@ def simulate_pac(
             units -= cost / lv
             stamp += cost
         if i in buys:
-            fee = spec.fee_eur + spec.amount_eur * spec.fee_pct
-            units += max(spec.amount_eur - fee, 0.0) / lv
+            reserve += spec.amount_eur
+            spend = spec.amount_eur
+            if spec.rule == "cali":
+                mult = multiplier(levels, offset + i)
+                boosted += mult > 1
+                reduced += mult < 1
+                spend = min(spec.amount_eur * mult, reserve)
+            fee = spec.fee_eur + spend * spec.fee_pct
+            units += max(spend - fee, 0.0) / lv
+            bought += spend
+            reserve -= spend
             invested += spec.amount_eur
             fees += fee
             flows.append((d, -spec.amount_eur))
-        value = units * lv
+        value = units * lv + reserve
         curve.append(PacPoint(day=d, invested=invested, value=value))
         if invested > 0:
             peak = max(peak, value)
             if peak > 0:
                 mdd = min(mdd, value / peak - 1)
             worst = min(worst, value / invested - 1)
-    value = units * vals[-1]
-    gain = value - invested
-    tax = max(gain, 0.0) * spec.tax_rate
+    market = units * vals[-1]
+    value = market + reserve
+    tax = max(market - bought, 0.0) * spec.tax_rate
     flows.append((days[-1], value - tax))
     # unica soluzione: tutto il versato al primo giorno di acquisto
     first = min(buys)
@@ -148,6 +188,10 @@ def simulate_pac(
         lump_value_eur=lump_value,
         lump_net_value_eur=lump_value - lump_tax,
         lump_irr=lump_irr,
+        rule=spec.rule,
+        cash_left_eur=reserve,
+        boosted=boosted,
+        reduced=reduced,
         curve=_thin(curve),
     )
 
