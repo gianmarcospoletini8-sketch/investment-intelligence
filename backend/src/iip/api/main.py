@@ -40,6 +40,7 @@ from iip.analysis import (
     portfolio,
     regimes,
     reports,
+    sensitivity,
     tax,
     ucits,
     weekly_report,
@@ -565,6 +566,23 @@ def instrument_liquidity(
         raise HTTPException(404, str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+
+
+@app.get("/api/v1/sensitivities")
+def sensitivities(
+    session: SessionDep,
+    settings: SettingsDep,
+    wl: BrowseDep,
+    as_of: AsOf = None,
+    titoli: Annotated[str | None, Query()] = None,
+) -> dict[str, Any]:
+    """Sensibilita' a mercato, tassi, petrolio e dollaro (ADR 0062); ``titoli`` separati da
+    virgola, altrimenti tutti i titoli della watchlist."""
+    ids = [t.strip() for t in titoli.split(",") if t.strip()] if titoli else None
+    try:
+        return sensitivity.sensitivity_view(Repository(session), wl, _as_of(as_of), settings, ids)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
 
 
 @app.get("/api/v1/instruments/{instrument}/news")

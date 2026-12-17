@@ -1057,6 +1057,27 @@ export interface Journal {
 }
 
 // --- periodo di riflessione (ADR 0060) ---
+// --- sensibilita' a tassi, petrolio e dollaro (ADR 0062) ---
+export interface SensitivityItem {
+  factor: "mercato" | "tassi" | "petrolio" | "dollaro";
+  beta: number;
+  std_error: number;
+  t: number;
+  reliable: boolean;
+  shock: number;
+  move: number;
+}
+
+export interface SensitivityData {
+  titoli: { instrument: string; weeks: number; r2: number | null; items: SensitivityItem[]; missing: string[]; reason: string | null }[];
+  shock: Record<string, number>;
+  etichette: Record<string, string>;
+  benchmark: Record<string, number> | null;
+  tassi: Record<string, string>;
+  note: string[];
+  avvertenza: string;
+}
+
 // --- liquidita' del titolo (ADR 0061) ---
 export interface LiquidityData {
   titolo: string;
@@ -2031,6 +2052,8 @@ export interface GoalResult {
 
 export const api = {
   watchlist: () => call<WatchItem[]>("/watchlist"),
+  sensitivities: (ids?: string[], asOf?: string) =>
+    call<SensitivityData>(`/sensitivities${q({ titoli: ids?.join(","), as_of: asOf })}`),
   liquidity: (id: string, importoEur?: number, asOf?: string) =>
     call<LiquidityData>(`/instruments/${encodeURIComponent(id)}/liquidity${q({ importo_eur: importoEur, as_of: asOf })}`),
   news: (id: string, days = 90, asOf?: string) =>

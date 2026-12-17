@@ -77,8 +77,10 @@ HISTORY_TOLERANCE = timedelta(days=31)
 # nella watchlist: tasso privo di rischio a breve per Sharpe e Sortino (Fase 3.3).
 # DTB3: liquidita' USA. Regimi di mercato (ADR 0041): VIX, spread Baa-Treasury (dal 1986),
 # spread high yield ICE BofA (solo 3 anni gratis), indice di attivita' della Fed di Chicago
-# (media a 3 mesi, con versioni) e curva 10 anni - 3 mesi.
-REQUIRED_FRED_SERIES = frozenset({"DTB3", "VIXCLS", "BAA10Y", "BAMLH0A0HYM2", "CFNAIMA3", "T10Y3M"})
+# (media a 3 mesi, con versioni) e curva 10 anni - 3 mesi. Brent per le sensibilita' (ADR 0062).
+REQUIRED_FRED_SERIES = frozenset(
+    {"DTB3", "VIXCLS", "BAA10Y", "BAMLH0A0HYM2", "CFNAIMA3", "T10Y3M", "DCOILBRENTEU"}
+)
 REQUIRED_ECB_MATURITIES = frozenset({"3M"})
 
 

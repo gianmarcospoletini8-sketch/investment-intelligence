@@ -260,3 +260,18 @@ def test_liquidity_view(market: Repository) -> None:
     assert big["days_to_sell"] == pytest.approx(100.0) and big["level"] == "bassa"
     with pytest.raises(LookupError):
         liquidity_view(market, WL, "XXX", END, SETTINGS)
+
+
+def test_sensitivity_view(market: Repository) -> None:
+    """Sensibilita' (ADR 0062): senza Brent la vista lo dice e non si ferma."""
+    from iip.analysis.sensitivity import sensitivity_view
+
+    v = sensitivity_view(market, WL, END, SETTINGS, ["AAA", "ITA"])
+    assert [t["instrument"] for t in v["titoli"]] == ["AAA", "ITA"]
+    assert any("Brent" in n for n in v["note"])
+    assert v["benchmark"] == {"SPY": 0.6, "EXSA": 0.4}
+    aaa = v["titoli"][0]
+    assert aaa["weeks"] >= 52 and "dollaro" in aaa["missing"]  # cambio solo a inizio anno
+    assert [i["factor"] for i in aaa["items"]] == ["mercato"]
+    with pytest.raises(LookupError):
+        sensitivity_view(market, WL, END, SETTINGS, ["XXX"])
