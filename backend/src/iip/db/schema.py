@@ -411,6 +411,25 @@ class SegmentFactRow(Base):
     retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class RiskSectionRow(Base):
+    """Paragrafi della sezione Item 1A di un 10-K (ADR 0072)."""
+
+    __tablename__ = "risk_section"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    subject: Mapped[str] = mapped_column(Text)
+    accession: Mapped[str] = mapped_column(Text)
+    report_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    paragraphs: Mapped[list[str]] = mapped_column(JSONB)
+    words: Mapped[int] = mapped_column(Integer)
+    note: Mapped[str] = mapped_column(Text, default="")
+    source_id: Mapped[str] = mapped_column(ForeignKey("data_source.id"))
+    source_ref: Mapped[str] = mapped_column(Text)
+    nature: Mapped[str] = mapped_column(String(16))
+    known_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    known_at_is_estimated: Mapped[bool] = mapped_column(Boolean, default=False)
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class NewsLabelRow(Base):
     """Classificazione AI di una notizia delle testate (ADR 0038)."""
 

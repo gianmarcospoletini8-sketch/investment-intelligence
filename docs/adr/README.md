@@ -72,3 +72,4 @@
 | 0069 | [Crescita per segmento](0069-crescita-per-segmento.md) | accettata |
 | 0070 | [Pagella dell'allocazione del capitale](0070-allocazione-del-capitale.md) | accettata |
 | 0071 | [Scadenze del debito](0071-scadenze-del-debito.md) | accettata |
+| 0072 | [Nuovi rischi nel 10-K](0072-nuovi-rischi-nel-10k.md) | accettata |
