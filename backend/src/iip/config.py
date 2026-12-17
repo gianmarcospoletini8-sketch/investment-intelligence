@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -74,6 +76,9 @@ class Settings(BaseSettings):
     alert_var_threshold: float = 0.02
     # AI Research Analyst (Fase 2). La chiave sta solo nel file .env, mai nel codice.
     anthropic_api_key: str = ""
+    # Data di scadenza della chiave, se la Console ne mostra una (ADR 0087): avvisi da 30
+    # giorni prima nella home e su Telegram. Vuota = nessun avviso.
+    ai_key_expires: date | None = None
     ai_model: str = "claude-opus-5-5"
     ai_effort: str = "medium"
     ai_max_tokens: int = 16000

@@ -72,6 +72,8 @@ class AlertKind(StrEnum):
     YEAR_END = "fine_anno"
     # Campanelli d'allarme nei depositi SEC (ADR 0067)
     RED_FLAG = "campanello"
+    # Scadenza della chiave AI (ADR 0087)
+    AI_KEY = "chiave_ai"
 
 
 KIND_ORDER = {k: i for i, k in enumerate(AlertKind)}
@@ -521,3 +523,40 @@ def format_message(alerts: Sequence[Alert], day: date) -> str:
         lines.append(f"- {a.text}")
     lines += ["", "Descrivono cambiamenti dei dati, non sono ordini di acquisto o vendita."]
     return "\n".join(lines)
+
+
+KEY_STEPS = (30, 14, 7, 3, 1)
+
+
+def ai_key_step(days_left: int) -> int | None:
+    """Gradino dell'avviso: 30, 14, 7, 3, 1 giorni prima, 0 se scaduta; None se lontana."""
+    if days_left <= 0:
+        return 0
+    steps = [s for s in KEY_STEPS if days_left <= s]
+    return min(steps) if steps else None
+
+
+def ai_key_alert(expires: date, days_left: int) -> Alert | None:
+    """Promemoria della scadenza della chiave API di Claude (ADR 0087), un avviso per
+    gradino."""
+    step = ai_key_step(days_left)
+    if step is None:
+        return None
+    key = f"chiave_ai:{expires.isoformat()}:{step}"
+    when = (
+        f"e' scaduta il {expires:%d/%m/%Y}"
+        if days_left <= 0
+        else f"scade tra {days_left} giorni ({expires:%d/%m/%Y})"
+    )
+    return Alert(
+        kind=AlertKind.AI_KEY,
+        instrument="AI",
+        key=key,
+        ref=key,
+        text=(
+            f"Chiave API di Claude: {when}. Creane una nuova nella Claude Console, mettila in "
+            "IIP_ANTHROPIC_API_KEY nel file .env con la nuova scadenza in IIP_AI_KEY_EXPIRES, "
+            "poi lancia aggiorna.bat."
+        ),
+        data={"scadenza": expires.isoformat(), "giorni": days_left},
+    )

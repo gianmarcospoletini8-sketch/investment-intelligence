@@ -32,8 +32,10 @@ Ci sono due protezioni, e conviene usarle entrambe:
 5. Nella cartella del progetto apri il file `.env` con il Blocco note e completa la riga:
    ```
    IIP_ANTHROPIC_API_KEY=sk-ant-...la-tua-chiave...
+   IIP_AI_KEY_EXPIRES=2027-01-08
    ```
-   Salva. **Non incollare mai la chiave in chat, email o nel repository.**
+   La seconda riga e' la data di scadenza della chiave, se la Console ne mostra una: da 30
+   giorni prima la home e Telegram ti avvisano (ADR 0087). Salva. **Non incollare mai la chiave in chat, email o nel repository.**
 6. Nel Prompt dei comandi, dalla cartella del progetto:
    ```
    docker compose up -d --build
