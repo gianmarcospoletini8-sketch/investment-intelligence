@@ -43,6 +43,7 @@ from iip.analysis import (
     regimes,
     reports,
     scenario,
+    segments,
     sensitivity,
     tax,
     ucits,
@@ -565,6 +566,17 @@ def instrument_red_flags(
     """Campanelli d'allarme nei depositi SEC (ADR 0067): ritardi, riesposizioni, revisore."""
     try:
         return red_flags.red_flags_view(Repository(session), wl, instrument, _as_of(as_of), anni)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@app.get("/api/v1/instruments/{instrument}/segments")
+def instrument_segments(
+    instrument: str, session: SessionDep, wl: BrowseDep, as_of: AsOf = None
+) -> dict[str, Any]:
+    """Crescita per segmento dai bilanci SEC (ADR 0069)."""
+    try:
+        return segments.segments_view(Repository(session), wl, instrument, _as_of(as_of))
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
 

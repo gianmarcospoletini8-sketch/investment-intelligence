@@ -370,6 +370,47 @@ class EarningsDateRow(Base):
     retrieved_on: Mapped[date] = mapped_column(Date)
 
 
+class SegmentFilingRow(Base):
+    """Bilancio annuale letto per i segmenti, anche se non ne aveva (ADR 0069)."""
+
+    __tablename__ = "segment_filing"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    subject: Mapped[str] = mapped_column(Text)
+    accession: Mapped[str] = mapped_column(Text)
+    form: Mapped[str] = mapped_column(String(8))
+    report_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    facts: Mapped[int] = mapped_column(Integer)
+    note: Mapped[str] = mapped_column(Text, default="")
+    source_id: Mapped[str] = mapped_column(ForeignKey("data_source.id"))
+    source_ref: Mapped[str] = mapped_column(Text)
+    nature: Mapped[str] = mapped_column(String(16))
+    known_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    known_at_is_estimated: Mapped[bool] = mapped_column(Boolean, default=False)
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class SegmentFactRow(Base):
+    """Valore di un segmento in un esercizio, come nel deposito (ADR 0069)."""
+
+    __tablename__ = "segment_fact"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    subject: Mapped[str] = mapped_column(Text)
+    accession: Mapped[str] = mapped_column(Text)
+    axis: Mapped[str] = mapped_column(Text)
+    member: Mapped[str] = mapped_column(Text)
+    concept: Mapped[str] = mapped_column(Text)
+    period_start: Mapped[date] = mapped_column(Date)
+    period_end: Mapped[date] = mapped_column(Date)
+    value: Mapped[Decimal] = mapped_column(Numeric)
+    currency: Mapped[str] = mapped_column(String(8))
+    source_id: Mapped[str] = mapped_column(ForeignKey("data_source.id"))
+    source_ref: Mapped[str] = mapped_column(Text)
+    nature: Mapped[str] = mapped_column(String(16))
+    known_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    known_at_is_estimated: Mapped[bool] = mapped_column(Boolean, default=False)
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class NewsLabelRow(Base):
     """Classificazione AI di una notizia delle testate (ADR 0038)."""
 

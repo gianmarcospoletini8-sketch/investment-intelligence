@@ -69,3 +69,4 @@
 | 0066 | [Flusso di cassa al netto delle stock option](0066-fcf-al-netto-delle-stock-option.md) | accettata |
 | 0067 | [Campanelli d'allarme nei depositi SEC](0067-campanelli-nei-depositi.md) | accettata |
 | 0068 | [Stabilita' della redditivita'](0068-stabilita-della-redditivita.md) | accettata |
+| 0069 | [Crescita per segmento](0069-crescita-per-segmento.md) | accettata |
