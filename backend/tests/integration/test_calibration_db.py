@@ -44,6 +44,11 @@ def test_calibration_rolls_back_and_saves_one_run(screened: Repository) -> None:
     assert screened.s.scalar(select(func.count()).select_from(DecisionSnapshotRow)) == 0
     latest = latest_calibration(screened)
     assert latest is not None and latest["calc_run_id"] == out["calc_run_id"]
+    # contatore delle prove (ADR 0043): 12 mesi sono pochi per lo Sharpe sgonfiato
+    assert sim["prove"] is None
+    seen = screened.calibration_trial_keys("taratura")
+    assert f"{sim['versione']}:dcf__12_mesi" in seen
+    assert f"{sim['versione']}:indice_SPY" in seen or not any("indice_" in k for k in keys)
 
 
 def test_calibration_with_historical_universe(screened: Repository) -> None:  # noqa: F811

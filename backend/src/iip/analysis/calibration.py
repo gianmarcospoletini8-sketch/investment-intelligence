@@ -73,11 +73,13 @@ from iip.engines.decision.strategies import (
     multifactor,
     stock_momentum,
 )
+from iip.engines.decision.trials import is_trial, out_of_sample, trial_report
 from iip.engines.market import RateConvention, annual_effective
 from iip.engines.series.returns import ReturnKind
 
 MODEL = "taratura"
 HISTORICAL_MODEL = "universo_storico"
+TRIAL_REFERENCE = "SPY"  # le prove si misurano come eccesso sull'S&P 500
 TAX_NOTE = (
     "Imposte italiane (regime amministrato): 26% a ogni vendita in guadagno, minusvalenze "
     "dei titoli e perdite degli ETF nello zainetto per 4 anni, guadagni degli ETF senza "
@@ -602,6 +604,11 @@ def run_calibration(
             },
         }
     sim_info["tasso_liquidita"] = "curva BCE AAA 3 mesi" if cash_rate else None
+    # contatore delle prove e Sharpe sgonfiato (ADR 0043)
+    seen = {k for k in repo.calibration_trial_keys(MODEL) if is_trial(k.split(":", 1)[-1])}
+    this_run = {f"{SIM_VERSION}:{r.key}" for r in sims if is_trial(r.key)}
+    sim_info["prove"] = trial_report(sims, f"indice_{TRIAL_REFERENCE}", len(seen - this_run))
+    sim_info["fuori_campione"] = out_of_sample(sims, f"indice_{TRIAL_REFERENCE}")
     result: dict[str, Any] = {
         "creata": today.isoformat(),
         "anni": years,
@@ -676,6 +683,26 @@ def format_calibration(out: dict[str, Any]) -> str:
             f"  +{w['entry_raised_by'] * 100:3.0f} punti: {w['buys']:4d} occasioni "
             f"({w['share'] * 100:4.1f}%), eccesso medio 12 mesi {exc} "
             f"(su {o['n_with_outcome']})"
+        )
+    trials = (out.get("simulazione") or {}).get("prove")
+    if trials:
+        best = trials["per_combinazione"][trials["migliore"]]
+        lines += [
+            "",
+            f"Prove registrate: {trials['prove_totali']} "
+            f"({trials['prove_in_questa_taratura']} in questa taratura). Migliore contro "
+            f"l'S&P 500: {trials['migliore']}, probabilita' che batta l'indice per merito "
+            f"{best['probabilita'] * 100:.0f}% (senza correzione "
+            f"{best['probabilita_senza_correzione'] * 100:.0f}%).",
+        ]
+    oos = (out.get("simulazione") or {}).get("fuori_campione")
+    if oos:
+        lines.append(
+            f"Prova su dati mai visti: scelta {oos['scelta']} sul periodo "
+            f"{oos['periodo_scelta'][0]} - {oos['periodo_scelta'][1]}; dopo fa "
+            f"{oos['scelta_seconda_meta'] * 100:+.1f}% l'anno contro "
+            f"{oos['indice_seconda_meta'] * 100:+.1f}% dell'S&P 500 "
+            f"(posto {oos['scelta_posto']} su {oos['combinazioni']})."
         )
     if out.get("errori"):
         lines += ["", f"Date non calcolate: {len(out['errori'])}"]
