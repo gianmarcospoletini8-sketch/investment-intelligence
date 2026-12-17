@@ -152,6 +152,36 @@ export interface EarningsQuality {
   nota: string;
 }
 
+export interface SeasonalityMonth {
+  mese: number;
+  nome: string;
+  anni: number;
+  media: number | null;
+  mediana: number | null;
+  quota_positivi: number | null;
+  p: number | null;
+  p_corretto: number | null;
+  significativo: boolean;
+}
+
+export interface Seasonality {
+  instrument: string;
+  dal: string | null;
+  mesi_osservati: number;
+  anni: number;
+  per_mese: SeasonalityMonth[];
+  sell_in_may: {
+    anni: { anno: number; maggio_ottobre: number; novembre_aprile: number }[];
+    media_maggio_ottobre: number | null;
+    media_novembre_aprile: number | null;
+    p: number | null;
+    significativo: boolean;
+  };
+  verdetto: string;
+  avvisi: string[];
+  nota: string;
+}
+
 export interface ChartNote {
   id: string;
   data: string;
@@ -3010,6 +3040,8 @@ export const api = {
     call<SegmentsData>(`/instruments/${encodeURIComponent(id)}/segments${q({ as_of: asOf })}`),
   earningsQuality: (id: string, asOf?: string) =>
     call<EarningsQuality>(`/instruments/${encodeURIComponent(id)}/earnings-quality${q({ as_of: asOf })}`),
+  seasonality: (id: string, asOf?: string) =>
+    call<Seasonality>(`/instruments/${encodeURIComponent(id)}/seasonality${q({ as_of: asOf })}`),
   redFlags: (id: string, asOf?: string) =>
     call<RedFlagsData>(`/instruments/${encodeURIComponent(id)}/red-flags${q({ as_of: asOf })}`),
   liquidity: (id: string, importoEur?: number, asOf?: string) =>

@@ -582,3 +582,11 @@ def test_earnings_quality(client: TestClient) -> None:
     assert last["sloan"] is not None
     assert last["beneish"]["m_score"] is None and last["beneish"]["mancano"]
     assert client.get("/api/v1/instruments/BENCH/earnings-quality").status_code == 404
+
+
+def test_seasonality(client: TestClient) -> None:
+    """Stagionalita' (ADR 0124): con un anno di prezzi di prova il verdetto chiede piu' anni."""
+    out = client.get("/api/v1/instruments/EXMPL/seasonality").json()
+    assert len(out["per_mese"]) == 12 and out["mesi_osservati"] >= 1
+    assert "servono almeno" in out["verdetto"]
+    assert client.get("/api/v1/instruments/ZZZ/seasonality").status_code == 404
