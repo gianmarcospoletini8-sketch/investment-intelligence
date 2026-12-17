@@ -19,7 +19,12 @@ quella data erano nell'S&P 500 (universo storico, ADR 0032):
    e rendimento del free cash flow, piu' alto = piu' economico; PE negativo = il meno
    economico) e momentum 12-1; servono il momentum e almeno un'altra parte (Asness, Frazzini,
    Pedersen 2019; Fama-French);
-5. ``nucleo_*``: 70% nell'S&P 500 (``SPY``) e 30% in una delle strategie sopra.
+5. ``maestri`` (1.2, ADR 0091): "copia i maestri". A ogni fine mese, per ogni grande gestore
+   l'ultimo modulo 13F **depositato** entro quel giorno (non piu' vecchio di 9 mesi); dei suoi
+   10 titoli piu' pesanti si somma il peso, gestore per gestore; si tengono a pesi uguali i 20
+   titoli con la somma piu' alta (le "idee migliori" condivise, Cohen-Polk-Silli 2010). Si
+   cambia solo quando cambia la lista (in pratica dopo i nuovi depositi, ogni trimestre);
+6. ``nucleo_*``: 70% nell'S&P 500 (``SPY``) e 30% in una delle strategie sopra.
 
 L'andamento si misura anche sui 12 mesi prima del periodo simulato, cosi' la prima scelta
 e' alla prima data; se una strategia non puo' ancora scegliere, i soldi restano nell'S&P 500.
@@ -33,7 +38,7 @@ from collections.abc import Mapping, Sequence
 from datetime import date
 from typing import NamedTuple
 
-STRATEGY_VERSION = "1.1"  # 1.1: multifattore qualita' + valore + momentum
+STRATEGY_VERSION = "1.2"  # 1.1: multifattore; 1.2: copia i maestri (13F)
 TOP_STOCKS = 20
 TOP_ETFS = 3
 TOP_MULTI = 40
@@ -51,10 +56,12 @@ STRATEGY_LABELS = {
     "qualita_momentum": "Qualita' + momentum",
     "rotazione_etf": "Rotazione fra gli ETF",
     "multifattore": "Multifattore: qualita' + valore + momentum (40 titoli)",
+    "maestri": "Copia i maestri: 20 idee migliori dei grandi gestori (13F)",
     "nucleo_momentum": "70% S&P 500 + 30% momentum",
     "nucleo_qualita_momentum": "70% S&P 500 + 30% qualita' + momentum",
     "nucleo_rotazione_etf": "70% S&P 500 + 30% rotazione ETF",
     "nucleo_multifattore": "70% S&P 500 + 30% multifattore",
+    "nucleo_maestri": "70% S&P 500 + 30% copia i maestri",
 }
 
 Levels = Mapping[str, Mapping[date, float]]  # strumento -> fine mese -> livello
@@ -208,6 +215,46 @@ def etf_rotation(
             if dest:
                 w[dest] = w.get(dest, 0.0) + 1.0 / top
         out[d] = w
+    return out
+
+
+MASTERS_PER_MANAGER = 10
+MASTERS_TOP = 20
+MASTERS_MIN = 10
+MASTERS_MAX_AGE_DAYS = 270
+
+# gestore -> depositi (giorno in cui il modulo e' diventato pubblico, ticker -> peso)
+MasterFilings = Mapping[str, Sequence[tuple[date, Mapping[str, float]]]]
+
+
+def copy_masters(
+    dates: Sequence[date],
+    filings: MasterFilings,
+    levels: Levels,
+    per_manager: int = MASTERS_PER_MANAGER,
+    top: int = MASTERS_TOP,
+) -> Weights:
+    """Pesi quando cambia la lista dei titoli scelti dai depositi 13F noti a ogni data."""
+    out: Weights = {}
+    last: set[str] = set()
+    for d in dates:
+        score: dict[str, float] = {}
+        for _, rows in sorted(filings.items()):
+            known = [(k, w) for k, w in rows if k <= d and (d - k).days <= MASTERS_MAX_AGE_DAYS]
+            if not known:
+                continue
+            _, weights = max(known, key=lambda x: x[0])
+            usable = {t: w for t, w in weights.items() if levels.get(t, {}).get(d)}
+            best = sorted(usable.items(), key=lambda kv: (-kv[1], kv[0]))[:per_manager]
+            total = sum(w for _, w in best)
+            for t, w in best:
+                score[t] = score.get(t, 0.0) + (w / total if total > 0 else 0.0)
+        if len(score) < MASTERS_MIN:
+            continue
+        chosen = {t for t, _ in sorted(score.items(), key=lambda kv: (-kv[1], kv[0]))[:top]}
+        if chosen != last:
+            out[d] = dict.fromkeys(sorted(chosen), 1.0 / len(chosen))
+            last = chosen
     return out
 
 

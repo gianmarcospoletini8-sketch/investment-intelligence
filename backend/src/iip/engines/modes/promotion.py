@@ -22,7 +22,7 @@ from pydantic import BaseModel, ConfigDict
 
 from iip.engines.decision.trials import STRONG
 
-CANDIDATES = ("momentum", "qualita_momentum", "rotazione_etf", "multifattore")
+CANDIDATES = ("momentum", "qualita_momentum", "rotazione_etf", "multifattore", "maestri")
 REFERENCE = "indice_SPY"
 SHORT_YEARS = 10
 LONG_YEARS = 16

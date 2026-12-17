@@ -61,6 +61,7 @@ from iip.analysis import (
 )
 from iip.analysis import arena as arena_analysis
 from iip.analysis import estimates as estimates_report
+from iip.analysis import masters as masters_analysis
 from iip.analysis import modes as modes_analysis
 from iip.analysis.backtest import MODEL, run_backtest, strategies_catalog
 from iip.analysis.screener import MODEL as SCREEN_MODEL
@@ -1675,6 +1676,12 @@ def arena_overview(
 ) -> dict[str, Any]:
     """Modalita' e strategie contro indici e gestori professionali, alle stesse regole."""
     return arena_analysis.arena(Repository(session), wl, _config_dir(settings), _as_of(as_of), anni)
+
+
+@app.get("/api/v1/masters")
+def masters_overview(session: SessionDep, as_of: AsOf = None) -> dict[str, Any]:
+    """Copia i maestri: ultimi portafogli 13F dei grandi gestori e la lista di oggi."""
+    return masters_analysis.overview(Repository(session), _as_of(as_of))
 
 
 @app.get("/api/v1/modes/plan")

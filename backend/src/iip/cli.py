@@ -40,6 +40,8 @@
   mese i titoli del campione che erano nell'S&P 500 e gli ETF dell'elenco (fino a 16 anni).
 - ``taratura --lordo``: simulazione senza imposte italiane e bollo (di norma incluse,
   ADR 0042).
+- ``maestri``: scarica i portafogli 13F dei grandi gestori di ``config/maestri.json`` e i
+  prezzi dei loro titoli, per la strategia "Copia i maestri" (ADR 0091).
 - ``universo-storico [--campione N] [--limite-tiingo N] [--riprova]``: sceglie 300 titoli
   tra gli ex e attuali componenti dell'S&P 500 dal 2010, scarica prezzi (Tiingo entro il
   limite mensile gratuito, Yahoo), bilanci SEC ed ETF dell'elenco. Si puo' rilanciare.
@@ -162,6 +164,36 @@ def _run_once(settings: Settings, force: bool = False, report_health: bool = Fal
 
 def _storico_dir(settings: Settings) -> Path:
     return Path(settings.watchlist_path).parent / "storico"
+
+
+def _masters(settings: Settings) -> int:
+    """``iip maestri``: portafogli 13F dei grandi gestori e prezzi dei loro titoli (ADR 0091)."""
+    from iip.dal.adapters import openfigi, sec_13f, yahoo  # noqa: PLC0415
+    from iip.jobs.masters import MastersDownloader, format_summary  # noqa: PLC0415
+
+    if "@" not in settings.sec_user_agent:
+        print("Serve IIP_SEC_USER_AGENT con un contatto email nel file .env", file=sys.stderr)  # noqa: T201
+        return 1
+    engine = create_engine(settings.database_url, pool_pre_ping=True)
+    try:
+        with sessionmaker(engine)() as session:
+            repo = Repository(session)
+            ya = yahoo.YahooAdapter()
+            repo.upsert_source(ya.info)
+            dl = MastersDownloader(
+                repo,
+                sec_13f.Sec13fAdapter(settings.sec_user_agent),
+                openfigi.OpenFigiAdapter(),
+                {"yfinance": ya},
+                _now,
+                lambda line: print(line, flush=True),  # noqa: T201
+            )
+            out = dl.run(Path(settings.watchlist_path).parent, checkpoint=session.commit)
+            session.commit()
+    finally:
+        engine.dispose()
+    print(format_summary(out))  # noqa: T201
+    return 0
 
 
 def _historical(settings: Settings, args: argparse.Namespace) -> int:
@@ -677,6 +709,7 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="simulazione senza imposte italiane e bollo (di norma incluse, ADR 0042)",
     )
+    sub.add_parser("maestri")
     us = sub.add_parser("universo-storico")
     us.add_argument("--campione", type=int, default=300, help="titoli del campione (300)")
     us.add_argument(
@@ -846,6 +879,8 @@ def main(argv: list[str] | None = None) -> int:
             engine.dispose()
         print(operational.format_table(table))  # noqa: T201
         return 0
+    if args.cmd == "maestri":
+        return _masters(settings)
     if args.cmd == "universo-storico":
         return _historical(settings, args)
     if args.cmd == "taratura":

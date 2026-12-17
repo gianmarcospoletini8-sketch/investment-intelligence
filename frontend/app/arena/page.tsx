@@ -4,7 +4,7 @@
 
 import { useState } from "react";
 import { ErrorNote, useLoad } from "@/components/bits";
-import { api, type ArenaRow } from "@/lib/api";
+import { api, type ArenaRow, type MastersOverview } from "@/lib/api";
 import { money, pct } from "@/lib/format";
 
 const GROUPS: Record<ArenaRow["gruppo"], string> = {
@@ -26,10 +26,81 @@ function signed(x: number | null): string {
   return `${x > 0 ? "+" : ""}${pct(x)}`;
 }
 
+function Masters({ m }: { m: MastersOverview }) {
+  return (
+    <div className="card">
+      <h2>Copia i maestri</h2>
+      <p className="small muted">
+        I portafogli che i grandi gestori dichiarano alla SEC ogni trimestre (moduli 13F). La strategia &quot;Copia i maestri&quot; della
+        Taratura tiene i 20 titoli piu&apos; presenti fra i 10 piu&apos; pesanti di ogni gestore, usando solo i moduli gia&apos;
+        pubblicati a ogni data.
+      </p>
+      {!m.dati ? (
+        <p>{m.nota}</p>
+      ) : (
+        <>
+          <h3>La lista di oggi</h3>
+          <table className="small">
+            <thead>
+              <tr>
+                <th>Titolo</th>
+                <th>Punteggio</th>
+                <th>Chi lo tiene fra i primi 10</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(m.lista ?? []).map((x) => (
+                <tr key={x.ticker}>
+                  <td>
+                    <a href={`/titolo/${encodeURIComponent(x.ticker)}`}>{x.ticker}</a>
+                  </td>
+                  <td>{x.punteggio.toFixed(2)}</td>
+                  <td>{x.gestori.join(", ")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <h3>I gestori</h3>
+          <div className="grid3">
+            {(m.gestori ?? []).map((g) => (
+              <div key={g.cik} className="trial-text">
+                <h4>
+                  {g.nome}
+                  {g.persona ? ` (${g.persona})` : ""}
+                </h4>
+                <p className="small muted">
+                  {g.errore
+                    ? `Errore: ${g.errore}`
+                    : g.ultimo_deposito
+                      ? `Modulo del ${g.ultimo_deposito}${g.trimestre ? `, trimestre al ${g.trimestre}` : ""}`
+                      : "Nessun modulo negli ultimi 9 mesi"}
+                </p>
+                <ol className="small">
+                  {g.posizioni.map((p, i) => (
+                    <li key={i} className={p.con_prezzi ? "" : "muted"}>
+                      {p.ticker ?? p.nome} {pct(p.peso)}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ))}
+          </div>
+          <p className="small muted">
+            Codici tradotti in ticker: {m.cusip?.con_ticker} su {m.cusip?.totali}. Titoli con prezzi: {m.prezzi?.ok}
+            {m.prezzi?.senza_prezzi.length ? `; senza prezzi: ${m.prezzi.senza_prezzi.join(", ")}` : ""}.
+          </p>
+        </>
+      )}
+      <p className="small muted">{m.avvertenza}</p>
+    </div>
+  );
+}
+
 export default function Arena() {
   const [anni, setAnni] = useState<number | undefined>(undefined);
   const r = useLoad(() => api.arena(anni), [anni]);
   const d = r.data;
+  const masters = useLoad(() => api.masters(), []);
   return (
     <>
       <h1>Arena</h1>
@@ -156,6 +227,7 @@ export default function Arena() {
           <p className="small muted">{d.avvertenza}</p>
         </>
       ) : null}
+      {masters.data ? <Masters m={masters.data} /> : null}
     </>
   );
 }
