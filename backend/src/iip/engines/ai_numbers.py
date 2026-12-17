@@ -17,6 +17,7 @@ LABELS = {
     "rischi": "Rischi nuovi del 10-K",
     "movimento": "Perche' si e' mosso",
     "assenza": "Cosa mi sono perso",
+    "confronto": "Confronto ragionato",
 }
 RULES = {
     "numero_non_corrispondente": "numero assente dai dati citati",

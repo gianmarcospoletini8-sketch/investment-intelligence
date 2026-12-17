@@ -31,6 +31,7 @@ from iip.analysis import (
     breadth,
     calibration,
     cb_liquidity,
+    compare,
     crash_plan,
     decision,
     dividends,
@@ -678,6 +679,33 @@ def absence_explain(
     """Poche frasi di Claude Haiku su cosa e' cambiato (ADR 0083)."""
     try:
         return absence.explain(Repository(session), llm, wl, settings, _aware(body.dal), now)
+    except (BudgetExceededError, LookupError, ValueError) as exc:
+        raise _ai_errors(exc) from exc
+
+
+class CompareRequest(BaseModel):
+    a: str
+    b: str
+
+
+@app.get("/api/v1/compare")
+def compare_view(a: str, b: str, session: SessionDep) -> dict[str, Any]:
+    """Due schede decisionali voce per voce (ADR 0084)."""
+    try:
+        return compare.view(Repository(session), a, b)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.post("/api/v1/compare/explain")
+def compare_explain(
+    body: CompareRequest, session: SessionDep, settings: SettingsDep, llm: StructuredDep
+) -> dict[str, Any]:
+    """Confronto ragionato di Claude sugli stessi numeri (ADR 0084)."""
+    try:
+        return compare.explain(Repository(session), llm, settings, body.a, body.b, now)
     except (BudgetExceededError, LookupError, ValueError) as exc:
         raise _ai_errors(exc) from exc
 
