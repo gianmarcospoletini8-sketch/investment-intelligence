@@ -34,6 +34,7 @@ from iip.core.provenance import Nature, Provenance
 from iip.dal import notify
 from iip.dal.adapters import (
     ecb_fx,
+    ecb_hicp,
     ecb_yc,
     eodhd,
     esef,
@@ -302,7 +303,15 @@ def build_jobs(
     """Restituisce i job attivi e l'elenco di quelli non attivabili, con il motivo."""
     jobs: list[JobSpec] = []
     disabled: list[str] = []
-    infos = [ecb_fx.INFO, ecb_yc.INFO, esef.INFO, esma_firds.INFO, fred.INFO, sec_edgar.INFO]
+    infos = [
+        ecb_fx.INFO,
+        ecb_hicp.INFO,
+        ecb_yc.INFO,
+        esef.INFO,
+        esma_firds.INFO,
+        fred.INFO,
+        sec_edgar.INFO,
+    ]
     infos += [
         sec_listings.INFO,
         stooq.INFO,
@@ -313,7 +322,7 @@ def build_jobs(
         shiller.INFO,
     ]
     infos += [sec_filings.INFO, finnhub.INFO, yahoo_news.INFO, sec_segments.INFO, sec_risks.INFO]
-    infos += [sec_profile.INFO, sec_pay.INFO, sec_frames.INFO]
+    infos += [sec_profile.INFO, sec_pay.INFO, sec_frames.INFO, ecb_hicp.INFO]
 
     def with_repo(
         fn: Callable[[Repository, date], dict[str, Any]],
@@ -354,6 +363,17 @@ def build_jobs(
         return {"maturities": out}
 
     jobs.append(JobSpec("rates_ecb_yc", Mode.PER_DAY, with_repo(yc_job)))
+
+    # Prezzi al consumo italiani per capitolo (ADR 0079): una richiesta per tutti i capitoli,
+    # dall'ultimo mese salvato (la prima volta 6 anni, per l'inflazione personale a 5 anni).
+    hicp = ecb_hicp.EcbHicpAdapter()
+
+    def hicp_job(repo: Repository, day: date) -> dict[str, Any]:
+        first, last = repo.fact_end_range(ecb_hicp.SUBJECT.format(country="IT"), ecb_hicp.TOTAL)
+        start = (last - timedelta(days=62)) if last else day - timedelta(days=round(365.25 * 6))
+        return _store(repo, hicp.indices(start))
+
+    jobs.append(JobSpec("prices_hicp", Mode.LATEST, with_repo(hicp_job)))
 
     # Prezzi.
     price_adapters: dict[str, Provider] = {"yfinance": yahoo.YahooAdapter()}

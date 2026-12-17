@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -34,6 +34,7 @@ from iip.analysis import (
     earnings_season,
     emergency,
     goals,
+    inflation,
     liquidity,
     news,
     news_impact,
@@ -1576,6 +1577,20 @@ class EmergencyRequest(BaseModel):
     liquidita_eur: float = 0.0
     risparmio_mensile_eur: float = 0.0
     correzione_mesi: int = 0
+
+
+class InflationRequest(BaseModel):
+    pesi: dict[str, float] = Field(default_factory=dict)  # capitolo ECOICOP -> quota di spesa
+
+
+@app.post("/api/v1/goals/inflation")
+def goals_inflation(
+    body: InflationRequest, session: SessionDep, as_of: AsOf = None
+) -> dict[str, Any]:
+    """Inflazione personale contro quella ufficiale (ADR 0079); i pesi non sono salvati."""
+    if any(v < 0 for v in body.pesi.values()):
+        raise HTTPException(422, "i pesi non possono essere negativi")
+    return inflation.view(Repository(session), body.pesi, _as_of(as_of))
 
 
 @app.post("/api/v1/goals/emergency")
