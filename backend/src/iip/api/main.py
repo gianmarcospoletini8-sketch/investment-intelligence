@@ -75,6 +75,8 @@ from iip.analysis.backtest import MODEL, run_backtest, strategies_catalog
 from iip.analysis.screener import MODEL as SCREEN_MODEL
 from iip.analysis.screener import fields_catalog, run_screener
 from iip.config import Settings
+from iip.core import chart_notes
+from iip.core.chart_notes import load_notes as load_chart_notes
 from iip.core.labels import load_labels, save_labels
 from iip.core.labels import summary as labels_summary
 from iip.core.labels import with_item as labels_with_item
@@ -642,6 +644,64 @@ def prices(
     days: Annotated[int, Query(ge=5, le=3650)] = 730,
 ) -> dict[str, Any]:
     return reports.price_history(session, wl, instrument, _as_of(as_of), days)
+
+
+def _note_target(instrument: str, wl: Watchlist) -> str:
+    if wl.instrument(instrument) is None:
+        raise HTTPException(404, f"{instrument} non e' tra gli strumenti con una pagina")
+    return instrument
+
+
+@app.get("/api/v1/instruments/{instrument}/chart-notes")
+def chart_notes_list(instrument: str, settings: SettingsDep, wl: BrowseDep) -> dict[str, Any]:
+    """Note personali sul grafico dei prezzi (ADR 0098), in ordine di data."""
+    iid = _note_target(instrument, wl)
+    items = load_chart_notes(Path(settings.watchlist_path)).get(iid, [])
+    items = sorted(items, key=lambda n: (n.data, n.creata))
+    return {"id": iid, "note": [n.model_dump(mode="json") for n in items]}
+
+
+class ChartNoteRequest(BaseModel):
+    data: date
+    testo: str = Field(min_length=1, max_length=chart_notes.MAX_TEXT)
+    prezzo: float | None = Field(default=None, gt=0)
+
+
+@app.post("/api/v1/instruments/{instrument}/chart-notes")
+def chart_notes_add(
+    instrument: str, req: ChartNoteRequest, settings: SettingsDep, wl: BrowseDep
+) -> dict[str, Any]:
+    """Aggiunge una nota personale (data, prezzo facoltativo, testo) al grafico."""
+    iid = _note_target(instrument, wl)
+    path = Path(settings.watchlist_path)
+    try:
+        notes, note = chart_notes.add(
+            load_chart_notes(path), iid, req.data, req.testo, req.prezzo, now()
+        )
+    except (ValueError, ValidationError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+    try:
+        chart_notes.save_notes(path, notes)
+    except OSError as exc:
+        raise HTTPException(503, f"non riesco a scrivere {path.parent}") from exc
+    return note.model_dump(mode="json")
+
+
+@app.delete("/api/v1/instruments/{instrument}/chart-notes/{note_id}")
+def chart_notes_delete(
+    instrument: str, note_id: str, settings: SettingsDep, wl: BrowseDep
+) -> dict[str, Any]:
+    iid = _note_target(instrument, wl)
+    path = Path(settings.watchlist_path)
+    try:
+        notes = chart_notes.remove(load_chart_notes(path), iid, note_id)
+    except KeyError as exc:
+        raise HTTPException(404, f"nota {note_id} non trovata") from exc
+    try:
+        chart_notes.save_notes(path, notes)
+    except OSError as exc:
+        raise HTTPException(503, f"non riesco a scrivere {path.parent}") from exc
+    return {"id": note_id, "tolta": True}
 
 
 @app.get("/api/v1/instruments/{instrument}/red-flags")

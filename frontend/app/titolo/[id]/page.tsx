@@ -19,6 +19,7 @@ import RisksView from "@/components/RisksView";
 import WhyMovedView from "@/components/WhyMovedView";
 import PeersView from "@/components/PeersView";
 import SensitivityView from "@/components/SensitivityView";
+import ChartNotes from "@/components/ChartNotes";
 import { FundamentalsView, MultiplesView, PriceChart } from "@/components/Views";
 import { ErrorNote, useLoad } from "@/components/bits";
 import { api, type Comparables, type Valuation } from "@/lib/api";
@@ -43,6 +44,7 @@ export default function Titolo() {
     }
   }
   const prices = useLoad(() => api.prices(id, 730, asOf || undefined), [id, asOf]);
+  const notes = useLoad(() => api.chartNotes(id), [id]);
   const tech = useLoad(() => api.technical(id, asOf || undefined), [id, asOf]);
   const stats = useLoad(() => api.statistics(id, asOf || undefined), [id, asOf]);
   const decisions = useLoad(() => api.decisions(asOf || undefined), [asOf]);
@@ -123,7 +125,12 @@ export default function Titolo() {
       <section className="card">
         <h2>Prezzo</h2>
         <ErrorNote error={prices.error} />
-        {prices.data ? <PriceChart p={prices.data} /> : <p className="muted small">Caricamento...</p>}
+        {prices.data ? (
+          <PriceChart p={prices.data} notes={notes.data?.note ?? []} />
+        ) : (
+          <p className="muted small">Caricamento...</p>
+        )}
+        <ChartNotes id={id} notes={notes.data?.note ?? null} error={notes.error} onChange={notes.reload} />
       </section>
 
       <section className="card">

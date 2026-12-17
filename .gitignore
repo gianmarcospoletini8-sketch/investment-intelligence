@@ -17,6 +17,8 @@ config/watchlist_aggiunti.json
 config/watchlist_aggiunti.tmp
 config/etichette.json
 config/etichette.tmp
+config/note_grafico.json
+config/note_grafico.tmp
 config/profilo_investitore.json
 config/profilo_investitore.tmp
 config/piano_crolli.json

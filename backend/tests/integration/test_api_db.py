@@ -490,3 +490,25 @@ def test_analyst_estimates(client: TestClient, loaded: Repository) -> None:  # n
         "data": "2025-12-01",
     }
     assert client.get("/api/v1/instruments/NONE/estimates").status_code == 404
+
+
+def test_chart_notes(client: TestClient, tmp_path: Any) -> None:
+    """Note personali sul grafico (ADR 0098): aggiunta, elenco, cancellazione."""
+    settings = Settings(watchlist_path=str(tmp_path / "watchlist.json"))
+    main.app.dependency_overrides[main.get_settings] = lambda: settings
+    url = "/api/v1/instruments/EXMPL/chart-notes"
+    assert client.get(url).json()["note"] == []
+    r = client.post(url, json={"data": "2025-06-02", "testo": "comprato qui", "prezzo": 101.5})
+    assert r.status_code == 200 and r.json()["prezzo"] == 101.5
+    first = r.json()["id"]
+    client.post(url, json={"data": "2025-01-10", "testo": "risultati"})
+    notes = client.get(url).json()["note"]
+    assert [n["testo"] for n in notes] == ["risultati", "comprato qui"]
+    assert client.post(url, json={"data": "2025-01-10", "testo": ""}).status_code == 422
+    future = {"data": AS_OF.date().replace(year=AS_OF.year + 1).isoformat(), "testo": "x"}
+    assert client.post(url, json=future).status_code == 422
+    zzz = "/api/v1/instruments/ZZZ/chart-notes"
+    assert client.post(zzz, json={"data": "2025-01-10", "testo": "x"}).status_code == 404
+    assert client.delete(f"{url}/{first}").status_code == 200
+    assert client.delete(f"{url}/{first}").status_code == 404
+    assert [n["testo"] for n in client.get(url).json()["note"]] == ["risultati"]
