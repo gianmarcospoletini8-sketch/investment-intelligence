@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { JournalPatternsView } from "@/components/JournalPatterns";
 import { JournalWaits } from "@/components/JournalWaits";
+import QuarterReviewView from "@/components/QuarterReview";
 import { JournalForm, JournalList } from "@/components/PaperView";
 import { ErrorNote, useLoad } from "@/components/bits";
 import { api } from "@/lib/api";
@@ -66,6 +67,10 @@ export default function Diario() {
           decisione (e un acquisto simulato). Serve a non comprare d&apos;impulso.
         </p>
         <JournalWaits waits={waits} onChange={j.reload} />
+      </div>
+      <div className="card">
+        <h2>Bilancio del trimestre</h2>
+        <QuarterReviewView />
       </div>
       <div className="card">
         <h2>Errori ricorrenti</h2>
