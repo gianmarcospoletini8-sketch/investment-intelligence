@@ -78,3 +78,4 @@
 | 0075 | [Salute del mercato](0075-salute-del-mercato.md) | accettata |
 | 0076 | [Premio al rischio implicito](0076-premio-al-rischio-implicito.md) | accettata |
 | 0077 | [Probabilità di recessione](0077-probabilita-di-recessione.md) | accettata |
+| 0078 | [Stagione delle trimestrali](0078-stagione-delle-trimestrali.md) | accettata |

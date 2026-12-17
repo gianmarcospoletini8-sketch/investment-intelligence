@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import BreadthCard from "@/components/BreadthCard";
+import EarningsSeasonCard from "@/components/EarningsSeasonCard";
 import Chart, { AXIS, SERIES_1 } from "@/components/Plot";
 import RecessionCard from "@/components/RecessionCard";
 import RiskPremiumCard from "@/components/RiskPremiumCard";
@@ -178,6 +179,10 @@ export default function RegimiPage() {
           <div className="card">
             <h2>Probabilità di recessione negli USA</h2>
             <RecessionCard />
+          </div>
+          <div className="card">
+            <h2>Stagione delle trimestrali</h2>
+            <EarningsSeasonCard />
           </div>
           <div className="card">
             <h2>Rendimento del mese successivo, per fase</h2>

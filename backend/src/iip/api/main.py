@@ -31,6 +31,7 @@ from iip.analysis import (
     crash_plan,
     decision,
     dividends,
+    earnings_season,
     emergency,
     goals,
     liquidity,
@@ -1668,6 +1669,12 @@ def market_risk_premium(
 def recession_probability(session: SessionDep, as_of: AsOf = None) -> dict[str, Any]:
     """Probabilita' di recessione USA a 12 mesi dalla curva dei tassi (ADR 0077)."""
     return recession.view(Repository(session), _as_of(as_of))
+
+
+@app.get("/api/v1/earnings-season")
+def earnings_season_view(session: SessionDep) -> dict[str, Any]:
+    """Stagione delle trimestrali: utili e ricavi contro l'anno prima (ADR 0078)."""
+    return earnings_season.view(Repository(session))
 
 
 # --- fiscalita' italiana (ADR 0039) -------------------------------------------------------
