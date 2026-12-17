@@ -96,6 +96,7 @@ HISTORY_TOLERANCE = timedelta(days=31)
 REQUIRED_FRED_SERIES = frozenset(
     {"DTB3", "VIXCLS", "BAA10Y", "BAMLH0A0HYM2", "CFNAIMA3", "T10Y3M", "DCOILBRENTEU"}
     | {"DGS10", "DFII10"}  # premio al rischio (ADR 0076) e probabilita' di recessione (0077)
+    | {"WALCL", "WTREGEN", "RRPONTSYD", "ECBASSETSW"}  # liquidita' banche centrali (ADR 0080)
 )
 REQUIRED_ECB_MATURITIES = frozenset({"3M"})
 

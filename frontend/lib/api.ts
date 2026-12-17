@@ -2402,6 +2402,26 @@ export interface PersonalInflation {
   pesi_senza_dati?: string[];
 }
 
+export type LiquidityChanges = { "4_settimane": number | null; "13_settimane": number | null; "52_settimane": number | null };
+
+/** Liquidita' delle banche centrali (ADR 0080). */
+export interface CentralBankLiquidity {
+  stato: "espansione" | "contrazione" | "non_valutabile";
+  motivo?: string;
+  nota: string;
+  regole: string;
+  giorno?: string;
+  fed?: number;
+  fed_variazioni?: LiquidityChanges;
+  netta?: number | null;
+  netta_variazioni?: LiquidityChanges;
+  bce?: number | null;
+  bce_giorno?: string | null;
+  bce_variazioni?: LiquidityChanges;
+  sp500_variazioni?: LiquidityChanges;
+  storico?: { giorno: string; fed: number; netta: number | null; bce: number | null; sp500: number | null }[];
+}
+
 export interface Regimes {
   attuale: RegimeMonth | null;
   storico: RegimeMonth[];
@@ -2686,6 +2706,7 @@ export const api = {
   regimes: () => call<Regimes>("/regimes"),
   marketBreadth: () => call<MarketBreadth>("/market-breadth"),
   riskPremium: () => call<RiskPremium>("/risk-premium"),
+  centralBankLiquidity: () => call<CentralBankLiquidity>("/central-bank-liquidity"),
   earningsSeason: () => call<EarningsSeason>("/earnings-season"),
   recession: () => call<RecessionProbability>("/recession-probability"),
   crashPlan: () => call<CrashPlanView>("/crash-plan"),

@@ -28,6 +28,7 @@ from iip.analysis import (
     alerts,
     breadth,
     calibration,
+    cb_liquidity,
     crash_plan,
     decision,
     dividends,
@@ -1754,6 +1755,14 @@ def recession_probability(session: SessionDep, as_of: AsOf = None) -> dict[str, 
 def earnings_season_view(session: SessionDep) -> dict[str, Any]:
     """Stagione delle trimestrali: utili e ricavi contro l'anno prima (ADR 0078)."""
     return earnings_season.view(Repository(session))
+
+
+@app.get("/api/v1/central-bank-liquidity")
+def central_bank_liquidity(
+    session: SessionDep, wl: WatchlistDep, as_of: AsOf = None
+) -> dict[str, Any]:
+    """Bilanci di Fed e BCE e liquidita' netta della Fed (ADR 0080)."""
+    return cb_liquidity.view(Repository(session), wl, _as_of(as_of))
 
 
 # --- fiscalita' italiana (ADR 0039) -------------------------------------------------------
