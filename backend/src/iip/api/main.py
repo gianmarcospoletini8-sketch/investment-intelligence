@@ -931,6 +931,14 @@ def journal(
     return paper.journal_view(Repository(session), wl, _as_of(as_of), settings)
 
 
+@app.get("/api/v1/journal/patterns")
+def journal_patterns(
+    session: SessionDep, wl: WatchlistDep, settings: SettingsDep, as_of: AsOf = None
+) -> dict[str, Any]:
+    """Errori ricorrenti dalle decisioni del diario (ADR 0054)."""
+    return paper.journal_patterns(Repository(session), wl, _as_of(as_of), settings)
+
+
 class JournalRequest(BaseModel):
     titolo: str
     azione: str  # compro / non_compro / vendo / aspetto

@@ -21,6 +21,7 @@ from iip.config import Settings
 from iip.core.watchlist import Watchlist
 from iip.db.repository import Repository
 from iip.db.schema import JournalEntryRow, PaperOrderRow
+from iip.engines.paper import behaviour
 from iip.engines.paper import thesis as thesis_rules
 from iip.engines.paper.journal import ACTION_LABELS, HORIZONS, Action, review
 from iip.engines.paper.ledger import (
@@ -507,5 +508,76 @@ def journal_view(
             k: {"etichetta": lbl, "percentuale": pct}
             for k, (lbl, pct) in thesis_rules.METRICS.items()
         },
+        "avvertenza": DISCLAIMER,
+    }
+
+
+def _shift(day: date, months: int) -> date:
+    """Stesso giorno ``months`` mesi dopo (o prima, se negativo), all'ultimo del mese."""
+    m = day.month - 1 + months
+    y, m = day.year + m // 12, m % 12 + 1
+    last = (date(y + (m == 12), m % 12 + 1, 1) - timedelta(days=1)).day
+    return date(y, m, min(day.day, last))
+
+
+def _excess(
+    market: Market, weights: Mapping[str, float], iid: str, start: date, end: date
+) -> float | None:
+    s, b = market.ret(iid, start, end), market.bench_ret(weights, start, end)
+    return s - b if s is not None and b is not None else None
+
+
+def journal_patterns(
+    repo: Repository, wl: Watchlist, as_of: datetime, settings: Settings
+) -> dict[str, Any]:
+    """Errori ricorrenti dalle decisioni del diario (ADR 0054)."""
+    decisions = [r for r in repo.journal() if r.kind == "decisione"]
+    today = local_day(as_of)
+    facts: list[behaviour.DecisionFacts] = []
+    if decisions:
+        w = settings.paper_benchmark
+        market = Market(repo, wl, {r.instrument for r in decisions} | set(w), as_of)
+        last_buy: dict[str, date] = {}
+        for d in decisions:
+            after_end = _shift(d.decided, behaviour.AFTER_MONTHS)
+            gain = None
+            if d.action == "compro":
+                last_buy[d.instrument] = d.decided
+            elif d.action == "vendo" and d.instrument in last_buy:
+                gain = market.ret(d.instrument, last_buy.pop(d.instrument), d.decided)
+            facts.append(
+                behaviour.DecisionFacts(
+                    id=d.id,
+                    instrument=d.instrument,
+                    day=d.decided,
+                    action=d.action or "aspetto",
+                    prior_excess=_excess(
+                        market,
+                        w,
+                        d.instrument,
+                        _shift(d.decided, -behaviour.CHASE_MONTHS),
+                        d.decided,
+                    ),  # fmt: skip
+                    after_excess=(
+                        _excess(market, w, d.instrument, d.decided, after_end)
+                        if after_end <= today
+                        else None
+                    ),
+                    since_return=market.ret(d.instrument, d.decided, today),
+                    sale_gain=gain,
+                )
+            )
+    patterns = behaviour.find_patterns(facts, today)
+    return {
+        "as_of": as_of.isoformat(),
+        "decisioni": len(facts),
+        "abitudini": [p.model_dump(mode="json") for p in patterns],
+        "trovate": [p.key for p in patterns if p.found],
+        "versione_modello": behaviour.MODEL_VERSION,
+        "nota": (
+            "Le abitudini si cercano sui rendimenti in euro del titolo e del benchmark "
+            "prima e dopo ogni decisione. Con poche decisioni i numeri dicono poco: "
+            "un caso isolato puo' essere sfortuna."
+        ),
         "avvertenza": DISCLAIMER,
     }

@@ -1055,6 +1055,27 @@ export interface Journal {
   avvertenza: string;
 }
 
+// --- errori ricorrenti dal diario (ADR 0054) ---
+export interface JournalPattern {
+  key: string;
+  label: string;
+  found: boolean;
+  cases: number;
+  out_of: number;
+  examples: number[];
+  text: string;
+  hint: string;
+}
+
+export interface JournalPatterns {
+  as_of: string;
+  decisioni: number;
+  abitudini: JournalPattern[];
+  trovate: string[];
+  nota: string;
+  avvertenza: string;
+}
+
 export interface JournalRequest {
   titolo: string;
   azione: string;
@@ -1955,6 +1976,7 @@ export const api = {
     call<{ id: number }>("/paper/orders", { method: "POST", body: JSON.stringify(body) }),
   paperCancel: (id: number) => call<{ id: number }>(`/paper/orders/${id}/cancel`, { method: "POST" }),
   journal: () => call<Journal>("/journal"),
+  journalPatterns: () => call<JournalPatterns>("/journal/patterns"),
   journalAdd: (body: JournalRequest) =>
     call<{ id: number; ordine_simulato: number | null }>("/journal", { method: "POST", body: JSON.stringify(body) }),
   journalReview: (id: number, mesi: number, nota: string) =>
