@@ -539,3 +539,35 @@ def test_broker_import(client: TestClient) -> None:
     assert out["specifica"]["quantita"] == {"EXMPL": 10}
     bad = client.post("/api/v1/broker-import", json={"testo": "a,b\n1,2\n"})
     assert bad.status_code == 422
+
+
+def test_what_if(client: TestClient, loaded: Repository) -> None:  # noqa: F811
+    """E se avessi... (ADR 0122): titolo contro riferimento, al netto di costi e imposte."""
+    fx = Unit(kind=UnitKind.FX_RATE, currency="USD", label="USD per 1 EUR")
+    day0 = date(2025, 1, 1)
+    loaded.add_facts(
+        [
+            _rate(
+                "FX:EUR/USD", "ecb_reference_rate", "1.10", day0 + timedelta(days=i), "ecb_exr", fx
+            )
+            for i in range(365)
+        ]
+    )
+    r = client.get(
+        "/api/v1/what-if",
+        params={"id": "EXMPL", "dal": "2025-02-03", "importo": 1000, "confronto": "BENCH"},
+    )
+    assert r.status_code == 200, r.text
+    out = r.json()
+    t, b = out["titolo"], out["riferimento"]
+    assert t is not None and b is not None, out["avvisi"]
+    assert t["id"] == "EXMPL" and b["id"] == "BENCH"
+    assert t["investito"] == 1000 and t["bollo"] > 0
+    assert t["netto"] == pytest.approx(
+        t["valore_lordo"] - t["commissioni"] / 2 - t["imposte"] - t["bollo"]
+    )
+    assert (
+        client.get("/api/v1/what-if", params={"id": "ZZZ", "dal": "2024-01-02"}).status_code == 404
+    )
+    future = {"id": "EXMPL", "dal": "2030-01-01"}
+    assert client.get("/api/v1/what-if", params=future).status_code == 422
