@@ -2422,6 +2422,17 @@ export interface CentralBankLiquidity {
   storico?: { giorno: string; fed: number; netta: number | null; bce: number | null; sp500: number | null }[];
 }
 
+/** Verifica dei numeri scritti dall'AI (ADR 0081). */
+export interface AiNumberCheck {
+  giorni: number;
+  nota: string;
+  frasi_controllate: number;
+  frasi_con_errori: number;
+  quota_errori: number | null;
+  lavori: { tipo: string; nome: string; testi: number; frasi_controllate: number; frasi_con_errori: number; quota_errori: number | null; per_regola: Record<string, number> }[];
+  esempi: { quando: string; tipo: string; titolo: string; dove: string; regola: string; dettaglio: string }[];
+}
+
 export interface Regimes {
   attuale: RegimeMonth | null;
   storico: RegimeMonth[];
@@ -2720,6 +2731,7 @@ export const api = {
   paperCancel: (id: number) => call<{ id: number }>(`/paper/orders/${id}/cancel`, { method: "POST" }),
   journal: () => call<Journal>("/journal"),
   aiUsage: () => call<AiUsage>("/ai/usage"),
+  aiNumberCheck: () => call<AiNumberCheck>("/ai/number-check"),
   journalPatterns: () => call<JournalPatterns>("/journal/patterns"),
   journalAdd: (body: JournalRequest) =>
     call<{

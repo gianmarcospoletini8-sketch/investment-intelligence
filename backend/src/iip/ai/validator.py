@@ -8,10 +8,13 @@ Regole, applicate a ogni affermazione:
 3. un'affermazione con numeri deve citare almeno un'evidenza;
 4. la natura dichiarata non puo' essere piu' forte delle evidenze: se cita un'ipotesi
    non e' un 'dato' ne' un 'calcolo'; se cita un calcolo non e' un 'dato';
-5. la confidenza non puo' superare il massimo calcolato dalla piattaforma.
+5. la confidenza non puo' superare il massimo calcolato dalla piattaforma;
+6. (ADR 0081) un numero scritto con il segno (es. "-5,0%" o "+5,0%") non puo' avere il
+   segno opposto in tutte le evidenze citate che lo riportano con un segno.
 
-Limite noto e documentato: il segno non e' verificato (un -5,0% scritto come "calo del
-5,0%" e' corretto, ma anche un errore di segno passerebbe la regola 2).
+Limite noto: il segno espresso a parole non e' verificato (un -5,0% scritto come "calo del
+5,0%" e' corretto, ma anche "crescita del 5,0%" passerebbe). Un numero senza segno nelle
+evidenze non blocca nulla: la regola 6 scatta solo su un segno esplicito contrario.
 """
 
 from __future__ import annotations
@@ -24,6 +27,13 @@ from iip.ai.evidence import Category, EvidencePack
 from iip.ai.schema import LEVELS, Affermazione
 
 _DIGITS = re.compile(r"\d+(?:[.,]\d+)*")
+# numero con segno esplicito, non preceduto da lettere o cifre (niente date "2026-12")
+_SIGNED = re.compile(r"(?<![\w.,%)])([+\-\u2212])(\d+(?:[.,]\d+)*)")
+
+
+def signed_numbers(text: str) -> set[tuple[str, str]]:
+    """Coppie (segno, numero) scritte con un segno esplicito; il meno tipografico vale '-'."""
+    return {("-" if sign == "\u2212" else sign, n) for sign, n in _SIGNED.findall(text)}
 
 
 class Violation(BaseModel):
@@ -76,6 +86,19 @@ def check_statement(a: Affermazione, where: str, pack: EvidencePack) -> tuple[li
                         where=where,
                         rule="numero_non_corrispondente",
                         detail=f"'{n}' non compare nelle evidenze citate {a.evidenze}",
+                    )
+                )
+        evidence_signs: dict[str, set[str]] = {}
+        for e in cited:
+            for sign, n in signed_numbers(f"{e.text} {e.label}"):
+                evidence_signs.setdefault(n, set()).add(sign)
+        for sign, n in sorted(signed_numbers(a.testo)):
+            if n in allowed and evidence_signs.get(n) and sign not in evidence_signs[n]:
+                out.append(
+                    Violation(
+                        where=where,
+                        rule="segno_non_corrispondente",
+                        detail=f"'{sign}{n}' ha il segno opposto nelle evidenze {a.evidenze}",
                     )
                 )
     cats = {e.category for e in cited}
