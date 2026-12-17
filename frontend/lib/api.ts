@@ -2565,6 +2565,25 @@ export interface QuarterText {
   nota?: string | null;
 }
 
+/** Revisione della quarantena (ADR 0086). */
+export interface QuarantineGroup {
+  chiave: string;
+  fonte: string;
+  motivo: string;
+  righe: number;
+  entita: number;
+  esempi: { entita: string; motivo: string }[];
+  ripristinabili: number;
+  dal: string;
+  al: string;
+}
+
+export interface QuarantineData {
+  righe_aperte: number;
+  gruppi: QuarantineGroup[];
+  nota: string;
+}
+
 export interface Regimes {
   attuale: RegimeMonth | null;
   storico: RegimeMonth[];
@@ -2797,6 +2816,12 @@ export const api = {
     call<QuarterReview>(`/journal/quarter${q({ anno, trimestre })}`),
   quarterExplain: (anno: number, trimestre: number) =>
     call<QuarterText>(`/journal/quarter/explain`, { method: "POST", body: JSON.stringify({ anno, trimestre }) }),
+  quarantine: () => call<QuarantineData>(`/quarantine`),
+  quarantineResolve: (chiave: string, azione: "scarta" | "accetta") =>
+    call<{ righe: number; prezzi_salvati: number }>(`/quarantine/resolve`, {
+      method: "POST",
+      body: JSON.stringify({ chiave, azione }),
+    }),
   segments: (id: string, asOf?: string) =>
     call<SegmentsData>(`/instruments/${encodeURIComponent(id)}/segments${q({ as_of: asOf })}`),
   redFlags: (id: string, asOf?: string) =>

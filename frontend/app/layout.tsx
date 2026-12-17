@@ -40,6 +40,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Link href="/portafogli">Portafogli</Link>
             <Link href="/backtest">Backtest</Link>
             <Link href="/calcoli">Storico calcoli</Link>
+            <Link href="/quarantena">Quarantena</Link>
           </nav>
         </header>
         <main>
