@@ -106,3 +106,4 @@
 | 0122 | [E se avessi…](0122-e-se-avessi.md) | accettata |
 | 0123 | [Qualità dei bilanci](0123-qualita-bilanci.md) | accettata |
 | 0124 | [Stagionalità](0124-stagionalita.md) | accettata |
+| 0125 | [Insider (moduli SEC 4 e 5)](0125-insider.md) | accettata |

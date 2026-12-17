@@ -478,6 +478,46 @@ class PayFactRow(Base):
     retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class InsiderTradeRow(Base):
+    """Operazione su azioni di un insider (modulo SEC 4 o 5, ADR 0125)."""
+
+    __tablename__ = "insider_trade"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    issuer_cik: Mapped[str] = mapped_column(Text)
+    ticker: Mapped[str] = mapped_column(Text)
+    accession: Mapped[str] = mapped_column(Text)
+    row_key: Mapped[str] = mapped_column(Text)
+    form: Mapped[str] = mapped_column(Text)
+    filing_date: Mapped[date] = mapped_column(Date)
+    trans_date: Mapped[date] = mapped_column(Date)
+    owner_cik: Mapped[str] = mapped_column(Text)
+    owner_name: Mapped[str] = mapped_column(Text)
+    relationship: Mapped[str] = mapped_column(Text)
+    title: Mapped[str] = mapped_column(Text)
+    code: Mapped[str] = mapped_column(String(2))
+    acquired: Mapped[bool] = mapped_column(Boolean)
+    shares: Mapped[Decimal | None] = mapped_column(Numeric, nullable=True)
+    price: Mapped[Decimal | None] = mapped_column(Numeric, nullable=True)
+    owned_after: Mapped[Decimal | None] = mapped_column(Numeric, nullable=True)
+    direct: Mapped[bool] = mapped_column(Boolean)
+    security: Mapped[str] = mapped_column(Text)
+    source_id: Mapped[str] = mapped_column(ForeignKey("data_source.id"))
+    known_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class InsiderQuarterRow(Base):
+    """Trimestre del data set insider gia' letto (ADR 0125)."""
+
+    __tablename__ = "insider_quarter"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    year: Mapped[int] = mapped_column(Integer)
+    quarter: Mapped[int] = mapped_column(Integer)
+    ciks: Mapped[int] = mapped_column(Integer)
+    trades: Mapped[int] = mapped_column(Integer)
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class NewsLabelRow(Base):
     """Classificazione AI di una notizia delle testate (ADR 0038)."""
 
