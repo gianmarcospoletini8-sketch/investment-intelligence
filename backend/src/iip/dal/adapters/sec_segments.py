@@ -83,8 +83,11 @@ XBRLI = "{http://www.xbrl.org/2003/instance}"
 XBRLDI = "{http://xbrl.org/2006/xbrldi}"
 
 
-def annual_filings(payload: dict[str, Any]) -> list[dict[str, Any]]:
-    """10-K e 20-F (non le rettifiche) da ``filings.recent``, dal piu' recente."""
+def annual_filings(
+    payload: dict[str, Any], forms: tuple[str, ...] = ANNUAL_FORMS
+) -> list[dict[str, Any]]:
+    """Depositi dei moduli dati (10-K e 20-F, non le rettifiche) da ``filings.recent``, dal
+    piu' recente."""
     recent = payload.get("filings", {}).get("recent")
     if not isinstance(recent, dict) or not isinstance(recent.get("form"), list):
         raise ProviderError("sec_segments: formato inatteso, manca 'filings.recent'")
@@ -100,7 +103,7 @@ def annual_filings(payload: dict[str, Any]) -> list[dict[str, Any]]:
     primary = col("primaryDocument")
     out = []
     for i, form in enumerate(recent["form"]):
-        if form not in ANNUAL_FORMS or not accn[i]:
+        if form not in forms or not accn[i]:
             continue
         try:
             filed_day = date.fromisoformat(str(filed[i]))

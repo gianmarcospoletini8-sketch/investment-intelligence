@@ -74,3 +74,4 @@
 | 0071 | [Scadenze del debito](0071-scadenze-del-debito.md) | accettata |
 | 0072 | [Nuovi rischi nel 10-K](0072-nuovi-rischi-nel-10k.md) | accettata |
 | 0073 | [Concorrenti automatici](0073-concorrenti-automatici.md) | accettata |
+| 0074 | [Compensi contro risultati](0074-compensi-contro-risultati.md) | accettata |

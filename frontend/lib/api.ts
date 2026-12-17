@@ -1285,6 +1285,38 @@ export interface SegmentAxis {
   in_calo: string[];
 }
 
+export interface PayYear {
+  anno: string;
+  peo_totale: number | null;
+  peo_pagato: number | null;
+  pagato_su_totale: number | null;
+  altri_totale: number | null;
+  altri_pagato: number | null;
+  tsr: number | null;
+  rendimento_anno: number | null;
+  rendimento_concorrenti_anno: number | null;
+  utile_netto: number | null;
+  misura_scelta: number | null;
+  stesso_verso: boolean | null;
+}
+
+/** Compensi contro risultati dalle deleghe SEC (ADR 0074). */
+export interface PayData {
+  instrument: string;
+  nota: string;
+  regole?: string;
+  anni: PayYear[];
+  motivo?: string;
+  giudizio?: "allineati" | "misti" | "disallineati" | "non_valutabile";
+  anni_confrontati?: number;
+  anni_stesso_verso?: number;
+  tsr_finale?: number | null;
+  tsr_concorrenti_finale?: number | null;
+  batte_concorrenti?: boolean | null;
+  pagato_su_totale_cumulato?: number | null;
+  attenzione?: boolean;
+}
+
 export interface SegmentsData {
   instrument: string;
   assi: SegmentAxis[];
@@ -2300,6 +2332,8 @@ export const api = {
     call<PeersData>(`/instruments/${encodeURIComponent(id)}/peers${q({ as_of: asOf })}`),
   risks: (id: string, asOf?: string) =>
     call<RisksData>(`/instruments/${encodeURIComponent(id)}/risks${q({ as_of: asOf })}`),
+  pay: (id: string, asOf?: string) =>
+    call<PayData>(`/instruments/${encodeURIComponent(id)}/pay${q({ as_of: asOf })}`),
   segments: (id: string, asOf?: string) =>
     call<SegmentsData>(`/instruments/${encodeURIComponent(id)}/segments${q({ as_of: asOf })}`),
   redFlags: (id: string, asOf?: string) =>

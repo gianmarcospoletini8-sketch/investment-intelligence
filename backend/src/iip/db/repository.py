@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from iip.core.periods import Period, PeriodType
 from iip.core.provenance import Nature, Provenance, SourceTier, check_nature_against_tier
 from iip.core.units import Unit, UnitKind
+from iip.dal.adapters.sec_pay import PayResult
 from iip.dal.adapters.sec_profile import CompanyProfile
 from iip.dal.adapters.sec_risks import RiskSection
 from iip.dal.contracts import ProviderInfo
@@ -51,6 +52,8 @@ from iip.db.schema import (
     NewsItemRow,
     NewsLabelRow,
     PaperOrderRow,
+    PayFactRow,
+    PayFilingRow,
     PriceBarRow,
     QuarantineRow,
     RiskSectionRow,
@@ -459,6 +462,53 @@ class Repository:
             .order_by(CompanyProfileRow.retrieved_at)
         )
         return {r.subject: r for r in self.s.scalars(q)}
+
+    def add_pay(
+        self, subject: str, accession: str, res: PayResult, known: datetime, retrieved: datetime
+    ) -> int:
+        """Compensi contro risultati di una delega (ADR 0074); restituisce i fatti nuovi."""
+        facts = []
+        for f in res.facts:
+            p = f.provenance
+            self._check_tier(p.source_id, p.nature)
+            facts.append(
+                dict(
+                    subject=f.subject,
+                    accession=f.accession,
+                    concept=f.concept,
+                    period_end=f.period_end,
+                    value=f.value,
+                    source_id=p.source_id,
+                    source_ref=p.source_ref or "",
+                    nature=p.nature.value,
+                    known_at=p.known_at,
+                    known_at_is_estimated=p.known_at_is_estimated,
+                    retrieved_at=p.retrieved_at,
+                )
+            )
+        added = self._insert_new(PayFactRow, facts)
+        self._insert_new(
+            PayFilingRow,
+            [
+                dict(
+                    subject=subject, accession=accession, facts=len(res.facts), note=res.note,
+                    source_id="sec_pay", known_at=known, retrieved_at=retrieved,
+                )
+            ],
+        )  # fmt: skip
+        return added
+
+    def pay_accessions(self, subject: str) -> set[str]:
+        stmt = select(PayFilingRow.accession).where(PayFilingRow.subject == subject)
+        return set(self.s.scalars(stmt))
+
+    def pay_facts(self, subject: str, as_of: datetime) -> list[PayFactRow]:
+        q = (
+            select(PayFactRow)
+            .where(PayFactRow.subject == subject, PayFactRow.known_at <= as_of)
+            .order_by(PayFactRow.known_at, PayFactRow.id)
+        )
+        return list(self.s.scalars(q))
 
     def add_risk_section(self, sec: RiskSection) -> int:
         """Sezione dei rischi di un 10-K (ADR 0072); gia' salvata = ignorata."""
