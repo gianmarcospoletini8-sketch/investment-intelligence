@@ -275,3 +275,37 @@ def test_sensitivity_view(market: Repository) -> None:
     assert [i["factor"] for i in aaa["items"]] == ["mercato"]
     with pytest.raises(LookupError):
         sensitivity_view(market, WL, END, SETTINGS, ["XXX"])
+
+
+class _FakeScenarioClaude:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def call(self, req):  # type: ignore[no-untyped-def]
+        from iip.ai.llm import Reply, Usage
+
+        self.calls += 1
+        out = {"titolo": "Petrolio alle stelle", "mercato_pct": -8, "tassi_pb": None,
+               "petrolio_pct": 300, "dollaro_pct": 5, "ipotesi": ["Brent da 75 a 150"],
+               "non_traducibile": []}  # fmt: skip
+        return Reply(output=out, stop_reason="end_turn", model=req.model,
+                     usage=Usage(input_tokens=500, output_tokens=300))  # fmt: skip
+
+
+def test_scenario_ask_and_reuse(market: Repository) -> None:
+    """Scenario a parole (ADR 0063): shock tagliati ai limiti, costo, riuso della frase."""
+    from iip.analysis import scenario
+
+    fake = _FakeScenarioClaude()
+    s = SETTINGS.model_copy(update={"anthropic_api_key": "x"})
+    out = scenario.ask(market, fake, WL, s, "Petrolio a 150 dollari", END, lambda: END)
+    assert out["stato"] == "validated" and not out["riusato"] and out["costo_usd"] > 0
+    assert out["traduzione"]["petrolio_pct"] == 200  # tagliato al limite
+    imp = out["impatto"]
+    assert imp["limiti"] == [] and imp["shock"]["petrolio_pct"] == 200
+    assert {t["instrument"] for t in imp["titoli"]} >= {"AAA", "ITA"}
+    again = scenario.ask(market, fake, WL, s, "  petrolio a 150   DOLLARI ", END, lambda: END)
+    assert again["riusato"] and fake.calls == 1
+    assert scenario.history(market)[0]["testo"] == "Petrolio a 150 dollari"
+    with pytest.raises(ValueError):
+        scenario.ask(market, fake, WL, s, "x", END, lambda: END)

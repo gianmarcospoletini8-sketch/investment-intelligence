@@ -1057,6 +1057,54 @@ export interface Journal {
 }
 
 // --- periodo di riflessione (ADR 0060) ---
+// --- scenario a parole (ADR 0063) ---
+export interface ScenarioShocks {
+  mercato_pct: number | null;
+  tassi_pb: number | null;
+  petrolio_pct: number | null;
+  dollaro_pct: number | null;
+}
+
+export interface ScenarioImpact {
+  shock: ScenarioShocks;
+  limiti: string[];
+  titoli: {
+    instrument: string;
+    move: number | null;
+    band: number | null;
+    weight: number | null;
+    used: string[];
+    missing: string[];
+    weak: string[];
+  }[];
+  portafoglio: { movimento: number | null; banda: number | null; coperto: number; valore_eur: number | null };
+  benchmark_mercato: Record<string, number> | null;
+  note: string[];
+  avvertenza: string;
+}
+
+export interface ScenarioAnswer {
+  id: number;
+  testo: string;
+  riusato: boolean;
+  stato: string;
+  modello: string;
+  costo_usd: number;
+  traduzione:
+    | (ScenarioShocks & { titolo: string; ipotesi: string[]; non_traducibile: string[] })
+    | null;
+  nota: string | null;
+  impatto?: ScenarioImpact;
+}
+
+export interface ScenarioHistoryItem {
+  id: number;
+  creato: string;
+  testo: string;
+  stato: string;
+  traduzione: (ScenarioShocks & { titolo: string }) | null;
+}
+
 // --- sensibilita' a tassi, petrolio e dollaro (ADR 0062) ---
 export interface SensitivityItem {
   factor: "mercato" | "tassi" | "petrolio" | "dollaro";
@@ -2052,6 +2100,11 @@ export interface GoalResult {
 
 export const api = {
   watchlist: () => call<WatchItem[]>("/watchlist"),
+  scenarioAsk: (testo: string) =>
+    call<ScenarioAnswer>("/scenario", { method: "POST", body: JSON.stringify({ testo }) }),
+  scenarioImpact: (shocks: ScenarioShocks) =>
+    call<ScenarioImpact>("/scenario/impact", { method: "POST", body: JSON.stringify(shocks) }),
+  scenarioHistory: () => call<ScenarioHistoryItem[]>("/scenario/history"),
   sensitivities: (ids?: string[], asOf?: string) =>
     call<SensitivityData>(`/sensitivities${q({ titoli: ids?.join(","), as_of: asOf })}`),
   liquidity: (id: string, importoEur?: number, asOf?: string) =>

@@ -34,6 +34,7 @@ FEATURES = {
     "prova": "Prova alla cieca dei modelli",
     "report": "Report settimanale",
     "notizie": "Classificazione delle notizie",
+    "scenario": "Scenari a parole",
 }
 
 
