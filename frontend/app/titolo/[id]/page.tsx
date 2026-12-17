@@ -12,6 +12,7 @@ import TechnicalView from "@/components/TechnicalView";
 import ValuationView from "@/components/ValuationView";
 import NewsView from "@/components/NewsView";
 import LiquidityView from "@/components/LiquidityView";
+import RedFlagsView from "@/components/RedFlagsView";
 import SensitivityView from "@/components/SensitivityView";
 import { FundamentalsView, MultiplesView, PriceChart } from "@/components/Views";
 import { ErrorNote, useLoad } from "@/components/bits";
@@ -163,6 +164,13 @@ export default function Titolo() {
         <section className="card" id="liquidita">
           <h2>Liquidità del titolo</h2>
           <LiquidityView id={id} asOf={asOf || undefined} />
+        </section>
+      ) : null}
+
+      {item?.valutabile && info.data?.in_watchlist ? (
+        <section className="card" id="campanelli">
+          <h2>Campanelli d'allarme nei depositi</h2>
+          <RedFlagsView id={id} asOf={asOf || undefined} />
         </section>
       ) : null}
 

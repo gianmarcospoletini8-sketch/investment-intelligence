@@ -29,6 +29,7 @@ from iip.analysis.crash_plan import crash_alerts
 from iip.analysis.decision import value_change
 from iip.analysis.news_moves import news_alerts
 from iip.analysis.paper import broken_theses, journal_view, paper_state, ready_waits
+from iip.analysis.red_flags import red_flag_alerts
 from iip.analysis.screener import default_universe
 from iip.analysis.series import load_series
 from iip.analysis.tax import expiring_losses
@@ -190,6 +191,7 @@ def evaluate_alerts(
         out += quality_alerts(repo, settings, now)
         out += year_end_alerts(repo, wl, as_of, settings)
     out += _safe_news_alerts(repo, wl, as_of, now)
+    out += red_flag_alerts(repo, wl, as_of)
     if settings is not None:
         out += _paper_alerts(repo, wl, as_of, settings)
     return out

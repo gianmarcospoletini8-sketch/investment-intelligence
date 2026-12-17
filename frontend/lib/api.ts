@@ -1161,6 +1161,29 @@ export interface SensitivityData {
   avvertenza: string;
 }
 
+// --- campanelli d'allarme nei depositi SEC (ADR 0067) ---
+export interface RedFlag {
+  data: string;
+  codice: string;
+  gravita: "grave" | "attenzione";
+  voce: string;
+  perche: string;
+  url: string;
+  deposito: string;
+}
+
+export interface RedFlagsData {
+  instrument: string;
+  anni: number;
+  depositi_letti: number;
+  livello: "rosso" | "giallo" | "verde" | "non_valutabile";
+  dal?: string;
+  motivo?: string;
+  campanelli: RedFlag[];
+  regole: { codice: string; gravita: string; voce: string; perche: string }[];
+  nota: string;
+}
+
 // --- liquidita' del titolo (ADR 0061) ---
 export interface LiquidityData {
   titolo: string;
@@ -2142,6 +2165,8 @@ export const api = {
   scenarioHistory: () => call<ScenarioHistoryItem[]>("/scenario/history"),
   sensitivities: (ids?: string[], asOf?: string) =>
     call<SensitivityData>(`/sensitivities${q({ titoli: ids?.join(","), as_of: asOf })}`),
+  redFlags: (id: string, asOf?: string) =>
+    call<RedFlagsData>(`/instruments/${encodeURIComponent(id)}/red-flags${q({ as_of: asOf })}`),
   liquidity: (id: string, importoEur?: number, asOf?: string) =>
     call<LiquidityData>(`/instruments/${encodeURIComponent(id)}/liquidity${q({ importo_eur: importoEur, as_of: asOf })}`),
   news: (id: string, days = 90, asOf?: string) =>

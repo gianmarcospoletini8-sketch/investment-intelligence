@@ -70,6 +70,8 @@ class AlertKind(StrEnum):
     COOLING = "riflessione"
     # Revisione di fine anno (ADR 0065)
     YEAR_END = "fine_anno"
+    # Campanelli d'allarme nei depositi SEC (ADR 0067)
+    RED_FLAG = "campanello"
 
 
 KIND_ORDER = {k: i for i, k in enumerate(AlertKind)}
@@ -444,6 +446,22 @@ def year_end_alert(year: int, todo: list[str]) -> Alert:
     )
 
 
+def red_flag_alert(instrument: str, day: date, code: str, severity: str, label: str) -> Alert:
+    """Nuovo campanello d'allarme in un deposito SEC (ADR 0067). Una volta per deposito."""
+    key = f"campanello:{instrument}:{code}:{day.isoformat()}"
+    return Alert(
+        kind=AlertKind.RED_FLAG,
+        instrument=instrument,
+        key=key,
+        ref=key,
+        text=(
+            f"{instrument}: {label} ({code}, {day.strftime('%d/%m/%Y')}, {severity}). "
+            "Leggi il deposito dalla pagina del titolo, scheda Campanelli d'allarme."
+        ),
+        data={"codice": code, "data": day.isoformat(), "gravita": severity},
+    )
+
+
 def select_new(
     alerts: Iterable[Alert],
     sent_refs: set[str],
@@ -487,6 +505,7 @@ TITLES = {
     AlertKind.AI_QUALITY: "Qualita' dei testi AI",
     AlertKind.COOLING: "Periodo di riflessione finito",
     AlertKind.YEAR_END: "Revisione di fine anno",
+    AlertKind.RED_FLAG: "Campanelli d'allarme nei depositi",
 }
 
 

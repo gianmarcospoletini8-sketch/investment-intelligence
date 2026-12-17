@@ -67,3 +67,4 @@
 | 0064 | [Fondo di emergenza](0064-fondo-di-emergenza.md) | accettata |
 | 0065 | [Revisione di fine anno](0065-revisione-di-fine-anno.md) | accettata |
 | 0066 | [Flusso di cassa al netto delle stock option](0066-fcf-al-netto-delle-stock-option.md) | accettata |
+| 0067 | [Campanelli d'allarme nei depositi SEC](0067-campanelli-nei-depositi.md) | accettata |

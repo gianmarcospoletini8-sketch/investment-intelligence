@@ -39,6 +39,7 @@ from iip.analysis import (
     operational,
     paper,
     portfolio,
+    red_flags,
     regimes,
     reports,
     scenario,
@@ -551,6 +552,21 @@ def prices(
     days: Annotated[int, Query(ge=5, le=3650)] = 730,
 ) -> dict[str, Any]:
     return reports.price_history(session, wl, instrument, _as_of(as_of), days)
+
+
+@app.get("/api/v1/instruments/{instrument}/red-flags")
+def instrument_red_flags(
+    instrument: str,
+    session: SessionDep,
+    wl: BrowseDep,
+    as_of: AsOf = None,
+    anni: Annotated[int, Query(ge=1, le=25)] = 10,
+) -> dict[str, Any]:
+    """Campanelli d'allarme nei depositi SEC (ADR 0067): ritardi, riesposizioni, revisore."""
+    try:
+        return red_flags.red_flags_view(Repository(session), wl, instrument, _as_of(as_of), anni)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
 
 
 @app.get("/api/v1/instruments/{instrument}/liquidity")
