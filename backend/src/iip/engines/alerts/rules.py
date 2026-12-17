@@ -66,6 +66,8 @@ class AlertKind(StrEnum):
     AI_MONTH = "consumo_ai_mese"
     # Controllo di qualita' dei testi AI (ADR 0059)
     AI_QUALITY = "qualita_ai"
+    # Periodo di riflessione finito (ADR 0060)
+    COOLING = "riflessione"
 
 
 KIND_ORDER = {k: i for i, k in enumerate(AlertKind)}
@@ -410,6 +412,22 @@ def ai_quality_alert(task: str, model: str, version: str, reasons: list[str]) ->
     )
 
 
+def cooling_alert(wait_id: int, instrument: str, reasons: list[str]) -> Alert:
+    """L'acquisto fuori piano ha finito le 48 ore di attesa (ADR 0060). Una volta sola."""
+    key = f"riflessione:{wait_id}"
+    return Alert(
+        kind=AlertKind.COOLING,
+        instrument=instrument,
+        key=key,
+        ref=key,
+        text=(
+            f"{instrument}: finito il periodo di riflessione sull'acquisto fuori piano "
+            f"({'; '.join(reasons)}). Confermalo o lascialo perdere nel Diario."
+        ),
+        data={"attesa": wait_id, "motivi": reasons},
+    )
+
+
 def select_new(
     alerts: Iterable[Alert],
     sent_refs: set[str],
@@ -451,6 +469,7 @@ TITLES = {
     AlertKind.AI_BUDGET: "Consumo AI",
     AlertKind.AI_MONTH: "Bilancio mensile di Claude",
     AlertKind.AI_QUALITY: "Qualita' dei testi AI",
+    AlertKind.COOLING: "Periodo di riflessione finito",
 }
 
 

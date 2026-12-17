@@ -242,7 +242,8 @@ class PaperOrderRow(Base):
 
 
 class JournalEntryRow(Base):
-    """Voce del diario: decisione, revisione o correzione (ADR 0028)."""
+    """Voce del diario: decisione, revisione, correzione (ADR 0028), attesa o attesa annullata
+    (ADR 0060)."""
 
     __tablename__ = "journal_entry"
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -263,6 +264,8 @@ class JournalEntryRow(Base):
     note: Mapped[str] = mapped_column(Text, default="")
     # condizioni misurabili della tesi (ADR 0053): [{"metric", "op", "threshold"}]
     conditions: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
+    # periodo di riflessione (ADR 0060), solo sulle righe "attesa": motivi e importo simulato
+    wait: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
 
 class AiBatchRow(Base):

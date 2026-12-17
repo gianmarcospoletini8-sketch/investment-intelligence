@@ -193,6 +193,45 @@ def test_thesis_conditions_and_alert(market: Repository, monkeypatch: pytest.Mon
     assert not paper.broken_theses(market, END)
 
 
+def test_cooling_off_for_off_plan_buy(market: Repository, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Periodo di riflessione (ADR 0060): fuori piano si aspetta 48 ore, poi si conferma."""
+    card = {"id": "AAA", "judgment": "attraente", "prezzo_quotazione": 120.0,
+            "piano": {"action": "verifica", "label": "Verifica"}}  # fmt: skip
+    monkeypatch.setattr(paper, "latest_cards", lambda repo, as_of=None: {"schede": [card]})
+    t0 = _at(date(2025, 6, 2))
+    held = paper.add_decision(market, WL, "AAA", "compro", lambda: t0, thesis="Fretta",
+                              paper_amount_eur=500.0, cooling_hours=48)  # fmt: skip
+    assert held["in_attesa"] and held["motivi"] == ["il piano della scheda dice: Verifica"]
+    assert not market.paper_orders()
+    view = paper.journal_view(market, WL, t0, SETTINGS)
+    assert view["decisioni"] == [] and view["in_attesa"][0]["esito"] == "aperta"
+    with pytest.raises(ValueError, match="non finito"):
+        paper.confirm_wait(market, WL, held["id"], lambda: t0 + timedelta(hours=47))
+    assert paper.ready_waits(market, t0 + timedelta(hours=47)) == []
+
+    later = t0 + timedelta(hours=49)
+    res = run_alerts(market, WL, later, lambda: later, save=True, settings=SETTINGS)
+    assert [a for a in res["nuovi"] if a["kind"] == "riflessione"]
+    done = paper.confirm_wait(market, WL, held["id"], lambda: later)
+    assert done["attesa"] == held["id"] and done["ordine_simulato"] is not None
+    with pytest.raises(ValueError, match="gia'"):
+        paper.cancel_wait(market, held["id"], lambda: later)
+    view = paper.journal_view(market, WL, later, SETTINGS)
+    assert view["decisioni"][0]["tesi"] == "Fretta"
+    assert view["in_attesa"][0]["esito"] == "confermata"
+
+    # nel piano: nessuna attesa; fuori piano e poi lasciato perdere
+    card["piano"] = {"action": "compra", "label": "Compra a scaglioni"}
+    assert not paper.add_decision(market, WL, "AAA", "compro", lambda: later,
+                                  cooling_hours=48)["in_attesa"]  # fmt: skip
+    card["piano"] = {"action": "non_comprare", "label": "Non comprare"}
+    w = paper.add_decision(market, WL, "AAA", "compro", lambda: later, cooling_hours=48)
+    paper.cancel_wait(market, w["id"], lambda: later, "ci ho ripensato")
+    assert paper.waits_view(market, later)[0]["esito"] == "annullata"
+    assert not paper.add_decision(market, WL, "AAA", "vendo", lambda: later,
+                                  cooling_hours=48)["in_attesa"]  # fmt: skip
+
+
 def test_journal_patterns(market: Repository) -> None:
     """Errori ricorrenti (ADR 0054): rendimenti prima e dopo dai prezzi del database."""
     for i, day in enumerate((date(2025, 5, 2), date(2025, 6, 2), date(2025, 6, 10))):
