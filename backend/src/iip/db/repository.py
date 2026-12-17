@@ -16,6 +16,9 @@ from sqlalchemy.orm import Session
 from iip.core.periods import Period, PeriodType
 from iip.core.provenance import Nature, Provenance, SourceTier, check_nature_against_tier
 from iip.core.units import Unit, UnitKind
+from iip.dal.adapters.sec_pay import PayResult
+from iip.dal.adapters.sec_profile import CompanyProfile
+from iip.dal.adapters.sec_risks import RiskSection
 from iip.dal.contracts import ProviderInfo
 from iip.dal.models import (
     CorporateAction,
@@ -26,6 +29,7 @@ from iip.dal.models import (
     Quarantined,
 )
 from iip.dal.news import EarningsDate, NewsItem, NewsKind
+from iip.dal.segments import SegmentResult
 from iip.dal.universe import ListingEvent, ListingEventType
 from iip.db.schema import (
     AiAnalysisRow,
@@ -36,6 +40,7 @@ from iip.db.schema import (
     AlertLogRow,
     BuyCheckRow,
     CalcRun,
+    CompanyProfileRow,
     CorporateActionRow,
     DataSource,
     DecisionSnapshotRow,
@@ -47,8 +52,13 @@ from iip.db.schema import (
     NewsItemRow,
     NewsLabelRow,
     PaperOrderRow,
+    PayFactRow,
+    PayFilingRow,
     PriceBarRow,
     QuarantineRow,
+    RiskSectionRow,
+    SegmentFactRow,
+    SegmentFilingRow,
     WeeklyReportRow,
     WeeklyReportSentRow,
 )
@@ -376,6 +386,182 @@ class Repository:
                 )
             )
         return self._insert_new(EarningsDateRow, rows)
+
+    def add_segments(self, res: SegmentResult) -> dict[str, int]:
+        """Segmenti di bilancio (ADR 0069): fatti e bilanci letti; i doppioni si ignorano."""
+
+        def prov(p: Provenance) -> dict[str, Any]:
+            self._check_tier(p.source_id, p.nature)
+            return dict(
+                source_id=p.source_id,
+                source_ref=p.source_ref or "",
+                nature=p.nature.value,
+                known_at=p.known_at,
+                known_at_is_estimated=p.known_at_is_estimated,
+                retrieved_at=p.retrieved_at,
+            )
+
+        facts = [
+            dict(
+                subject=f.subject,
+                accession=f.accession,
+                axis=f.axis,
+                member=f.member,
+                concept=f.concept,
+                period_start=f.period_start,
+                period_end=f.period_end,
+                value=f.value,
+                currency=f.currency,
+            )
+            | prov(f.provenance)
+            for f in res.facts
+        ]
+        filings = [
+            dict(
+                subject=g.subject,
+                accession=g.accession,
+                form=g.form,
+                report_date=g.report_date,
+                facts=g.facts,
+                note=g.note,
+            )
+            | prov(g.provenance)
+            for g in res.filings
+        ]
+        out = {"fatti": self._insert_new(SegmentFactRow, facts)}
+        out["bilanci"] = self._insert_new(SegmentFilingRow, filings)
+        if res.quarantined:
+            out["scartati"] = self.quarantine(res.quarantined)
+        return out
+
+    def add_profiles(self, items: Iterable[CompanyProfile]) -> int:
+        """Anagrafiche SEC (ADR 0073): una riga per societa' e giorno di scarico."""
+        rows = []
+        for c in items:
+            self._check_tier(c.source_id, Nature.OFFICIAL)
+            rows.append(
+                dict(
+                    subject=c.subject,
+                    name=c.name,
+                    sic=c.sic,
+                    sic_description=c.sic_description,
+                    source_id=c.source_id,
+                    nature=Nature.OFFICIAL.value,
+                    known_at=c.retrieved_at,
+                    retrieved_at=c.retrieved_at,
+                    retrieved_on=c.retrieved_at.date(),
+                )
+            )
+        return self._insert_new(CompanyProfileRow, rows)
+
+    def profiles(self, as_of: datetime) -> dict[str, CompanyProfileRow]:
+        """Per societa', l'anagrafica piu' recente nota entro ``as_of``."""
+        q = (
+            select(CompanyProfileRow)
+            .where(CompanyProfileRow.known_at <= as_of)
+            .order_by(CompanyProfileRow.retrieved_at)
+        )
+        return {r.subject: r for r in self.s.scalars(q)}
+
+    def add_pay(
+        self, subject: str, accession: str, res: PayResult, known: datetime, retrieved: datetime
+    ) -> int:
+        """Compensi contro risultati di una delega (ADR 0074); restituisce i fatti nuovi."""
+        facts = []
+        for f in res.facts:
+            p = f.provenance
+            self._check_tier(p.source_id, p.nature)
+            facts.append(
+                dict(
+                    subject=f.subject,
+                    accession=f.accession,
+                    concept=f.concept,
+                    period_end=f.period_end,
+                    value=f.value,
+                    source_id=p.source_id,
+                    source_ref=p.source_ref or "",
+                    nature=p.nature.value,
+                    known_at=p.known_at,
+                    known_at_is_estimated=p.known_at_is_estimated,
+                    retrieved_at=p.retrieved_at,
+                )
+            )
+        added = self._insert_new(PayFactRow, facts)
+        self._insert_new(
+            PayFilingRow,
+            [
+                dict(
+                    subject=subject, accession=accession, facts=len(res.facts), note=res.note,
+                    source_id="sec_pay", known_at=known, retrieved_at=retrieved,
+                )
+            ],
+        )  # fmt: skip
+        return added
+
+    def pay_accessions(self, subject: str) -> set[str]:
+        stmt = select(PayFilingRow.accession).where(PayFilingRow.subject == subject)
+        return set(self.s.scalars(stmt))
+
+    def pay_facts(self, subject: str, as_of: datetime) -> list[PayFactRow]:
+        q = (
+            select(PayFactRow)
+            .where(PayFactRow.subject == subject, PayFactRow.known_at <= as_of)
+            .order_by(PayFactRow.known_at, PayFactRow.id)
+        )
+        return list(self.s.scalars(q))
+
+    def add_risk_section(self, sec: RiskSection) -> int:
+        """Sezione dei rischi di un 10-K (ADR 0072); gia' salvata = ignorata."""
+        p = sec.provenance
+        self._check_tier(p.source_id, p.nature)
+        row = dict(
+            subject=sec.subject,
+            accession=sec.accession,
+            report_date=sec.report_date,
+            paragraphs=list(sec.paragraphs),
+            words=sec.words,
+            note=sec.note,
+            source_id=p.source_id,
+            source_ref=p.source_ref or "",
+            nature=p.nature.value,
+            known_at=p.known_at,
+            known_at_is_estimated=p.known_at_is_estimated,
+            retrieved_at=p.retrieved_at,
+        )
+        return self._insert_new(RiskSectionRow, [row])
+
+    def risk_accessions(self, subject: str) -> set[str]:
+        stmt = select(RiskSectionRow.accession).where(RiskSectionRow.subject == subject)
+        return set(self.s.scalars(stmt))
+
+    def risk_sections(self, subject: str, as_of: datetime, limit: int = 2) -> list[RiskSectionRow]:
+        """Le sezioni con paragrafi note entro ``as_of``, dalla piu' recente."""
+        q = (
+            select(RiskSectionRow)
+            .where(
+                RiskSectionRow.subject == subject,
+                RiskSectionRow.known_at <= as_of,
+                RiskSectionRow.words > 0,
+            )
+            .order_by(RiskSectionRow.known_at.desc(), RiskSectionRow.id.desc())
+            .limit(limit)
+        )
+        return list(self.s.scalars(q))
+
+    def segment_accessions(self, subject: str) -> set[str]:
+        stmt = select(SegmentFilingRow.accession).where(SegmentFilingRow.subject == subject)
+        return set(self.s.scalars(stmt))
+
+    def segment_facts(self, subject: str, as_of: datetime) -> list[SegmentFactRow]:
+        """Fatti di segmento noti entro ``as_of``, dal deposito piu' vecchio al piu' recente."""
+        if as_of.tzinfo is None:
+            raise ValueError("as_of deve avere un fuso orario")
+        q = (
+            select(SegmentFactRow)
+            .where(SegmentFactRow.subject == subject, SegmentFactRow.known_at <= as_of)
+            .order_by(SegmentFactRow.known_at, SegmentFactRow.id)
+        )
+        return list(self.s.scalars(q))
 
     def earnings_dates(self, as_of: datetime) -> dict[str, list[EarningsDateRow]]:
         """Per titolo, le date dell'ultimo scarico noto entro ``as_of`` (in ordine). Un titolo
@@ -757,6 +943,50 @@ class Repository:
             )
         )
         return Decimal(a or 0) + Decimal(c or 0) + Decimal(n or 0)
+
+    def ai_usage_rows(self, start: datetime) -> list[dict[str, Any]]:
+        """Tutte le chiamate all'API di Claude da ``start``, in una forma sola (ADR 0056):
+        momento, funzione, modello, modo, token e costo."""
+        out: list[dict[str, Any]] = []
+        for a in self.s.scalars(select(AiAnalysisRow).where(AiAnalysisRow.created_at >= start)):
+            out.append({
+                "created_at": a.created_at, "feature": "analisi", "model": a.model,
+                "mode": "subito", "input_tokens": a.input_tokens,
+                "output_tokens": a.output_tokens, "cost_usd": a.cost_usd,
+            })  # fmt: skip
+        for c in self.s.scalars(select(AiCommentRow).where(AiCommentRow.created_at >= start)):
+            out.append({
+                "created_at": c.created_at, "feature": c.kind, "model": c.model, "mode": c.mode,
+                "input_tokens": c.input_tokens, "output_tokens": c.output_tokens,
+                "cache_read_tokens": c.cache_read_tokens,
+                "cache_write_tokens": c.cache_write_tokens, "cost_usd": c.cost_usd,
+            })  # fmt: skip
+        for n in self.s.scalars(select(NewsLabelRow).where(NewsLabelRow.created_at >= start)):
+            out.append({
+                "created_at": n.created_at, "feature": "notizie", "model": n.model,
+                "mode": n.mode, "input_tokens": n.input_tokens,
+                "output_tokens": n.output_tokens, "cache_read_tokens": n.cache_read_tokens,
+                "cache_write_tokens": n.cache_write_tokens, "cost_usd": n.cost_usd,
+            })  # fmt: skip
+        return sorted(out, key=lambda r: r["created_at"])
+
+    def ai_comments_since(self, kinds: tuple[str, ...], start: datetime) -> list[AiCommentRow]:
+        """Testi AI dei tipi dati da ``start``, dal piu' vecchio (controllo di qualita',
+        ADR 0059)."""
+        q = (
+            select(AiCommentRow)
+            .where(AiCommentRow.kind.in_(kinds), AiCommentRow.created_at >= start)
+            .order_by(AiCommentRow.created_at, AiCommentRow.id)
+        )
+        return list(self.s.scalars(q))
+
+    def news_label_outcomes(self, start: datetime) -> list[tuple[str, str, str]]:
+        """(modello, versione delle istruzioni, stato) delle notizie classificate da
+        ``start`` (ADR 0059)."""
+        q = select(NewsLabelRow.model, NewsLabelRow.prompt_version, NewsLabelRow.status).where(
+            NewsLabelRow.created_at >= start
+        )
+        return [(m, v, st) for m, v, st in self.s.execute(q)]
 
     def ai_spend_by_kind(self, start: datetime) -> dict[str, Decimal]:
         q = (

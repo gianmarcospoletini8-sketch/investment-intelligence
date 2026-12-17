@@ -84,3 +84,32 @@ def test_goal_inflation_tax_and_prudent_variant() -> None:
     assert len(hist.path_real_percentiles) == 10
     with pytest.raises(ValueError, match="almeno 24"):
         simulate_goal(r[:10], _spec())
+
+
+def test_rule_pac_buys_more_after_drops_with_same_savings() -> None:
+    from datetime import date, timedelta
+
+    from iip.engines.goals.pac import PacSpec, multiplier, simulate_pac
+
+    start = date(2020, 1, 1)
+    days = [start + timedelta(days=k) for k in range(0, 3 * 365)]
+
+    # sale per un anno, crolla del 30% e torna su
+    def lv(k: int) -> float:
+        if k < 365:
+            return 100 + k * 0.05
+        if k < 450:
+            return 118.25 * (1 - 0.30 * (k - 365) / 85)
+        return 82.8 + (k - 450) * 0.08
+
+    levels = [(d, lv(k)) for k, d in enumerate(days)]
+    assert multiplier(levels, 300) == 0.5  # vicino ai massimi
+    assert multiplier(levels, 449) == 2.0  # -30% dal massimo
+    fixed = simulate_pac(levels, PacSpec(amount_eur=100, tax_rate=0), days[0], days[-1])
+    ruled = simulate_pac(
+        levels, PacSpec(amount_eur=100, tax_rate=0, rule="cali"), days[0], days[-1]
+    )
+    assert ruled.invested_eur == fixed.invested_eur  # stessi versamenti
+    assert ruled.boosted > 0 and ruled.reduced > 0
+    assert ruled.cash_left_eur >= 0
+    assert ruled.net_value_eur > fixed.net_value_eur  # qui comprare nei cali conviene

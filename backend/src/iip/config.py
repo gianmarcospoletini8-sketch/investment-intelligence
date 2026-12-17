@@ -66,6 +66,9 @@ class Settings(BaseSettings):
     decision_max_sector: float = 0.30
     # Portafoglio simulato in avanti (ADR 0028): capitale iniziale e benchmark in euro.
     paper_capital_eur: float = 10_000.0
+    # Periodo di riflessione (ADR 0060): un "compro" fuori piano nel diario resta in attesa
+    # per queste ore prima di poter diventare decisione. 0 lo spegne.
+    cooling_off_hours: int = 48
     paper_benchmark: dict[str, float] = Field(default_factory=lambda: {"SPY": 0.6, "EXSA": 0.4})
     # Avviso se il VaR giornaliero 97,5% del portafoglio simulato supera questa quota.
     alert_var_threshold: float = 0.02
@@ -77,6 +80,10 @@ class Settings(BaseSettings):
     # Limite di spesa mensile per l'API di Claude, in dollari: oltre, l'analisi non parte.
     # 16 $ dal piano a 15 EUR al mese approvato l'8 dicembre 2026 (Fase 5.5, ADR 0029).
     ai_monthly_budget_usd: float = 16.0
+    # Riduzione automatica (ADR 0057): oltre questa quota del limite i lavori di routine
+    # (commenti in blocco, report settimanale) usano il modello di un gradino piu' economico.
+    # 1 o piu' la spegne. Le richieste fatte con un pulsante non cambiano modello.
+    ai_downgrade_share: float = 0.80
     # AI per le decisioni (Fase 5.5, ADR 0029): modello per compito.
     ai_model_routine: str = "claude-sonnet-5-5"  # commenti, avvocato del diavolo
     ai_model_deep: str = "claude-opus-5-5"  # avvocato del diavolo approfondito

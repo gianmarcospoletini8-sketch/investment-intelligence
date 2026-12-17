@@ -57,6 +57,21 @@ class AlertKind(StrEnum):
     EARNINGS = "risultati_in_arrivo"
     # Zainetto fiscale (ADR 0047)
     TAX_LOSS = "minusvalenza"
+    CRASH = "crollo"
+    # Tesi rotta (ADR 0053)
+    THESIS = "tesi_rotta"
+    # Consumo AI (ADR 0056)
+    AI_BUDGET = "consumo_ai"
+    # Bilancio mensile costo contro uso (ADR 0058)
+    AI_MONTH = "consumo_ai_mese"
+    # Controllo di qualita' dei testi AI (ADR 0059)
+    AI_QUALITY = "qualita_ai"
+    # Periodo di riflessione finito (ADR 0060)
+    COOLING = "riflessione"
+    # Revisione di fine anno (ADR 0065)
+    YEAR_END = "fine_anno"
+    # Campanelli d'allarme nei depositi SEC (ADR 0067)
+    RED_FLAG = "campanello"
 
 
 KIND_ORDER = {k: i for i, k in enumerate(AlertKind)}
@@ -300,6 +315,153 @@ def tax_loss_alert(year: int, amount_eur: float, expires: date, ideas: list[str]
     )
 
 
+def crash_alert(index: str, drop: float, current: float, peak_day: date, plan: str) -> Alert:
+    """L'indice e' sceso oltre una soglia del piano per i crolli (ADR 0050). Una volta per
+    soglia e massimo di partenza: un nuovo massimo e un nuovo calo avvisano di nuovo."""
+    return Alert(
+        kind=AlertKind.CRASH,
+        instrument=index,
+        key=f"crollo:{index}:{round(drop * 100)}",
+        ref=f"crollo:{index}:{round(drop * 100)}:{peak_day.isoformat()}",
+        text=(
+            f"{index} e' a {current * 100:.0f}% dal massimo del "
+            f"{peak_day.strftime('%d/%m/%Y')} (soglia -{drop * 100:.0f}%). "
+            f"Il piano che hai scritto: {plan}"
+        ),
+        data={"calo": current, "soglia": drop, "massimo": peak_day.isoformat()},
+    )
+
+
+def thesis_alert(
+    entry_id: int, instrument: str, condition: str, value: str, threshold_key: str
+) -> Alert:
+    """Una condizione scritta nel diario non regge piu' (ADR 0053). Una volta per
+    condizione: se la correggi con una soglia diversa, la nuova avvisa di nuovo."""
+    key = f"tesi:{entry_id}:{threshold_key}"
+    return Alert(
+        kind=AlertKind.THESIS,
+        instrument=instrument,
+        key=key,
+        ref=key,
+        text=(
+            f"{instrument}: la tesi della decisione n. {entry_id} non regge piu'. "
+            f"Avevi scritto: {condition}; oggi: {value}. Rileggi la decisione nel diario."
+        ),
+        data={"decisione": entry_id, "condizione": condition, "valore": value},
+    )
+
+
+def ai_budget_alert(
+    month: str, spent: float, budget: float, projected: float, reduced: bool = False
+) -> Alert:
+    """La spesa del mese per l'API di Claude ha passato l'80% del limite (ADR 0056). Una
+    volta al mese. ``reduced``: i lavori automatici usano gia' il modello piu' economico."""
+    key = f"consumo_ai:{month}"
+    extra = (
+        " Commenti in blocco e report settimanale passano al modello piu' economico."
+        if reduced
+        else ""
+    )
+    return Alert(
+        kind=AlertKind.AI_BUDGET,
+        instrument="AI",
+        key=key,
+        ref=key,
+        text=(
+            f"Consumo AI: spesi {spent:.2f} $ su {budget:.2f} $ del mese ({spent / budget:.0%}); "
+            f"al ritmo attuale a fine mese {projected:.2f} $. Oltre il limite le chiamate si "
+            f"fermano: dettagli nella pagina Consumo AI.{extra}"
+        ),
+        data={"speso": spent, "limite": budget, "proiezione": projected, "ridotto": reduced},
+    )
+
+
+def ai_month_alert(
+    month: str, total: float, budget: float, prev_total: float, calls: int,
+    top: list[tuple[str, float]], advice: list[str],
+) -> Alert:  # fmt: skip
+    """Bilancio del mese chiuso per l'API di Claude (ADR 0058). Una volta al mese."""
+    key = f"consumo_ai_mese:{month}"
+    share = f" ({total / budget:.0%} del limite)" if budget > 0 else ""
+    parts = [f"{month}: spesi {total:.2f} $ su {budget:.2f} ${share}, {calls} chiamate; "
+             f"mese prima {prev_total:.2f} $."]  # fmt: skip
+    if top:
+        parts.append("Voci: " + ", ".join(f"{label} {cost:.2f} $" for label, cost in top) + ".")
+    parts += advice[:3]
+    parts.append("Dettagli nella pagina Consumo AI.")
+    return Alert(
+        kind=AlertKind.AI_MONTH,
+        instrument="AI",
+        key=key,
+        ref=key,
+        text=" ".join(parts),
+        data={"mese": month, "speso": total, "limite": budget, "consigli": advice},
+    )
+
+
+def ai_quality_alert(task: str, model: str, version: str, reasons: list[str]) -> Alert:
+    """Il modello o il formato in uso per un lavoro AI non passa il controllo di qualita'
+    (ADR 0059). Una volta per modello e versione delle istruzioni."""
+    key = f"qualita_ai:{task}:{model}:{version}"
+    return Alert(
+        kind=AlertKind.AI_QUALITY,
+        instrument="AI",
+        key=key,
+        ref=key,
+        text=(
+            f"{task}: {model} (istruzioni {version}) non passa il controllo di qualita': "
+            f"{'; '.join(reasons)}. Dettagli nella pagina Consumo AI."
+        ),
+        data={"lavoro": task, "modello": model, "versione": version, "motivi": reasons},
+    )
+
+
+def cooling_alert(wait_id: int, instrument: str, reasons: list[str]) -> Alert:
+    """L'acquisto fuori piano ha finito le 48 ore di attesa (ADR 0060). Una volta sola."""
+    key = f"riflessione:{wait_id}"
+    return Alert(
+        kind=AlertKind.COOLING,
+        instrument=instrument,
+        key=key,
+        ref=key,
+        text=(
+            f"{instrument}: finito il periodo di riflessione sull'acquisto fuori piano "
+            f"({'; '.join(reasons)}). Confermalo o lascialo perdere nel Diario."
+        ),
+        data={"attesa": wait_id, "motivi": reasons},
+    )
+
+
+def year_end_alert(year: int, todo: list[str]) -> Alert:
+    """Promemoria di dicembre per la revisione di fine anno (ADR 0065). Una volta l'anno."""
+    key = f"fine_anno:{year}"
+    what = f"da fare: {', '.join(todo)}" if todo else "niente di urgente, solo i promemoria"
+    return Alert(
+        kind=AlertKind.YEAR_END,
+        instrument="ANNO",
+        key=key,
+        ref=key,
+        text=f"Revisione di fine {year}: {what}. Lista completa nella pagina Fine anno.",
+        data={"anno": year, "da_fare": todo},
+    )
+
+
+def red_flag_alert(instrument: str, day: date, code: str, severity: str, label: str) -> Alert:
+    """Nuovo campanello d'allarme in un deposito SEC (ADR 0067). Una volta per deposito."""
+    key = f"campanello:{instrument}:{code}:{day.isoformat()}"
+    return Alert(
+        kind=AlertKind.RED_FLAG,
+        instrument=instrument,
+        key=key,
+        ref=key,
+        text=(
+            f"{instrument}: {label} ({code}, {day.strftime('%d/%m/%Y')}, {severity}). "
+            "Leggi il deposito dalla pagina del titolo, scheda Campanelli d'allarme."
+        ),
+        data={"codice": code, "data": day.isoformat(), "gravita": severity},
+    )
+
+
 def select_new(
     alerts: Iterable[Alert],
     sent_refs: set[str],
@@ -336,6 +498,14 @@ TITLES = {
     AlertKind.NEWS_MOVE: "Movimenti anomali e notizie",
     AlertKind.EARNINGS: "Risultati in arrivo",
     AlertKind.TAX_LOSS: "Zainetto fiscale",
+    AlertKind.CRASH: "Il tuo piano per i crolli",
+    AlertKind.THESIS: "Tesi rotte",
+    AlertKind.AI_BUDGET: "Consumo AI",
+    AlertKind.AI_MONTH: "Bilancio mensile di Claude",
+    AlertKind.AI_QUALITY: "Qualita' dei testi AI",
+    AlertKind.COOLING: "Periodo di riflessione finito",
+    AlertKind.YEAR_END: "Revisione di fine anno",
+    AlertKind.RED_FLAG: "Campanelli d'allarme nei depositi",
 }
 
 

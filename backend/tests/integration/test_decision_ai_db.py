@@ -191,6 +191,16 @@ def test_weekly_batch_and_collect(carded: Repository) -> None:
     assert dai.submit_weekly(carded, fake, SETTINGS, lambda: later, force=True)["inviato"] is False
 
 
+def test_weekly_batch_downgrades_near_cap(carded: Repository) -> None:
+    """Oltre la soglia del limite i commenti in blocco passano a Haiku (ADR 0057)."""
+    fake = FakeClaude()
+    tight = SETTINGS.model_copy(update={"ai_downgrade_share": 0.0})
+    sent = dai.submit_weekly(carded, fake, tight, lambda: AS_OF, force=True)
+    assert sent["inviato"] and sent["modello_ridotto"] is True
+    assert sent["modello"] == HAIKU
+    assert carded.ai_batches_since("commento", AS_OF - timedelta(days=1))[0].model == HAIKU
+
+
 def test_blind_trial(carded: Repository) -> None:
     fake = FakeClaude()
     tid = dai.run_trial(carded, fake, SETTINGS, lambda: AS_OF, size=5)

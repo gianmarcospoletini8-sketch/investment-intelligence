@@ -49,6 +49,7 @@ from iip.ai.validator import ValidationResult, strip_invalid, validate
 from iip.config import Settings
 from iip.db.repository import Repository
 from iip.db.schema import AiBatchRow, AiCommentRow, AiTrialRow, DecisionSnapshotRow
+from iip.engines.ai_usage import routine_model
 from iip.engines.decision.plan import ACTION_LABELS, allowed_actions
 
 PROMPT_VERSION = "5.5-3"  # 5.5-2: giudizio finale; 5.5-3: azione e scaglioni
@@ -450,11 +451,14 @@ def _evaluable(card: dict[str, Any]) -> None:
         raise ValueError(f"scheda non valutabile, niente da commentare: {reasons}")
 
 
-def _same(prev: AiCommentRow, fingerprint: str, model: str) -> bool:
-    """Il commento precedente vale ancora: stessi dati, stesso modello, stesse istruzioni."""
+def _same(prev: AiCommentRow, fingerprint: str, model: str, any_model: bool = False) -> bool:
+    """Il commento precedente vale ancora: stessi dati, stesso modello, stesse istruzioni.
+
+    ``any_model``: col modello ridotto vicino al limite non si rifanno i commenti solo
+    perche' il modello e' cambiato (ADR 0057)."""
     return (
         prev.fingerprint == fingerprint
-        and prev.model == model
+        and (any_model or prev.model == model)
         and prev.prompt_version == PROMPT_VERSION
     )
 
@@ -577,9 +581,15 @@ def submit_weekly(
             "motivo": f"commenti gia' inviati negli ultimi {spacing} giorni "
             f"(ogni {settings.ai_comment_every_days} giorni)",
         }
-    model = settings.ai_model_routine
+    # controllo di qualita' (ADR 0059): un modello nuovo non approvato non parte da solo
+    from iip.analysis.ai_quality import comment_model  # noqa: PLC0415 - evita un ciclo
+
+    checked, quality_note = comment_model(repo, settings, t)
     spent = repo.ai_spend_since(month_start(t))
     budget = Decimal(str(settings.ai_monthly_budget_usd))
+    model, reduced = routine_model(
+        checked, spent, settings.ai_monthly_budget_usd, settings.ai_downgrade_share
+    )
     items: dict[str, Any] = {}
     skipped: list[str] = []
     reserved = Decimal(0)
@@ -588,7 +598,7 @@ def submit_weekly(
         if card.get("judgment") == NOT_EVALUABLE:
             continue
         prev = last_comment(repo, snap.instrument)
-        if prev is not None and _same(prev, material_fingerprint(card), model):
+        if prev is not None and _same(prev, material_fingerprint(card), model, any_model=reduced):
             continue  # niente di nuovo: si tiene il commento precedente
         pack = build_card_pack(card, snap.calc_run_id)
         msgs = comment_messages(pack, prev)
@@ -622,6 +632,9 @@ def submit_weekly(
         "titoli": sorted(it["instrument"] for it in items.values()),
         "costo_massimo_usd": float(reserved),
         "esclusi_per_limite": skipped,
+        "modello": model,
+        "modello_ridotto": reduced,
+        "nota_qualita": quality_note,
     }
 
 
@@ -737,7 +750,7 @@ def check_trial_budget(
     return worst
 
 
-def _removed(validation: dict[str, Any]) -> tuple[int, int, int]:
+def removed_counts(validation: dict[str, Any]) -> tuple[int, int, int]:
     """(frasi controllate, frasi tolte, errori di natura) del primo tentativo."""
     first = validation.get("first") or {}
     violations = first.get("violations") or []
@@ -806,7 +819,7 @@ def trial_metrics(rows: list[AiCommentRow], ratings: dict[int, Any]) -> list[dic
         scores = [ratings[r.id].score for r in rs if r.id in ratings]
         checked = removed = nature = 0
         for r in rs:
-            c, rm, na = _removed(r.validation)
+            c, rm, na = removed_counts(r.validation)
             checked, removed, nature = checked + c, removed + rm, nature + na
         n = len(rs)
         cost = sum((r.cost_usd for r in rs), Decimal(0))

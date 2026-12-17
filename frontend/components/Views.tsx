@@ -53,6 +53,8 @@ const RATIO_LABEL: Record<string, string> = {
   ebitda_margin: "Margine EBITDA",
   net_margin: "Margine netto",
   fcf_margin: "Margine free cash flow",
+  fcf_after_sbc_margin: "Margine FCF al netto delle stock option",
+  sbc_to_revenue: "Stock option ai dipendenti / ricavi",
   roe: "ROE",
   roa: "ROA",
   roic: "ROIC",
@@ -108,6 +110,218 @@ export function FundamentalsView({ f }: { f: Fundamentals }) {
         &quot;n.d.&quot; per il motivo.
       </p>
       <Warnings items={f.bilanci.warnings} title="Avvisi sui bilanci" />
+      {f.stabilita ? <StabilityTable s={f.stabilita} /> : null}
+      {f.allocazione ? <AllocationCard a={f.allocazione} /> : null}
+      {f.scadenze_debito ? <DebtCard d={f.scadenze_debito} /> : null}
+    </>
+  );
+}
+
+const GRADE_COLOR: Record<string, string> = { A: "#2e7d32", B: "#558b2f", C: "#e65100", D: "#c62828" };
+const GRADE_NAME: Record<string, string> = {
+  reinvestimento: "Rendimento del capitale aggiunto",
+  azioni: "Azioni in circolazione",
+  finanziamento: "Dividendi e riacquisti pagati con la cassa generata",
+};
+const USE_NAME: Record<string, string> = {
+  investimenti: "Investimenti (capex)",
+  acquisizioni: "Acquisizioni",
+  dividendi: "Dividendi",
+  riacquisti: "Riacquisti di azioni",
+};
+
+function bigMoney(x: number | null | undefined, ccy?: string | null): string {
+  if (x == null) return "-";
+  const c = ccy ?? "";
+  if (Math.abs(x) >= 1e9) return `${num(x / 1e9, 1)} mld ${c}`;
+  if (Math.abs(x) >= 1e6) return `${num(x / 1e6, 0)} mln ${c}`;
+  return `${num(x, 0)} ${c}`;
+}
+
+/** Pagella dell'allocazione del capitale (ADR 0070). */
+function AllocationCard({ a }: { a: NonNullable<Fundamentals["allocazione"]> }) {
+  const g = (v: string) => <strong style={{ color: GRADE_COLOR[v] ?? "#555" }}>{v}</strong>;
+  if (a.voto === "n.d." && !a.voti) {
+    return (
+      <>
+        <h3>Allocazione del capitale</h3>
+        <p className="muted">Non valutabile: {a.motivo}.</p>
+      </>
+    );
+  }
+  return (
+    <>
+      <h3>Allocazione del capitale</h3>
+      <p>
+        Voto complessivo {g(a.voto)} sugli esercizi dal {a.dal} al {a.al} ({a.esercizi} anni di flussi).
+      </p>
+      <table className="small">
+        <tbody>
+          {Object.entries(a.voti ?? {}).map(([k, v]) => (
+            <tr key={k}>
+              <td title={a.regole[k]}>{GRADE_NAME[k] ?? k}</td>
+              <td>{g(v)}</td>
+              <td className="num">
+                {k === "reinvestimento"
+                  ? a.rendimento_capitale_aggiunto == null
+                    ? a.nota_rendimento
+                    : pct(a.rendimento_capitale_aggiunto)
+                  : k === "azioni"
+                    ? a.azioni_variazione_annua == null
+                      ? "-"
+                      : `${pct(a.azioni_variazione_annua)} l'anno`
+                    : a.distribuito_su_flusso_libero == null
+                      ? "flusso libero non positivo"
+                      : `${pct(a.distribuito_su_flusso_libero, 0)} del flusso libero`}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <table className="small">
+        <thead>
+          <tr>
+            <th>Dove è andata la cassa</th>
+            <th className="num">Totale</th>
+            <th className="num">Quota</th>
+          </tr>
+        </thead>
+        <tbody>
+          {Object.entries(a.impieghi ?? {}).map(([k, v]) => (
+            <tr key={k}>
+              <td>{USE_NAME[k] ?? k}</td>
+              <td className="num">{v == null ? "non riportato" : bigMoney(v, a.valuta)}</td>
+              <td className="num">{a.quote?.[k] == null ? "-" : pct(a.quote[k], 0)}</td>
+            </tr>
+          ))}
+          <tr>
+            <td>Flusso di cassa operativo del periodo</td>
+            <td className="num">{bigMoney(a.flusso_operativo, a.valuta)}</td>
+            <td />
+          </tr>
+          <tr>
+            <td>Variazione del debito / della cassa</td>
+            <td className="num">
+              {bigMoney(a.debito_variazione, a.valuta)} / {bigMoney(a.cassa_variazione, a.valuta)}
+            </td>
+            <td />
+          </tr>
+        </tbody>
+      </table>
+      <p className="small muted">Passa il mouse su ogni voce per la regola del voto.</p>
+    </>
+  );
+}
+
+const DEBT_LEVEL: Record<string, { text: string; color: string }> = {
+  basso: { text: "basso: le scadenze dei prossimi due anni sono coperte", color: "#2e7d32" },
+  medio: { text: "medio: servono circa due anni di flusso libero", color: "#e65100" },
+  alto: { text: "alto: le scadenze vicine superano cassa e flusso libero", color: "#c62828" },
+  non_valutabile: { text: "non valutabile", color: "#555" },
+};
+
+/** Scadenze del debito (ADR 0071). */
+function DebtCard({ d }: { d: NonNullable<Fundamentals["scadenze_debito"]> }) {
+  const lv = DEBT_LEVEL[d.livello];
+  return (
+    <>
+      <h3>Scadenze del debito</h3>
+      <p>
+        Rischio di rifinanziamento <strong style={{ color: lv.color }}>{lv.text}</strong>
+        {d.livello === "non_valutabile" ? ` (${d.motivo})` : ""}.
+      </p>
+      {d.scadenze ? (
+        <>
+          <table className="small">
+            <thead>
+              <tr>
+                <th>Rimborso (esercizio chiuso il {d.esercizio})</th>
+                <th className="num">Importo</th>
+              </tr>
+            </thead>
+            <tbody>
+              {d.scadenze.map((s) => (
+                <tr key={s.quando}>
+                  <td>
+                    {s.quando}
+                    {d.muri?.includes(s.quando) ? <strong style={{ color: "#e65100" }}> (muro)</strong> : null}
+                  </td>
+                  <td className="num">{s.importo == null ? "non riportato" : bigMoney(s.importo, d.valuta)}</td>
+                </tr>
+              ))}
+              <tr>
+                <td>Cassa / flusso di cassa libero dell&apos;ultimo anno</td>
+                <td className="num">
+                  {bigMoney(d.cassa, d.valuta)} / {bigMoney(d.flusso_libero, d.valuta)}
+                </td>
+              </tr>
+              <tr>
+                <td>Costo medio del debito (interessi / debito)</td>
+                <td className="num">{d.costo_medio_debito == null ? "-" : pct(d.costo_medio_debito)}</td>
+              </tr>
+            </tbody>
+          </table>
+          {d.note?.length ? <p className="small">{d.note.join("; ")}.</p> : null}
+        </>
+      ) : null}
+      <p className="small muted">{d.regole}</p>
+    </>
+  );
+}
+
+const STABILITY_COLOR: Record<string, string> = {
+  stabile: "#2e7d32",
+  variabile: "#e65100",
+  instabile: "#c62828",
+  pochi_anni: "#555",
+};
+
+/** Stabilita' della redditivita' negli anni (ADR 0068). */
+function StabilityTable({ s }: { s: NonNullable<Fundamentals["stabilita"]> }) {
+  const pt = (x: number | null) => (x === null ? "-" : `${num(x * 100, 1)} pt`);
+  return (
+    <>
+      <h3>Stabilità della redditività</h3>
+      <p>
+        Giudizio:{" "}
+        <strong style={{ color: STABILITY_COLOR[s.giudizio] ?? "#555" }}>
+          {s.giudizio === "pochi_anni" ? "troppo pochi esercizi" : s.giudizio}
+        </strong>
+        {s.guida ? ` (dal ${RATIO_LABEL[s.guida] ?? s.guida})` : null}.
+      </p>
+      <div style={{ overflowX: "auto" }}>
+        <table className="small">
+          <thead>
+            <tr>
+              <th>Indice</th>
+              <th className="num">Esercizi</th>
+              <th className="num">Mediana</th>
+              <th className="num">Minimo</th>
+              <th className="num">Massimo</th>
+              <th className="num">Oscillazione</th>
+              <th className="num">Tendenza annua</th>
+              <th>Giudizio</th>
+            </tr>
+          </thead>
+          <tbody>
+            {s.indici.map((r) => (
+              <tr key={r.indice}>
+                <td>{RATIO_LABEL[r.indice] ?? r.indice}</td>
+                <td className="num">{r.anni}</td>
+                <td className="num">{r.mediana === null ? "-" : pct(r.mediana)}</td>
+                <td className="num">{r.minimo === null ? "-" : pct(r.minimo)}</td>
+                <td className="num">{r.massimo === null ? "-" : pct(r.massimo)}</td>
+                <td className="num">{pt(r.scarto_tipo)}</td>
+                <td className="num">{pt(r.tendenza_annua)}</td>
+                <td title={r.motivo} style={{ color: STABILITY_COLOR[r.giudizio] }}>
+                  {r.giudizio === "pochi_anni" ? "pochi anni" : r.giudizio}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="small muted">{s.regole} Passa il mouse sul giudizio per il motivo.</p>
     </>
   );
 }

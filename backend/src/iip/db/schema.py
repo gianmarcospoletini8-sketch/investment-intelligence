@@ -242,7 +242,8 @@ class PaperOrderRow(Base):
 
 
 class JournalEntryRow(Base):
-    """Voce del diario: decisione, revisione o correzione (ADR 0028)."""
+    """Voce del diario: decisione, revisione, correzione (ADR 0028), attesa o attesa annullata
+    (ADR 0060)."""
 
     __tablename__ = "journal_entry"
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -261,6 +262,10 @@ class JournalEntryRow(Base):
     thesis: Mapped[str] = mapped_column(Text, default="")
     exit_condition: Mapped[str] = mapped_column(Text, default="")
     note: Mapped[str] = mapped_column(Text, default="")
+    # condizioni misurabili della tesi (ADR 0053): [{"metric", "op", "threshold"}]
+    conditions: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
+    # periodo di riflessione (ADR 0060), solo sulle righe "attesa": motivi e importo simulato
+    wait: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
 
 class AiBatchRow(Base):
@@ -363,6 +368,114 @@ class EarningsDateRow(Base):
     known_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     retrieved_on: Mapped[date] = mapped_column(Date)
+
+
+class SegmentFilingRow(Base):
+    """Bilancio annuale letto per i segmenti, anche se non ne aveva (ADR 0069)."""
+
+    __tablename__ = "segment_filing"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    subject: Mapped[str] = mapped_column(Text)
+    accession: Mapped[str] = mapped_column(Text)
+    form: Mapped[str] = mapped_column(String(8))
+    report_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    facts: Mapped[int] = mapped_column(Integer)
+    note: Mapped[str] = mapped_column(Text, default="")
+    source_id: Mapped[str] = mapped_column(ForeignKey("data_source.id"))
+    source_ref: Mapped[str] = mapped_column(Text)
+    nature: Mapped[str] = mapped_column(String(16))
+    known_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    known_at_is_estimated: Mapped[bool] = mapped_column(Boolean, default=False)
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class SegmentFactRow(Base):
+    """Valore di un segmento in un esercizio, come nel deposito (ADR 0069)."""
+
+    __tablename__ = "segment_fact"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    subject: Mapped[str] = mapped_column(Text)
+    accession: Mapped[str] = mapped_column(Text)
+    axis: Mapped[str] = mapped_column(Text)
+    member: Mapped[str] = mapped_column(Text)
+    concept: Mapped[str] = mapped_column(Text)
+    period_start: Mapped[date] = mapped_column(Date)
+    period_end: Mapped[date] = mapped_column(Date)
+    value: Mapped[Decimal] = mapped_column(Numeric)
+    currency: Mapped[str] = mapped_column(String(8))
+    source_id: Mapped[str] = mapped_column(ForeignKey("data_source.id"))
+    source_ref: Mapped[str] = mapped_column(Text)
+    nature: Mapped[str] = mapped_column(String(16))
+    known_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    known_at_is_estimated: Mapped[bool] = mapped_column(Boolean, default=False)
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class RiskSectionRow(Base):
+    """Paragrafi della sezione Item 1A di un 10-K (ADR 0072)."""
+
+    __tablename__ = "risk_section"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    subject: Mapped[str] = mapped_column(Text)
+    accession: Mapped[str] = mapped_column(Text)
+    report_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    paragraphs: Mapped[list[str]] = mapped_column(JSONB)
+    words: Mapped[int] = mapped_column(Integer)
+    note: Mapped[str] = mapped_column(Text, default="")
+    source_id: Mapped[str] = mapped_column(ForeignKey("data_source.id"))
+    source_ref: Mapped[str] = mapped_column(Text)
+    nature: Mapped[str] = mapped_column(String(16))
+    known_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    known_at_is_estimated: Mapped[bool] = mapped_column(Boolean, default=False)
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class CompanyProfileRow(Base):
+    """Anagrafica SEC di una societa': nome e codice SIC (ADR 0073)."""
+
+    __tablename__ = "company_profile"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    subject: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text, default="")
+    sic: Mapped[str] = mapped_column(String(4), default="")
+    sic_description: Mapped[str] = mapped_column(Text, default="")
+    source_id: Mapped[str] = mapped_column(ForeignKey("data_source.id"))
+    nature: Mapped[str] = mapped_column(String(16))
+    known_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    retrieved_on: Mapped[date] = mapped_column(Date)
+
+
+class PayFilingRow(Base):
+    """Delega DEF 14A letta per i compensi, anche senza tabella (ADR 0074)."""
+
+    __tablename__ = "pay_filing"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    subject: Mapped[str] = mapped_column(Text)
+    accession: Mapped[str] = mapped_column(Text)
+    facts: Mapped[int] = mapped_column(Integer)
+    note: Mapped[str] = mapped_column(Text, default="")
+    source_id: Mapped[str] = mapped_column(ForeignKey("data_source.id"))
+    known_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class PayFactRow(Base):
+    """Valore della tabella Pay versus Performance (ADR 0074)."""
+
+    __tablename__ = "pay_fact"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    subject: Mapped[str] = mapped_column(Text)
+    accession: Mapped[str] = mapped_column(Text)
+    concept: Mapped[str] = mapped_column(Text)
+    period_end: Mapped[date] = mapped_column(Date)
+    value: Mapped[Decimal] = mapped_column(Numeric)
+    source_id: Mapped[str] = mapped_column(ForeignKey("data_source.id"))
+    source_ref: Mapped[str] = mapped_column(Text)
+    nature: Mapped[str] = mapped_column(String(16))
+    known_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    known_at_is_estimated: Mapped[bool] = mapped_column(Boolean, default=False)
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class NewsLabelRow(Base):

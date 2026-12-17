@@ -17,8 +17,16 @@ from sqlalchemy.orm import Session
 from iip.ai.decision_ai import collect_batches, submit_weekly
 from iip.ai.llm import AnthropicStructured
 from iip.ai.news_ai import collect_news, submit_news
+from iip.analysis import breadth
 from iip.analysis.alerts import run_alerts
+from iip.analysis.breadth import current_members as breadth_members
+from iip.analysis.calibration import load_historical_plan
 from iip.analysis.decision import run_decisions
+from iip.analysis.pay import ingest_pay
+from iip.analysis.peers import ingest_profiles, profile_targets
+from iip.analysis.risks import ingest_risks
+from iip.analysis.risks import summarize as summarize_risks
+from iip.analysis.segments import ingest_segments
 from iip.analysis.weekly_report import deliver_weekly, prepare_weekly
 from iip.config import Settings
 from iip.core.provenance import Nature, Provenance
@@ -35,6 +43,10 @@ from iip.dal.adapters import (
     sec_edgar,
     sec_filings,
     sec_listings,
+    sec_pay,
+    sec_profile,
+    sec_risks,
+    sec_segments,
     shiller,
     stooq,
     tiingo,
@@ -77,8 +89,11 @@ HISTORY_TOLERANCE = timedelta(days=31)
 # nella watchlist: tasso privo di rischio a breve per Sharpe e Sortino (Fase 3.3).
 # DTB3: liquidita' USA. Regimi di mercato (ADR 0041): VIX, spread Baa-Treasury (dal 1986),
 # spread high yield ICE BofA (solo 3 anni gratis), indice di attivita' della Fed di Chicago
-# (media a 3 mesi, con versioni) e curva 10 anni - 3 mesi.
-REQUIRED_FRED_SERIES = frozenset({"DTB3", "VIXCLS", "BAA10Y", "BAMLH0A0HYM2", "CFNAIMA3", "T10Y3M"})
+# (media a 3 mesi, con versioni) e curva 10 anni - 3 mesi. Brent per le sensibilita' (ADR 0062).
+REQUIRED_FRED_SERIES = frozenset(
+    {"DTB3", "VIXCLS", "BAA10Y", "BAMLH0A0HYM2", "CFNAIMA3", "T10Y3M", "DCOILBRENTEU"}
+    | {"DGS10", "DFII10"}  # premio al rischio (ADR 0076) e probabilita' di recessione (0077)
+)
 REQUIRED_ECB_MATURITIES = frozenset({"3M"})
 
 
@@ -295,7 +310,8 @@ def build_jobs(
         eodhd.INFO,
         shiller.INFO,
     ]
-    infos += [sec_filings.INFO, finnhub.INFO, yahoo_news.INFO]
+    infos += [sec_filings.INFO, finnhub.INFO, yahoo_news.INFO, sec_segments.INFO, sec_risks.INFO]
+    infos += [sec_profile.INFO, sec_pay.INFO]
 
     def with_repo(
         fn: Callable[[Repository, date], dict[str, Any]],
@@ -376,6 +392,46 @@ def build_jobs(
         return {"instruments": out}
 
     jobs.append(JobSpec("prices", Mode.PER_DAY, with_repo(prices_job)))
+
+    # Salute del mercato (ADR 0075): ogni sera solo Yahoo per i titoli dell'universo storico
+    # ancora nell'S&P 500 (circa 200, la watchlist e' gia' aggiornata sopra) e per l'ETF a
+    # pesi uguali RSP, poi il calcolo della partecipazione salvato per la pagina.
+    yahoo_only: dict[str, Provider] = {"yfinance": price_adapters["yfinance"]}
+
+    def universe_prices_job(repo: Repository, day: date) -> dict[str, Any]:
+        plan = load_historical_plan(repo)
+        if plan is None:
+            return {"nota": "universo storico non scaricato"}
+        have = {i.id for i in watchlist.instruments}
+        items = [
+            WatchedInstrument(id=s.id, currency="USD", sources={"yfinance": s.sources["yfinance"]})
+            for s in breadth_members(plan)
+            if s.id not in have and "yfinance" in s.sources
+        ]
+        if breadth.EQUAL_WEIGHT not in have:
+            items.append(
+                WatchedInstrument(id=breadth.EQUAL_WEIGHT, currency="USD",
+                                  sources={"yfinance": breadth.EQUAL_WEIGHT})
+            )  # fmt: skip
+        updated = errors = 0
+        for item in items:
+            start = fetch_start(repo.bar_date_range(item.id, "yfinance"), day, years)
+            if start > day:
+                continue
+            start = max(start, day - timedelta(days=30))
+            rep = ingest_prices(repo, item, yahoo_only, start, day, now)
+            errors += bool(rep.get("errors"))
+            updated += 1
+        if updated and errors == updated:
+            raise ProviderError("universo: nessun prezzo Yahoo scaricato")
+        return {"titoli": len(items), "aggiornati": updated, "errori": errors}
+
+    jobs.append(JobSpec("universe_prices", Mode.LATEST, with_repo(universe_prices_job)))
+
+    def breadth_job(repo: Repository, day: date) -> dict[str, Any]:
+        return breadth.run(repo, watchlist, now)
+
+    jobs.append(JobSpec("breadth", Mode.LATEST, with_repo(breadth_job)))
 
     # Macro USA (FRED): ogni esecuzione scarica tutte le versioni, quindi LATEST.
     if settings.fred_api_key:
@@ -503,6 +559,50 @@ def build_jobs(
         return {"instruments": out, "errors": errors}
 
     jobs.append(JobSpec("estimates_yahoo", Mode.LATEST, with_repo(estimates_job)))
+
+    # Ricavi e utile per segmento dai bilanci annuali SEC (ADR 0069): si leggono solo i
+    # bilanci nuovi, quindi quasi ogni notte nessuna richiesta oltre all'elenco dei depositi.
+    if "@" in settings.sec_user_agent:
+        segments_adapter = sec_segments.SecSegmentsAdapter(settings.sec_user_agent, clock=now)
+
+        def segments_job(repo: Repository, day: date) -> dict[str, Any]:
+            return ingest_segments(repo, watchlist, segments_adapter, now)
+
+        jobs.append(JobSpec("segments", Mode.LATEST, with_repo(segments_job)))
+
+        # Fattori di rischio dei 10-K (ADR 0072): Python trova i paragrafi nuovi, Haiku li
+        # riassume una volta per coppia di 10-K. L'AI non ferma mai i dati.
+        risks_adapter = sec_risks.SecRisksAdapter(settings.sec_user_agent, clock=now)
+
+        def risks_job(repo: Repository, day: date) -> dict[str, Any]:
+            out = ingest_risks(repo, watchlist, risks_adapter, now)
+            if settings.anthropic_api_key:
+                try:
+                    client = AnthropicStructured(settings.anthropic_api_key)
+                    out["riassunti"] = summarize_risks(repo, client, settings, watchlist, now)
+                except Exception as exc:  # noqa: BLE001
+                    out["riassunti"] = {"errore": str(exc)[:200]}
+            return out
+
+        jobs.append(JobSpec("risks", Mode.LATEST, with_repo(risks_job)))
+
+        # Anagrafica SEC con il codice di settore SIC (ADR 0073), per i concorrenti
+        # automatici: solo le societa' che non ce l'hanno o l'hanno da oltre un anno.
+        profile_adapter = sec_profile.SecProfileAdapter(settings.sec_user_agent, clock=now)
+
+        def profiles_job(repo: Repository, day: date) -> dict[str, Any]:
+            return ingest_profiles(repo, profile_targets(repo, watchlist), profile_adapter, now)
+
+        jobs.append(JobSpec("profiles", Mode.LATEST, with_repo(profiles_job)))
+
+        # Compensi contro risultati dalle deleghe DEF 14A (ADR 0074): la prima volta solo
+        # la delega piu' recente, poi una l'anno.
+        pay_adapter = sec_pay.SecPayAdapter(settings.sec_user_agent, clock=now)
+
+        def pay_job(repo: Repository, day: date) -> dict[str, Any]:
+            return ingest_pay(repo, watchlist, pay_adapter, now)
+
+        jobs.append(JobSpec("pay", Mode.LATEST, with_repo(pay_job)))
 
     # Notizie per titolo (ADR 0035): comunicati SEC, Finnhub e Yahoo. Ogni fonte e' a se':
     # il job fallisce solo se nessuna risponde.

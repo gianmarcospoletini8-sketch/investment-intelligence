@@ -228,10 +228,70 @@ export interface Ratio {
   reason: string | null;
 }
 
+export interface StabilityRow {
+  indice: string;
+  anni: number;
+  dal: string | null;
+  al: string | null;
+  mediana: number | null;
+  scarto_tipo: number | null;
+  minimo: number | null;
+  massimo: number | null;
+  anni_negativi: number;
+  tendenza_annua: number | null;
+  giudizio: "stabile" | "variabile" | "instabile" | "pochi_anni";
+  motivo: string;
+}
+
+export interface DebtSchedule {
+  livello: "basso" | "medio" | "alto" | "non_valutabile";
+  motivo?: string;
+  regole: string;
+  esercizio?: string;
+  valuta?: string;
+  scadenze?: { quando: string; importo: number | null }[];
+  totale?: number;
+  prossimi_due_anni?: number;
+  cassa?: number | null;
+  flusso_libero?: number | null;
+  anni_di_flusso_per_due_anni?: number | null;
+  muri?: string[];
+  costo_medio_debito?: number | null;
+  note?: string[];
+}
+
+export interface Allocation {
+  voto: string;
+  motivo?: string;
+  voti?: Record<string, string>;
+  regole: Record<string, string>;
+  dal?: string;
+  al?: string;
+  esercizi?: number;
+  valuta?: string | null;
+  flusso_operativo?: number | null;
+  flusso_libero?: number | null;
+  impieghi?: Record<string, number | null>;
+  quote?: Record<string, number | null>;
+  debito_variazione?: number | null;
+  cassa_variazione?: number | null;
+  stock_option?: number | null;
+  rendimento_capitale_aggiunto?: number | null;
+  nota_rendimento?: string | null;
+  azioni_variazione_annua?: number | null;
+  distribuito_su_flusso_libero?: number | null;
+}
+
 export interface Fundamentals {
   avvertenza: string;
   bilanci: { currency: string | null; years: { fiscal_year_end: string }[]; warnings: string[] };
   indici: Ratio[];
+  // scadenze del debito (ADR 0071)
+  scadenze_debito?: DebtSchedule;
+  // pagella dell'allocazione del capitale (ADR 0070)
+  allocazione?: Allocation;
+  // stabilita' della redditivita' (ADR 0068)
+  stabilita?: { giudizio: string; guida: string | null; indici: StabilityRow[]; regole: string };
 }
 
 export interface CalcRunSummary {
@@ -1028,14 +1088,413 @@ export interface JournalDecision {
   nota: string;
   correzioni: { il: string; tesi: string; uscita: string; nota: string }[];
   revisioni: JournalReview[];
+  condizioni: ThesisResult[];
 }
+
+// --- tesi rotta (ADR 0053) ---
+export interface ThesisCondition {
+  metric: string;
+  op: "min" | "max";
+  threshold: number; // percentuali come frazioni: 0.20 = 20%
+}
+
+export interface ThesisResult extends ThesisCondition {
+  text: string;
+  value: number | null;
+  status: "regge" | "rotta" | "non_misurabile";
+}
+
+export type ThesisMetrics = Record<string, { etichetta: string; percentuale: boolean }>;
 
 export interface Journal {
   as_of: string;
   decisioni: JournalDecision[];
   da_rivedere: { id: number; titolo: string; mesi: number }[];
   benchmark_pesi: Record<string, number>;
+  metriche_tesi: ThesisMetrics;
+  in_attesa?: JournalWait[];
   avvertenza: string;
+}
+
+// --- periodo di riflessione (ADR 0060) ---
+// --- revisione di fine anno (ADR 0065) ---
+export interface YearEndReview {
+  anno: number;
+  dicembre: boolean;
+  voci: { chiave: string; titolo: string; stato: "da_fare" | "ok" | "info"; dettaglio: string; pagina: string }[];
+  da_fare: number;
+  avvertenza: string;
+}
+
+// --- fondo di emergenza (ADR 0064) ---
+export interface EmergencyRequest {
+  spese_mensili_eur: number;
+  lavoro: string;
+  un_solo_reddito: boolean;
+  persone_a_carico: number;
+  casa_di_proprieta: boolean;
+  auto: boolean;
+  liquidita_eur: number;
+  risparmio_mensile_eur: number;
+  correzione_mesi: number;
+}
+
+export interface EmergencyPlan {
+  months: number;
+  reasons: string[];
+  target_eur: number;
+  liquid_eur: number;
+  gap_eur: number;
+  investable_eur: number;
+  months_to_fill: number | null;
+  liquidita: { rendimento_annuo: number; del: string; interessi_annui_eur: number } | null;
+  lavori: Record<string, string>;
+  avvertenza: string;
+}
+
+// --- scenario a parole (ADR 0063) ---
+export interface ScenarioShocks {
+  mercato_pct: number | null;
+  tassi_pb: number | null;
+  petrolio_pct: number | null;
+  dollaro_pct: number | null;
+}
+
+export interface ScenarioImpact {
+  shock: ScenarioShocks;
+  limiti: string[];
+  titoli: {
+    instrument: string;
+    move: number | null;
+    band: number | null;
+    weight: number | null;
+    used: string[];
+    missing: string[];
+    weak: string[];
+  }[];
+  portafoglio: { movimento: number | null; banda: number | null; coperto: number; valore_eur: number | null };
+  benchmark_mercato: Record<string, number> | null;
+  note: string[];
+  avvertenza: string;
+}
+
+export interface ScenarioAnswer {
+  id: number;
+  testo: string;
+  riusato: boolean;
+  stato: string;
+  modello: string;
+  costo_usd: number;
+  traduzione:
+    | (ScenarioShocks & { titolo: string; ipotesi: string[]; non_traducibile: string[] })
+    | null;
+  nota: string | null;
+  impatto?: ScenarioImpact;
+}
+
+export interface ScenarioHistoryItem {
+  id: number;
+  creato: string;
+  testo: string;
+  stato: string;
+  traduzione: (ScenarioShocks & { titolo: string }) | null;
+}
+
+// --- sensibilita' a tassi, petrolio e dollaro (ADR 0062) ---
+export interface SensitivityItem {
+  factor: "mercato" | "tassi" | "petrolio" | "dollaro";
+  beta: number;
+  std_error: number;
+  t: number;
+  reliable: boolean;
+  shock: number;
+  move: number;
+}
+
+export interface SensitivityData {
+  titoli: { instrument: string; weeks: number; r2: number | null; items: SensitivityItem[]; missing: string[]; reason: string | null }[];
+  shock: Record<string, number>;
+  etichette: Record<string, string>;
+  benchmark: Record<string, number> | null;
+  tassi: Record<string, string>;
+  note: string[];
+  avvertenza: string;
+}
+
+// --- concorrenti automatici (ADR 0073) ---
+export interface PeersData {
+  instrument: string;
+  scelti_a_mano: string[];
+  settore?: { sic: string; descrizione: string };
+  candidati?: number;
+  concorrenti: {
+    id: string;
+    nome: string;
+    sic: string;
+    cifre_in_comune: number;
+    ricavi_rispetto: number | null;
+    perche: string;
+    in_watchlist: boolean;
+  }[];
+  motivo?: string;
+  nota: string;
+}
+
+// --- nuovi rischi nel 10-K (ADR 0072) ---
+export interface RisksData {
+  instrument: string;
+  stato: "ok" | "non_valutabile";
+  motivo?: string;
+  nota: string;
+  dopo?: { deposito: string; esercizio: string | null; parole: number };
+  prima?: { deposito: string; esercizio: string | null; parole: number };
+  paragrafi_dopo?: number;
+  nuovi?: { n: number; testo: string }[];
+  quanti_nuovi?: number;
+  quanti_rimossi?: number;
+  rimossi?: string[];
+  riassunto?: {
+    sintesi: string;
+    nuovi: { titolo: string; spiegazione: string; paragrafi: number[] }[];
+  } | null;
+  riassunto_modello?: string | null;
+}
+
+// --- crescita per segmento (ADR 0069) ---
+export interface SegmentMember {
+  membro: string;
+  nome: string;
+  ricavi: Record<string, number>;
+  utile_operativo: Record<string, number>;
+  ultimo: number | null;
+  peso: number | null;
+  crescita_ultimo_anno: number | null;
+  crescita_media_annua: number | null;
+  anni_media: number | null;
+  margine_operativo: number | null;
+}
+
+export interface SegmentAxis {
+  asse: string;
+  nome: string;
+  valuta: string;
+  esercizi: string[];
+  totale_membri: Record<string, number>;
+  membri: SegmentMember[];
+  piu_veloce: string | null;
+  in_calo: string[];
+}
+
+export interface PayYear {
+  anno: string;
+  peo_totale: number | null;
+  peo_pagato: number | null;
+  pagato_su_totale: number | null;
+  altri_totale: number | null;
+  altri_pagato: number | null;
+  tsr: number | null;
+  rendimento_anno: number | null;
+  rendimento_concorrenti_anno: number | null;
+  utile_netto: number | null;
+  misura_scelta: number | null;
+  stesso_verso: boolean | null;
+}
+
+/** Compensi contro risultati dalle deleghe SEC (ADR 0074). */
+export interface PayData {
+  instrument: string;
+  nota: string;
+  regole?: string;
+  anni: PayYear[];
+  motivo?: string;
+  giudizio?: "allineati" | "misti" | "disallineati" | "non_valutabile";
+  anni_confrontati?: number;
+  anni_stesso_verso?: number;
+  tsr_finale?: number | null;
+  tsr_concorrenti_finale?: number | null;
+  batte_concorrenti?: boolean | null;
+  pagato_su_totale_cumulato?: number | null;
+  attenzione?: boolean;
+}
+
+export interface SegmentsData {
+  instrument: string;
+  assi: SegmentAxis[];
+  motivo?: string;
+  nota: string;
+}
+
+// --- campanelli d'allarme nei depositi SEC (ADR 0067) ---
+export interface RedFlag {
+  data: string;
+  codice: string;
+  gravita: "grave" | "attenzione";
+  voce: string;
+  perche: string;
+  url: string;
+  deposito: string;
+}
+
+export interface RedFlagsData {
+  instrument: string;
+  anni: number;
+  depositi_letti: number;
+  livello: "rosso" | "giallo" | "verde" | "non_valutabile";
+  dal?: string;
+  motivo?: string;
+  campanelli: RedFlag[];
+  regole: { codice: string; gravita: string; voce: string; perche: string }[];
+  nota: string;
+}
+
+// --- liquidita' del titolo (ADR 0061) ---
+export interface LiquidityData {
+  titolo: string;
+  fonte: string;
+  valuta: string;
+  origine_posizione: string;
+  partecipazione: number;
+  sessions: number;
+  sessions_with_volume: number;
+  zero_volume_share: number;
+  adv_local: number | null;
+  adv_eur: number | null;
+  volume_median: number | null;
+  spread: number | null;
+  spread_pairs: number;
+  position_eur: number | null;
+  days_to_sell: number | null;
+  level: "alta" | "media" | "bassa" | "non_misurabile";
+  notes: string[];
+  nota: string;
+}
+
+export interface JournalWait {
+  id: number;
+  titolo: string;
+  creata: string;
+  prezzo: number | null;
+  valuta: string | null;
+  tesi: string;
+  motivi: string[];
+  ordine_simulato_eur: number | null;
+  esito: "aperta" | "confermata" | "annullata";
+  decisione: number | null;
+  pronto_dal: string;
+  pronto: boolean;
+  ore_mancanti: number;
+}
+
+// --- errori ricorrenti dal diario (ADR 0054) ---
+export interface JournalPattern {
+  key: string;
+  label: string;
+  found: boolean;
+  cases: number;
+  out_of: number;
+  examples: number[];
+  text: string;
+  hint: string;
+}
+
+export interface JournalPatterns {
+  as_of: string;
+  decisioni: number;
+  abitudini: JournalPattern[];
+  trovate: string[];
+  nota: string;
+  avvertenza: string;
+}
+
+// --- consumo AI (ADR 0056) ---
+export interface AiUsageBucket {
+  key: string;
+  label: string;
+  calls: number;
+  input_tokens: number;
+  output_tokens: number;
+  cache_read_tokens: number;
+  cache_write_tokens: number;
+  batch_calls: number;
+  cost_usd: number;
+  cost_per_call_usd: number | null;
+  cache_share: number | null;
+  batch_share: number | null;
+}
+
+export interface AiMonthlyReview {
+  month: string;
+  budget_usd: number;
+  total_usd: number;
+  prev_total_usd: number;
+  calls: number;
+  share: number | null;
+  cache_share: number | null;
+  batch_share: number | null;
+  lines: {
+    key: string;
+    label: string;
+    calls: number;
+    cost_usd: number;
+    cost_per_call_usd: number | null;
+    prev_cost_usd: number;
+    change: number | null;
+  }[];
+  advice: string[];
+}
+
+export interface AiPairStats {
+  model: string;
+  prompt_version: string;
+  texts: number;
+  production_texts: number;
+  failed_share: number;
+  removed_share: number | null;
+  avg_score: number | null;
+  rated: number;
+}
+
+export interface AiQuality {
+  lavori: {
+    lavoro: string;
+    nome: string;
+    modello: string;
+    versione: string;
+    esito: "approvato" | "bocciato" | "da_provare" | "primo";
+    motivi: string[];
+    in_uso: AiPairStats | null;
+    riferimento: AiPairStats | null;
+  }[];
+  commenti_modello: string;
+  commenti_nota: string;
+}
+
+export interface AiUsage {
+  as_of: string;
+  limite: {
+    budget_usd: number;
+    spent_usd: number;
+    share: number | null;
+    projected_usd: number;
+    projected_share: number | null;
+    level: "ok" | "attenzione" | "superato";
+    days_elapsed: number;
+    days_in_month: number;
+  };
+  mese: { totale: AiUsageBucket; per_funzione: AiUsageBucket[]; per_modello: AiUsageBucket[] };
+  per_mese: AiUsageBucket[];
+  modelli: { abituale: string; approfondito: string; notizie: string; report?: string };
+  riduzione?: {
+    soglia: number;
+    spenta: boolean;
+    attiva: boolean;
+    da_usd: number | null;
+    modelli: { lavoro: string; normale: string; ora: string }[];
+  };
+  mese_scorso?: AiMonthlyReview;
+  qualita?: AiQuality;
+  soglia_avviso: number;
+  regole: string[];
 }
 
 export interface JournalRequest {
@@ -1047,6 +1506,7 @@ export interface JournalRequest {
   checklist_id?: number | null;
   ordine_simulato_eur?: number | null;
   vendi_simulato?: boolean;
+  condizioni?: ThesisCondition[] | null;
 }
 
 // --- avvisi (Fase 5.3, ADR 0027) ---
@@ -1711,6 +2171,7 @@ export interface PacResult {
   titolo: string;
   pac: PacOutcome;
   trimestrale: PacOutcome;
+  con_regole?: PacOutcome & { cash_left_eur: number; boosted: number; reduced: number };
   finestre: {
     prove: number;
     anni?: number;
@@ -1801,6 +2262,20 @@ export interface UcitsResult {
   avvertenza: string;
 }
 
+export interface CrashPlan {
+  index: string;
+  steps: { drop: number; plan: string }[];
+  written_at?: string | null;
+}
+
+export interface CrashPlanView {
+  piano: CrashPlan;
+  livelli_suggeriti: number[];
+  stato: { indice: string; massimo: string; ultimo: string; calo: number } | null;
+  motivo: string | null;
+  scattati: number[];
+}
+
 export interface RegimeMonth {
   month: string;
   phase: string | null;
@@ -1822,6 +2297,70 @@ export interface RegimeStats {
   media: number;
   positivi: number;
   t: number | null;
+}
+
+/** Salute del mercato: partecipazione dei titoli dell'S&P 500 (ADR 0075). */
+export interface MarketBreadth {
+  stato: "ampia" | "media" | "stretta" | "non_valutabile";
+  motivo?: string;
+  nota: string;
+  regole?: string;
+  giorno?: string;
+  titoli?: number;
+  sopra_200?: number;
+  massimi_52s?: number;
+  minimi_52s?: number;
+  media_10g_massimi_meno_minimi?: number;
+  percentile_storico?: number | null;
+  storia_dal?: string | null;
+  indice_dal_massimo?: number | null;
+  divergenza?: boolean;
+  sp500_12m?: number | null;
+  pesi_uguali_12m?: number | null;
+  concentrazione?: number | null;
+  trainato_da_pochi?: boolean;
+  storico?: { giorno: string; sopra_200: number; massimi: number; minimi: number }[];
+  calcolata_il?: string | null;
+}
+
+/** Premio al rischio implicito dell'S&P 500 (ADR 0076). */
+export interface RiskPremium {
+  stato: "basso" | "nella_media" | "alto" | "non_valutabile";
+  motivo?: string;
+  nota: string;
+  regole: string;
+  giorno?: string;
+  cape_mese?: string;
+  cape_oggi?: number;
+  cape_portato_a_oggi?: boolean;
+  rendimento_atteso_reale?: number;
+  tasso_reale_10a?: number | null;
+  tasso_nominale_10a?: number | null;
+  premio?: number;
+  premio_nominale?: number | null;
+  percentile_storico?: number | null;
+  media_storica?: number | null;
+  storico?: { mese: string; premio: number }[];
+}
+
+export interface RecessionMonth {
+  mese: string;
+  spread: number;
+  probabilita: number;
+  per_il_mese: string;
+}
+
+/** Probabilita' di recessione dalla curva dei tassi (ADR 0077). */
+export interface RecessionProbability {
+  stato: "ok" | "non_valutabile";
+  motivo?: string;
+  nota: string;
+  regole: string;
+  mese_completo?: RecessionMonth;
+  mese_in_corso?: RecessionMonth | null;
+  massimo_12_mesi?: number;
+  curva_invertita?: boolean;
+  storico?: RecessionMonth[];
 }
 
 export interface Regimes {
@@ -1971,6 +2510,25 @@ export interface ModePlan {
 
 export const api = {
   watchlist: () => call<WatchItem[]>("/watchlist"),
+  scenarioAsk: (testo: string) =>
+    call<ScenarioAnswer>("/scenario", { method: "POST", body: JSON.stringify({ testo }) }),
+  scenarioImpact: (shocks: ScenarioShocks) =>
+    call<ScenarioImpact>("/scenario/impact", { method: "POST", body: JSON.stringify(shocks) }),
+  scenarioHistory: () => call<ScenarioHistoryItem[]>("/scenario/history"),
+  sensitivities: (ids?: string[], asOf?: string) =>
+    call<SensitivityData>(`/sensitivities${q({ titoli: ids?.join(","), as_of: asOf })}`),
+  peers: (id: string, asOf?: string) =>
+    call<PeersData>(`/instruments/${encodeURIComponent(id)}/peers${q({ as_of: asOf })}`),
+  risks: (id: string, asOf?: string) =>
+    call<RisksData>(`/instruments/${encodeURIComponent(id)}/risks${q({ as_of: asOf })}`),
+  pay: (id: string, asOf?: string) =>
+    call<PayData>(`/instruments/${encodeURIComponent(id)}/pay${q({ as_of: asOf })}`),
+  segments: (id: string, asOf?: string) =>
+    call<SegmentsData>(`/instruments/${encodeURIComponent(id)}/segments${q({ as_of: asOf })}`),
+  redFlags: (id: string, asOf?: string) =>
+    call<RedFlagsData>(`/instruments/${encodeURIComponent(id)}/red-flags${q({ as_of: asOf })}`),
+  liquidity: (id: string, importoEur?: number, asOf?: string) =>
+    call<LiquidityData>(`/instruments/${encodeURIComponent(id)}/liquidity${q({ importo_eur: importoEur, as_of: asOf })}`),
   news: (id: string, days = 90, asOf?: string) =>
     call<NewsViewData>(`/instruments/${encodeURIComponent(id)}/news${q({ days, as_of: asOf })}`),
   newsMoves: (id: string, days = 90, asOf?: string) =>
@@ -2047,11 +2605,26 @@ export const api = {
     call<{ id: number }>("/paper/orders", { method: "POST", body: JSON.stringify(body) }),
   paperCancel: (id: number) => call<{ id: number }>(`/paper/orders/${id}/cancel`, { method: "POST" }),
   journal: () => call<Journal>("/journal"),
+  aiUsage: () => call<AiUsage>("/ai/usage"),
+  journalPatterns: () => call<JournalPatterns>("/journal/patterns"),
   journalAdd: (body: JournalRequest) =>
-    call<{ id: number; ordine_simulato: number | null }>("/journal", { method: "POST", body: JSON.stringify(body) }),
+    call<{
+      id: number;
+      ordine_simulato: number | null;
+      in_attesa?: boolean;
+      motivi?: string[];
+      pronto_dal?: string;
+    }>("/journal", { method: "POST", body: JSON.stringify(body) }),
+  journalWaitConfirm: (id: number) =>
+    call<{ id: number; ordine_simulato: number | null }>(`/journal/waits/${id}/confirm`, { method: "POST" }),
+  journalWaitCancel: (id: number, nota: string) =>
+    call<{ id: number }>(`/journal/waits/${id}/cancel`, { method: "POST", body: JSON.stringify({ nota }) }),
   journalReview: (id: number, mesi: number, nota: string) =>
     call<{ id: number }>(`/journal/${id}/review`, { method: "POST", body: JSON.stringify({ mesi, nota }) }),
-  journalCorrection: (id: number, body: { tesi?: string; uscita?: string; nota: string }) =>
+  journalCorrection: (
+    id: number,
+    body: { tesi?: string; uscita?: string; nota: string; condizioni?: ThesisCondition[] | null },
+  ) =>
     call<{ id: number }>(`/journal/${id}/correction`, { method: "POST", body: JSON.stringify(body) }),
   alerts: (giorni = 30) => call<Alerts>(`/alerts${q({ giorni })}`),
   operational: (asOf?: string) => call<Operational>(`/operational${q({ as_of: asOf })}`),
@@ -2072,6 +2645,11 @@ export const api = {
     }),
   weeklyReports: () => call<WeeklyReports>("/weekly-reports"),
   regimes: () => call<Regimes>("/regimes"),
+  marketBreadth: () => call<MarketBreadth>("/market-breadth"),
+  riskPremium: () => call<RiskPremium>("/risk-premium"),
+  recession: () => call<RecessionProbability>("/recession-probability"),
+  crashPlan: () => call<CrashPlanView>("/crash-plan"),
+  saveCrashPlan: (plan: CrashPlan) => call<CrashPlan>("/crash-plan", { method: "PUT", body: JSON.stringify(plan) }),
   ucits: () => call<UcitsResult>("/ucits"),
   netDividends: () => call<NetDividends>("/dividends/net"),
   weeklyReportNow: () =>
@@ -2081,6 +2659,9 @@ export const api = {
     call<TaxCalc>("/tax/calculate", { method: "POST", body: JSON.stringify({ regime, operazioni, zainetto }) }),
   goalsPac: (body: Record<string, unknown>) =>
     call<PacResult>("/goals/pac", { method: "POST", body: JSON.stringify(body) }),
+  yearEnd: () => call<YearEndReview>("/year-end"),
+  goalsEmergency: (body: EmergencyRequest) =>
+    call<EmergencyPlan>("/goals/emergency", { method: "POST", body: JSON.stringify(body) }),
   goalsSimulate: (body: Record<string, unknown>) =>
     call<GoalResult>("/goals/simulate", { method: "POST", body: JSON.stringify(body) }),
   modes: () => call<ModesOverview>("/modes"),

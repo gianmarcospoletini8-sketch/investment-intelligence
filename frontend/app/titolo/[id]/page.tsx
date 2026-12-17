@@ -11,6 +11,13 @@ import StatsView from "@/components/StatsView";
 import TechnicalView from "@/components/TechnicalView";
 import ValuationView from "@/components/ValuationView";
 import NewsView from "@/components/NewsView";
+import LiquidityView from "@/components/LiquidityView";
+import RedFlagsView from "@/components/RedFlagsView";
+import PayView from "@/components/PayView";
+import SegmentsView from "@/components/SegmentsView";
+import RisksView from "@/components/RisksView";
+import PeersView from "@/components/PeersView";
+import SensitivityView from "@/components/SensitivityView";
 import { FundamentalsView, MultiplesView, PriceChart } from "@/components/Views";
 import { ErrorNote, useLoad } from "@/components/bits";
 import { api, type Comparables, type Valuation } from "@/lib/api";
@@ -151,6 +158,48 @@ export default function Titolo() {
       ) : null}
 
       {item?.valutabile && info.data?.in_watchlist ? (
+        <section className="card" id="sensibilita">
+          <h2>Sensibilità a tassi, petrolio e dollaro</h2>
+          <SensitivityView id={id} asOf={asOf || undefined} />
+        </section>
+      ) : null}
+
+      {info.data ? (
+        <section className="card" id="liquidita">
+          <h2>Liquidità del titolo</h2>
+          <LiquidityView id={id} asOf={asOf || undefined} />
+        </section>
+      ) : null}
+
+      {item?.valutabile && info.data?.in_watchlist ? (
+        <section className="card" id="segmenti">
+          <h2>Crescita per segmento</h2>
+          <SegmentsView id={id} asOf={asOf || undefined} />
+        </section>
+      ) : null}
+
+      {item?.valutabile && info.data?.in_watchlist ? (
+        <section className="card" id="compensi">
+          <h2>Compensi contro risultati</h2>
+          <PayView id={id} asOf={asOf || undefined} />
+        </section>
+      ) : null}
+
+      {item?.valutabile && info.data?.in_watchlist ? (
+        <section className="card" id="rischi">
+          <h2>Nuovi rischi nel 10-K</h2>
+          <RisksView id={id} asOf={asOf || undefined} />
+        </section>
+      ) : null}
+
+      {item?.valutabile && info.data?.in_watchlist ? (
+        <section className="card" id="campanelli">
+          <h2>Campanelli d'allarme nei depositi</h2>
+          <RedFlagsView id={id} asOf={asOf || undefined} />
+        </section>
+      ) : null}
+
+      {item?.valutabile && info.data?.in_watchlist ? (
         <section className="card" id="notizie">
           <h2>Notizie</h2>
           <NewsView id={id} asOf={asOf || undefined} />
@@ -228,13 +277,16 @@ export default function Titolo() {
           <section className="card">
             <h2>Confronto con i concorrenti (multipli)</h2>
             <div className="actions" style={{ marginBottom: 12 }}>
-              <button className="secondary" onClick={() => run("comp")} disabled={busy !== "" || !item.peers.length}>
+              <button className="secondary" onClick={() => run("comp")} disabled={busy !== ""}>
                 {busy === "comp" ? "Calcolo in corso..." : "Calcola i multipli"}
               </button>
               {!item.peers.length ? (
-                <span className="small muted">Aggiungi &quot;peers&quot; (almeno tre concorrenti) nella watchlist.</span>
+                <span className="small muted">
+                  Nessun concorrente scelto nella watchlist: si usano quelli automatici qui sotto.
+                </span>
               ) : null}
             </div>
+            <PeersView id={id} asOf={asOf || undefined} />
             {comp ? <MultiplesView c={comp} /> : null}
           </section>
 

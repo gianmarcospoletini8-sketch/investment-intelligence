@@ -1,4 +1,5 @@
-"""SEC EDGAR: comunicazioni ufficiali degli emittenti (8-K, 6-K) come notizie (ADR 0035).
+"""SEC EDGAR: comunicazioni ufficiali degli emittenti (8-K, 6-K, avvisi NT) come notizie
+(ADR 0035, 0067).
 
 Fonte: ``https://data.sec.gov/submissions/CIK##########.json``. ``filings.recent`` contiene
 gli ultimi depositi (almeno un anno o mille depositi); i piu' vecchi sono in file a parte
@@ -43,7 +44,17 @@ OLDER_URL = "https://data.sec.gov/submissions/{name}"
 ARCHIVE_URL = "https://www.sec.gov/Archives/edgar/data/{cik}/{accn}/{doc}"
 # 8-K: eventi rilevanti degli emittenti USA. 6-K: comunicati degli emittenti esteri (es.
 # TotalEnergies, ENI, ASML) depositati alla SEC. Le rettifiche (/A) restano distinte.
-NEWS_FORMS = frozenset({"8-K", "8-K/A", "6-K", "6-K/A"})
+NEWS_FORMS = frozenset({"8-K", "8-K/A", "6-K", "6-K/A"}) | frozenset(
+    # avvisi di ritardo nel deposito dei conti: campanelli d'allarme (ADR 0067)
+    f"NT {f}{a}"
+    for f in ("10-K", "10-Q", "20-F")
+    for a in ("", "/A")
+)
+LATE_LABELS = {
+    "NT 10-K": "bilancio annuale in ritardo",
+    "NT 10-Q": "trimestrale in ritardo",
+    "NT 20-F": "bilancio annuale in ritardo",
+}
 
 # Item dell'8-K (dal 23 agosto 2004), in italiano.
 ITEM_LABELS = {
@@ -99,6 +110,8 @@ def headline_for(form: str, items: list[str]) -> str:
     labels = [ITEM_LABELS.get(i, f"item {i}") for i in items if i != "9.01"]
     if base == "6-K":
         title = "Comunicato depositato alla SEC (6-K)"
+    elif base in LATE_LABELS:
+        title = f"Avviso di ritardo ({base}): {LATE_LABELS[base]}"
     elif labels:
         title = f"{base}: " + "; ".join(labels)
     else:

@@ -24,22 +24,37 @@ from iip.ai.analyst import BudgetExceededError, month_start, run_analysis
 from iip.ai.client import AnthropicClient, LlmClient
 from iip.ai.llm import AnthropicStructured, StructuredClient
 from iip.analysis import (
+    ai_usage,
     alerts,
+    breadth,
     calibration,
+    crash_plan,
     decision,
     dividends,
+    emergency,
     goals,
+    liquidity,
     news,
     news_impact,
     news_moves,
     operational,
     paper,
+    pay,
+    peers,
     portfolio,
+    recession,
+    red_flags,
     regimes,
     reports,
+    risk_premium,
+    risks,
+    scenario,
+    segments,
+    sensitivity,
     tax,
     ucits,
     weekly_report,
+    year_end,
 )
 from iip.analysis import estimates as estimates_report
 from iip.analysis import modes as modes_analysis
@@ -81,9 +96,11 @@ from iip.db.repository import Repository
 from iip.db.schema import AiAnalysisRow, AiRatingRow, CalcRun
 from iip.engines.backtest.study import StudySpec
 from iip.engines.decision.operational import Answers
+from iip.engines.goals.emergency import EmergencyInput
 from iip.engines.goals.montecarlo import GoalSpec
 from iip.engines.goals.pac import PacSpec
 from iip.engines.modes.profile import Mode, Profile
+from iip.engines.portfolio.scenario import Shocks as ScenarioShocks
 from iip.engines.portfolio.spec import PortfolioSpec
 from iip.engines.screener.spec import ScreenSpec
 
@@ -546,6 +563,102 @@ def prices(
     return reports.price_history(session, wl, instrument, _as_of(as_of), days)
 
 
+@app.get("/api/v1/instruments/{instrument}/red-flags")
+def instrument_red_flags(
+    instrument: str,
+    session: SessionDep,
+    wl: BrowseDep,
+    as_of: AsOf = None,
+    anni: Annotated[int, Query(ge=1, le=25)] = 10,
+) -> dict[str, Any]:
+    """Campanelli d'allarme nei depositi SEC (ADR 0067): ritardi, riesposizioni, revisore."""
+    try:
+        return red_flags.red_flags_view(Repository(session), wl, instrument, _as_of(as_of), anni)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@app.get("/api/v1/instruments/{instrument}/peers")
+def instrument_peers(
+    instrument: str, session: SessionDep, wl: BrowseDep, as_of: AsOf = None
+) -> dict[str, Any]:
+    """Concorrenti automatici per settore SIC e dimensione (ADR 0073)."""
+    try:
+        return peers.suggest(Repository(session), wl, instrument, _as_of(as_of))
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@app.get("/api/v1/instruments/{instrument}/risks")
+def instrument_risks(
+    instrument: str, session: SessionDep, wl: BrowseDep, as_of: AsOf = None
+) -> dict[str, Any]:
+    """Nuovi rischi nel 10-K rispetto all'anno prima (ADR 0072)."""
+    try:
+        return risks.risks_view(Repository(session), wl, instrument, _as_of(as_of))
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@app.get("/api/v1/instruments/{instrument}/pay")
+def instrument_pay(
+    instrument: str, session: SessionDep, wl: BrowseDep, as_of: AsOf = None
+) -> dict[str, Any]:
+    """Compensi del capo azienda contro rendimento per l'azionista (ADR 0074)."""
+    try:
+        return pay.pay_view(Repository(session), wl, instrument, _as_of(as_of))
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@app.get("/api/v1/instruments/{instrument}/segments")
+def instrument_segments(
+    instrument: str, session: SessionDep, wl: BrowseDep, as_of: AsOf = None
+) -> dict[str, Any]:
+    """Crescita per segmento dai bilanci SEC (ADR 0069)."""
+    try:
+        return segments.segments_view(Repository(session), wl, instrument, _as_of(as_of))
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@app.get("/api/v1/instruments/{instrument}/liquidity")
+def instrument_liquidity(
+    instrument: str,
+    session: SessionDep,
+    settings: SettingsDep,
+    wl: BrowseDep,
+    as_of: AsOf = None,
+    importo_eur: Annotated[float | None, Query(gt=0)] = None,
+) -> dict[str, Any]:
+    """Liquidita' del titolo (ADR 0061): giorni per vendere la posizione e spread stimato."""
+    try:
+        return liquidity.liquidity_view(
+            Repository(session), wl, instrument, _as_of(as_of), settings, importo_eur
+        )
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.get("/api/v1/sensitivities")
+def sensitivities(
+    session: SessionDep,
+    settings: SettingsDep,
+    wl: BrowseDep,
+    as_of: AsOf = None,
+    titoli: Annotated[str | None, Query()] = None,
+) -> dict[str, Any]:
+    """Sensibilita' a mercato, tassi, petrolio e dollaro (ADR 0062); ``titoli`` separati da
+    virgola, altrimenti tutti i titoli della watchlist."""
+    ids = [t.strip() for t in titoli.split(",") if t.strip()] if titoli else None
+    try:
+        return sensitivity.sensitivity_view(Repository(session), wl, _as_of(as_of), settings, ids)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
 @app.get("/api/v1/instruments/{instrument}/news")
 def instrument_news(
     instrument: str,
@@ -932,6 +1045,14 @@ def journal(
     return paper.journal_view(Repository(session), wl, _as_of(as_of), settings)
 
 
+@app.get("/api/v1/journal/patterns")
+def journal_patterns(
+    session: SessionDep, wl: WatchlistDep, settings: SettingsDep, as_of: AsOf = None
+) -> dict[str, Any]:
+    """Errori ricorrenti dalle decisioni del diario (ADR 0054)."""
+    return paper.journal_patterns(Repository(session), wl, _as_of(as_of), settings)
+
+
 class JournalRequest(BaseModel):
     titolo: str
     azione: str  # compro / non_compro / vendo / aspetto
@@ -941,15 +1062,43 @@ class JournalRequest(BaseModel):
     checklist_id: int | None = None
     ordine_simulato_eur: float | None = None  # con "compro": anche l'acquisto simulato
     vendi_simulato: bool = False  # con "vendo": vende tutto nel simulato
+    # condizioni misurabili della tesi (ADR 0053): [{"metric", "op", "threshold"}]
+    condizioni: list[dict[str, Any]] | None = None
 
 
 @app.post("/api/v1/journal")
-def journal_add(req: JournalRequest, session: SessionDep, wl: WatchlistDep) -> dict[str, Any]:
+def journal_add(
+    req: JournalRequest, session: SessionDep, wl: WatchlistDep, settings: SettingsDep
+) -> dict[str, Any]:
     try:
         return paper.add_decision(
             Repository(session), wl, req.titolo, req.azione, now, req.tesi, req.uscita,
             req.nota, req.checklist_id, req.ordine_simulato_eur, req.vendi_simulato,
+            req.condizioni, settings.cooling_off_hours,
         )  # fmt: skip
+    except (ValueError, ValidationError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.post("/api/v1/journal/waits/{wait_id}/confirm")
+def journal_wait_confirm(wait_id: int, session: SessionDep, wl: WatchlistDep) -> dict[str, Any]:
+    """Finito il periodo di riflessione, l'acquisto fuori piano diventa decisione (ADR 0060)."""
+    try:
+        return paper.confirm_wait(Repository(session), wl, wait_id, now)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+class CancelWaitRequest(BaseModel):
+    nota: str = ""
+
+
+@app.post("/api/v1/journal/waits/{wait_id}/cancel")
+def journal_wait_cancel(
+    wait_id: int, req: CancelWaitRequest, session: SessionDep
+) -> dict[str, Any]:
+    try:
+        return {"id": paper.cancel_wait(Repository(session), wait_id, now, req.nota)}
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
 
@@ -971,6 +1120,7 @@ class CorrectionRequest(BaseModel):
     tesi: str | None = None
     uscita: str | None = None
     nota: str = ""
+    condizioni: list[dict[str, Any]] | None = None  # None = non cambiate, [] = tolte
 
 
 @app.post("/api/v1/journal/{entry_id}/correction")
@@ -979,9 +1129,9 @@ def journal_correction(
 ) -> dict[str, Any]:
     try:
         rid = paper.add_correction(
-            Repository(session), entry_id, now, req.tesi, req.uscita, req.nota
+            Repository(session), entry_id, now, req.tesi, req.uscita, req.nota, req.condizioni
         )
-    except ValueError as exc:
+    except (ValueError, ValidationError) as exc:
         raise HTTPException(422, str(exc)) from exc
     return {"id": rid}
 
@@ -1213,6 +1363,14 @@ def ai_status(session: SessionDep, settings: SettingsDep) -> dict[str, Any]:
     }
 
 
+@app.get("/api/v1/ai/usage")
+def ai_usage_view(
+    session: SessionDep, settings: SettingsDep, mesi: int = Query(12, ge=1, le=36)
+) -> dict[str, Any]:
+    """Consumo dell'API di Claude per funzione, modello e mese (ADR 0056)."""
+    return ai_usage.usage_view(Repository(session), settings, now(), mesi)
+
+
 # --- AI per le decisioni (Fase 5.5, ADR 0029) -------------------------------------------
 
 StructuredDep = Annotated[StructuredClient, Depends(get_structured)]
@@ -1247,6 +1405,46 @@ def _ai_errors(exc: Exception) -> HTTPException:
     if isinstance(exc, LookupError):
         return HTTPException(404, str(exc))
     return HTTPException(422, str(exc))
+
+
+class ScenarioRequest(BaseModel):
+    testo: str
+
+
+class ScenarioShocksRequest(BaseModel):
+    mercato_pct: float | None = None
+    tassi_pb: float | None = None
+    petrolio_pct: float | None = None
+    dollaro_pct: float | None = None
+
+
+@app.post("/api/v1/scenario")
+def scenario_ask(
+    body: ScenarioRequest,
+    session: SessionDep,
+    settings: SettingsDep,
+    wl: WatchlistDep,
+    llm: StructuredDep,
+) -> dict[str, Any]:
+    """Scenario a parole (ADR 0063): Claude traduce in shock, Python calcola l'impatto."""
+    try:
+        return scenario.ask(Repository(session), llm, wl, settings, body.testo, now(), now)
+    except (BudgetExceededError, LookupError, ValueError) as exc:
+        raise _ai_errors(exc) from exc
+
+
+@app.post("/api/v1/scenario/impact")
+def scenario_impact(
+    body: ScenarioShocksRequest, session: SessionDep, settings: SettingsDep, wl: WatchlistDep
+) -> dict[str, Any]:
+    """Impatto di shock scelti a mano, senza AI."""
+    shocks = ScenarioShocks(**body.model_dump())
+    return scenario.impact_view(Repository(session), wl, settings, now(), shocks)
+
+
+@app.get("/api/v1/scenario/history")
+def scenario_history(session: SessionDep) -> list[dict[str, Any]]:
+    return scenario.history(Repository(session))
 
 
 @app.get("/api/v1/ai/instruments/{instrument}")
@@ -1359,6 +1557,46 @@ def goals_simulate(body: GoalRequest, session: SessionDep, wl: WatchlistDep) -> 
         raise HTTPException(422, str(exc)) from exc
 
 
+@app.get("/api/v1/year-end")
+def year_end_review(
+    session: SessionDep, settings: SettingsDep, wl: WatchlistDep, as_of: AsOf = None
+) -> dict[str, Any]:
+    """Revisione di fine anno (ADR 0065): lista guidata con le voci calcolate."""
+    return year_end.review(Repository(session), wl, _as_of(as_of), settings)
+
+
+class EmergencyRequest(BaseModel):
+    spese_mensili_eur: float
+    lavoro: str = "stabile"
+    un_solo_reddito: bool = False
+    persone_a_carico: int = 0
+    casa_di_proprieta: bool = False
+    auto: bool = False
+    liquidita_eur: float = 0.0
+    risparmio_mensile_eur: float = 0.0
+    correzione_mesi: int = 0
+
+
+@app.post("/api/v1/goals/emergency")
+def goals_emergency(body: EmergencyRequest, session: SessionDep) -> dict[str, Any]:
+    """Fondo di emergenza (ADR 0064): mesi di spese da tenere fuori dal mercato."""
+    try:
+        x = EmergencyInput(
+            monthly_expenses_eur=body.spese_mensili_eur,
+            work=body.lavoro,
+            single_income=body.un_solo_reddito,
+            dependents=body.persone_a_carico,
+            homeowner=body.casa_di_proprieta,
+            car=body.auto,
+            liquid_eur=body.liquidita_eur,
+            monthly_saving_eur=body.risparmio_mensile_eur,
+            extra_months=body.correzione_mesi,
+        )
+    except ValidationError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return emergency.emergency_view(Repository(session), x, now())
+
+
 # --- equivalenti europei degli ETF americani (ADR 0045) ---------------------------------
 
 
@@ -1443,6 +1681,30 @@ def dividends_net(session: SessionDep, settings: SettingsDep, wl: WatchlistDep) 
     return dividends.dividend_table(Repository(session), wl, settings, now())
 
 
+# --- piano per i crolli (ADR 0050) --------------------------------------------------------
+
+
+@app.get("/api/v1/crash-plan")
+def crash_plan_view(session: SessionDep, settings: SettingsDep, wl: WatchlistDep) -> dict[str, Any]:
+    """Il piano scritto per i crolli, il calo attuale dell'indice e le soglie superate."""
+    return crash_plan.plan_view(Repository(session), wl, Path(settings.watchlist_path), now())
+
+
+@app.put("/api/v1/crash-plan")
+def crash_plan_save(
+    body: crash_plan.CrashPlan, settings: SettingsDep, wl: WatchlistDep
+) -> dict[str, Any]:
+    """Salva il piano (sostituisce il precedente); l'avviso su Telegram ripetera' il testo."""
+    if wl.instrument(body.index) is None:
+        raise HTTPException(422, f"{body.index} non e' nella watchlist")
+    plan = body.model_copy(update={"written_at": now()})
+    try:
+        crash_plan.save_plan(Path(settings.watchlist_path), plan)
+    except OSError as exc:
+        raise HTTPException(503, "non riesco a scrivere la cartella config") from exc
+    return plan.model_dump(mode="json")
+
+
 # --- regimi di mercato (ADR 0041) ---------------------------------------------------------
 
 
@@ -1450,6 +1712,26 @@ def dividends_net(session: SessionDep, settings: SettingsDep, wl: WatchlistDep) 
 def market_regimes(session: SessionDep, wl: WatchlistDep) -> dict[str, Any]:
     """Fase di mercato attuale e storica (ciclo, tensione, valutazione) e rendimenti per fase."""
     return regimes.regimes(Repository(session), wl, now())
+
+
+@app.get("/api/v1/market-breadth")
+def market_breadth(session: SessionDep) -> dict[str, Any]:
+    """Salute del mercato: partecipazione dei titoli dell'S&P 500 (ADR 0075), ultimo calcolo."""
+    return breadth.view(Repository(session))
+
+
+@app.get("/api/v1/risk-premium")
+def market_risk_premium(
+    session: SessionDep, wl: WatchlistDep, as_of: AsOf = None
+) -> dict[str, Any]:
+    """Premio al rischio implicito dell'S&P 500 (ADR 0076)."""
+    return risk_premium.view(Repository(session), wl, _as_of(as_of))
+
+
+@app.get("/api/v1/recession-probability")
+def recession_probability(session: SessionDep, as_of: AsOf = None) -> dict[str, Any]:
+    """Probabilita' di recessione USA a 12 mesi dalla curva dei tassi (ADR 0077)."""
+    return recession.view(Repository(session), _as_of(as_of))
 
 
 # --- fiscalita' italiana (ADR 0039) -------------------------------------------------------

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Chart, { AXIS, SERIES_1 } from "@/components/Plot";
+import EmergencyFund from "@/components/EmergencyFund";
 import { ErrorNote, Tile, useLoad } from "@/components/bits";
 import { api, type GoalOutcome, type GoalResult, type PacResult } from "@/lib/api";
 import { money, pct } from "@/lib/format";
@@ -29,7 +30,9 @@ function Pac({ ids }: { ids: string[] }) {
       <h2>PAC sullo storico</h2>
       <p className="small muted">
         Un versamento al mese al primo giorno di borsa del mese, con dividendi reinvestiti, bollo 0,2% e imposta del 26%
-        sul guadagno alla fine. Confronto con la stessa somma investita tutta il primo giorno.
+        sul guadagno alla fine. Confronto con la stessa somma investita tutta il primo giorno. Il PAC con regole mette da
+        parte la stessa somma ma investe il doppio dopo un calo del 20% dal massimo dell'anno, una volta e mezza dopo il
+        10%, la meta' vicino ai massimi.
       </p>
       <p>
         Strumento{" "}
@@ -54,6 +57,13 @@ function Pac({ ids }: { ids: string[] }) {
             <Tile k="Unica soluzione" v={money(p.lump_net_value_eur, "EUR")} sub={`rendimento annuo ${pct(p.lump_irr)}`} />
             <Tile k="Momento peggiore" v={pct(p.worst_loss_vs_invested)} sub="valore rispetto al versato" />
             <Tile k="PAC trimestrale" v={money(res.trimestrale.net_value_eur, "EUR")} sub={`rendimento annuo ${pct(res.trimestrale.irr)}`} />
+            {res.con_regole ? (
+              <Tile
+                k="PAC con regole"
+                v={money(res.con_regole.net_value_eur, "EUR")}
+                sub={`rendimento annuo ${pct(res.con_regole.irr)}; ${res.con_regole.boosted} acquisti maggiorati dopo un calo, ${res.con_regole.reduced} ridotti vicino ai massimi, ${money(res.con_regole.cash_left_eur, "EUR")} rimasti da parte`}
+              />
+            ) : null}
           </div>
           {p.curve ? (
             <Chart
@@ -191,6 +201,7 @@ export default function Obiettivi() {
     <>
       <h1>PAC e obiettivi</h1>
       <ErrorNote error={wl.error} />
+      <EmergencyFund />
       {ids.length ? (
         <>
           <Pac ids={ids} />

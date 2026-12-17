@@ -230,3 +230,31 @@ def test_api(client: TestClient, nrepo: Repository) -> None:
     assert r.status_code == 200 and r.json()["storie"][0]["argomento_nome"] == "Risultati"
     assert client.get("/api/v1/instruments/XXX/news").status_code == 404
     assert client.get("/api/v1/news/status").json()["titoli"][0]["totale"] == 1
+
+
+def test_red_flags(client: TestClient, nrepo: Repository) -> None:
+    """Campanelli d'allarme dai depositi SEC salvati (ADR 0067)."""
+    from iip.analysis.red_flags import red_flag_alerts, red_flags_view
+
+    assert red_flags_view(nrepo, WL, "AAPL", NOW)["livello"] == "non_valutabile"
+    late = datetime(2026, 12, 3, 17, 0, tzinfo=NEW_YORK)
+    old = datetime(2018, 5, 2, 9, 0, tzinfo=NEW_YORK)
+    nrepo.add_news(
+        [
+            news("NT", late, "sec_filings", "NT 10-K 1", NewsKind.OFFICIAL, ["NT 10-K"]),
+            news("rev", old, "sec_filings", "8-K 2", NewsKind.OFFICIAL, ["8-K:4.01"]),
+            news("ris", EARN, "sec_filings", "8-K 3", NewsKind.OFFICIAL, ["8-K:2.02"]),
+            news("x", late, "finnhub", "f1", categories=["NT 10-K"]),  # non ufficiale
+        ]
+    )
+    v = red_flags_view(nrepo, WL, "AAPL", NOW)
+    assert v["livello"] == "rosso" and v["depositi_letti"] == 3
+    assert [c["codice"] for c in v["campanelli"]] == ["NT 10-K", "4.01"]
+    # vista nel passato: il ritardo non era ancora noto
+    past = red_flags_view(nrepo, WL, "AAPL", datetime(2026, 12, 1, tzinfo=UTC))
+    assert past["livello"] == "verde"
+    alerts = red_flag_alerts(nrepo, WL, NOW)
+    assert [a.ref for a in alerts] == ["campanello:AAPL:NT 10-K:2026-12-03"]
+    r = client.get("/api/v1/instruments/AAPL/red-flags")
+    assert r.status_code == 200 and r.json()["livello"] == "rosso"
+    assert client.get("/api/v1/instruments/XXX/red-flags").status_code == 404

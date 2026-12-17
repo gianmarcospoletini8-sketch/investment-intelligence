@@ -90,11 +90,16 @@ PRIORITY = [
 
 
 def official_topics(categories: list[str]) -> list[str]:
-    """Argomenti dagli item di 8-K/6-K ('8-K:2.02'); vuoto se la fonte non e' ufficiale."""
+    """Argomenti dagli item di 8-K/6-K ('8-K:2.02') e dagli avvisi NT; vuoto se la fonte
+    non e' ufficiale."""
     out: set[str] = set()
     official = False
     for c in categories:
         form, _, item = c.partition(":")
+        if form.startswith("NT "):  # avviso di ritardo nei conti (ADR 0067)
+            official = True
+            out.add("contabilita")
+            continue
         if form not in ("8-K", "6-K"):
             continue
         official = True

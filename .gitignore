@@ -17,3 +17,5 @@ config/watchlist_aggiunti.json
 config/watchlist_aggiunti.tmp
 config/profilo_investitore.json
 config/profilo_investitore.tmp
+config/piano_crolli.json
+config/piano_crolli.tmp

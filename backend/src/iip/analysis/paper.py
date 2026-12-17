@@ -21,6 +21,8 @@ from iip.config import Settings
 from iip.core.watchlist import Watchlist
 from iip.db.repository import Repository
 from iip.db.schema import JournalEntryRow, PaperOrderRow
+from iip.engines.paper import behaviour, cooling
+from iip.engines.paper import thesis as thesis_rules
 from iip.engines.paper.journal import ACTION_LABELS, HORIZONS, Action, review
 from iip.engines.paper.ledger import (
     MODEL_VERSION,
@@ -281,14 +283,25 @@ def add_decision(
     buy_check_id: int | None = None,
     paper_amount_eur: float | None = None,
     paper_sell_all: bool = False,
+    conditions: list[dict[str, Any]] | None = None,
+    cooling_hours: int = 0,
+    parent_id: int | None = None,
 ) -> dict[str, Any]:
     """Registra una decisione con il prezzo e la scheda del momento; se richiesto, anche
-    l'ordine nel portafoglio simulato."""
+    l'ordine nel portafoglio simulato e le condizioni misurabili della tesi (ADR 0053).
+
+    Un acquisto fuori piano resta in attesa per ``cooling_hours`` (ADR 0060) e diventa
+    decisione solo con ``confirm_wait``; ``parent_id`` e' l'attesa confermata."""
     if wl.instrument(instrument) is None:
         raise ValueError(f"titolo non presente nella watchlist: {instrument}")
     act = Action(action)
+    conds = _conditions_json(conditions)
     t = now()
     card = next((c for c in latest_cards(repo, t)["schede"] if c["id"] == instrument), None)
+    reasons = cooling.off_plan_reasons(card) if act is Action.BUY else []
+    if reasons and cooling_hours > 0 and parent_id is None:
+        return _hold(repo, instrument, t, card, reasons, cooling_hours, thesis, exit_condition,
+                     note, buy_check_id, paper_amount_eur, conds)  # fmt: skip
     order_id = None
     if paper_amount_eur is not None and act is Action.BUY:
         order_id = place_order(repo, wl, instrument, "compra", now, paper_amount_eur,
@@ -313,9 +326,144 @@ def add_decision(
             thesis=thesis.strip(),
             exit_condition=exit_condition.strip(),
             note=note.strip(),
+            conditions=conds,
+            parent_id=parent_id,
         )
     )
-    return {"id": entry_id, "ordine_simulato": order_id}
+    return {"id": entry_id, "ordine_simulato": order_id, "in_attesa": False}
+
+
+def _hold(
+    repo: Repository,
+    instrument: str,
+    t: datetime,
+    card: dict[str, Any] | None,
+    reasons: list[str],
+    hours: int,
+    thesis: str,
+    exit_condition: str,
+    note: str,
+    buy_check_id: int | None,
+    paper_amount_eur: float | None,
+    conds: list[dict[str, Any]] | None,
+) -> dict[str, Any]:
+    """Acquisto fuori piano: si salva l'attesa, non la decisione (ADR 0060)."""
+    price = (card.get("prezzo_quotazione") or card.get("price")) if card else None
+    wid = repo.save_journal(
+        JournalEntryRow(
+            created_at=t,
+            decided=local_day(t),
+            instrument=instrument,
+            kind="attesa",
+            action=Action.BUY.value,
+            price=Decimal(str(price)) if price is not None else None,
+            currency=((card.get("valuta_quotazione") or card.get("currency")) if card else None),
+            snapshot_id=card.get("snapshot_id") if card else None,
+            buy_check_id=buy_check_id,
+            thesis=thesis.strip(),
+            exit_condition=exit_condition.strip(),
+            note=note.strip(),
+            conditions=conds,
+            wait={"motivi": reasons, "ore": hours, "ordine_simulato_eur": paper_amount_eur},
+        )
+    )
+    return {
+        "id": wid,
+        "ordine_simulato": None,
+        "in_attesa": True,
+        "motivi": reasons,
+        **cooling.wait_state(t, t, hours),
+    }
+
+
+def _waits(repo: Repository) -> tuple[list[JournalEntryRow], set[int]]:
+    rows = repo.journal()
+    closed = {r.parent_id for r in rows if r.parent_id and r.kind in ("decisione", "annullata")}
+    return [r for r in rows if r.kind == "attesa"], closed
+
+
+def _open_wait(repo: Repository, wait_id: int) -> JournalEntryRow:
+    waits, closed = _waits(repo)
+    row = next((r for r in waits if r.id == wait_id), None)
+    if row is None:
+        raise ValueError(f"attesa {wait_id} non trovata")
+    if wait_id in closed:
+        raise ValueError(f"attesa {wait_id} gia' confermata o annullata")
+    return row
+
+
+def confirm_wait(
+    repo: Repository, wl: Watchlist, wait_id: int, now: Callable[[], datetime]
+) -> dict[str, Any]:
+    """Finite le ore di attesa, l'acquisto diventa decisione col prezzo e la scheda di ora."""
+    row = _open_wait(repo, wait_id)
+    w = row.wait or {}
+    hours = int(w.get("ore", cooling.COOLING_HOURS))
+    state = cooling.wait_state(row.created_at, now(), hours)
+    if not state["pronto"]:
+        raise ValueError(f"periodo di riflessione non finito: mancano {state['ore_mancanti']} ore")
+    out = add_decision(
+        repo, wl, row.instrument, Action.BUY.value, now, row.thesis, row.exit_condition,
+        row.note, row.buy_check_id, w.get("ordine_simulato_eur"), conditions=row.conditions,
+        parent_id=row.id,
+    )  # fmt: skip
+    return {**out, "attesa": wait_id}
+
+
+def cancel_wait(repo: Repository, wait_id: int, now: Callable[[], datetime], note: str = "") -> int:
+    """L'acquisto in attesa si lascia perdere (resta nel diario come annullato)."""
+    row = _open_wait(repo, wait_id)
+    t = now()
+    return repo.save_journal(
+        JournalEntryRow(
+            created_at=t,
+            decided=local_day(t),
+            instrument=row.instrument,
+            kind="annullata",
+            parent_id=row.id,
+            note=note.strip(),
+        )
+    )
+
+
+def waits_view(repo: Repository, now: datetime) -> list[dict[str, Any]]:
+    """Acquisti in attesa e come sono finiti quelli passati (il piu' recente prima)."""
+    rows = repo.journal()
+    by_parent = {
+        r.parent_id: r for r in rows if r.parent_id and r.kind in ("decisione", "annullata")
+    }
+    out = []
+    for r in reversed([r for r in rows if r.kind == "attesa"]):
+        w = r.wait or {}
+        end = by_parent.get(r.id)
+        item = {
+            "id": r.id,
+            "titolo": r.instrument,
+            "creata": r.created_at.isoformat(),
+            "prezzo": float(r.price) if r.price is not None else None,
+            "valuta": r.currency,
+            "tesi": r.thesis,
+            "motivi": w.get("motivi", []),
+            "ordine_simulato_eur": w.get("ordine_simulato_eur"),
+            "esito": "aperta"
+            if end is None
+            else ("confermata" if end.kind == "decisione" else "annullata"),  # fmt: skip
+            "decisione": end.id if end is not None and end.kind == "decisione" else None,
+        }
+        item.update(cooling.wait_state(r.created_at, now, int(w.get("ore", cooling.COOLING_HOURS))))
+        out.append(item)
+    return out
+
+
+def ready_waits(repo: Repository, now: datetime) -> list[dict[str, Any]]:
+    """Attese aperte con il periodo di riflessione finito (per l'avviso Telegram)."""
+    return [w for w in waits_view(repo, now) if w["esito"] == "aperta" and w["pronto"]]
+
+
+def _conditions_json(raw: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
+    """Condizioni validate, nella forma salvata; None se non ce ne sono."""
+    conds = thesis_rules.parse(raw)
+    return [c.model_dump(mode="json") for c in conds] or None
 
 
 def _decision(repo: Repository, entry_id: int) -> JournalEntryRow:
@@ -354,10 +502,16 @@ def add_correction(
     thesis: str | None = None,
     exit_condition: str | None = None,
     note: str = "",
+    conditions: list[dict[str, Any]] | None = None,
 ) -> int:
+    """Correzione datata; ``conditions`` (anche vuota) sostituisce le condizioni della
+    tesi, None le lascia come sono."""
     parent = _decision(repo, entry_id)
-    if thesis is None and exit_condition is None and not note.strip():
+    if thesis is None and exit_condition is None and conditions is None and not note.strip():
         raise ValueError("niente da correggere")
+    conds = _conditions_json(conditions) if conditions is not None else None
+    if conditions is not None and conds is None:
+        conds = []  # condizioni tolte: lista vuota, diversa da "non cambiate"
     t = now()
     return repo.save_journal(
         JournalEntryRow(
@@ -371,8 +525,52 @@ def add_correction(
                 exit_condition if exit_condition is not None else parent.exit_condition
             ).strip(),
             note=note.strip(),
+            conditions=conds,
         )
     )
+
+
+def effective_conditions(
+    decision: JournalEntryRow, corrections: list[JournalEntryRow]
+) -> list[thesis_rules.Condition]:
+    """Condizioni in vigore: quelle dell'ultima correzione che le ha toccate, altrimenti
+    quelle della decisione."""
+    for c in reversed(corrections):
+        if c.conditions is not None:
+            return thesis_rules.parse(c.conditions)
+    return thesis_rules.parse(decision.conditions)
+
+
+def _thesis_check(
+    d: JournalEntryRow, corrections: list[JournalEntryRow], cards: dict[str, dict[str, Any]]
+) -> list[thesis_rules.ConditionResult]:
+    conds = effective_conditions(d, corrections)
+    if not conds:
+        return []
+    values = thesis_rules.card_values(
+        cards.get(d.instrument), float(d.price) if d.price is not None else None
+    )
+    return thesis_rules.check(conds, values)
+
+
+def broken_theses(repo: Repository, as_of: datetime) -> list[dict[str, Any]]:
+    """Condizioni rotte oggi sull'ultima decisione di ogni titolo (le precedenti sono
+    superate dalla piu' recente)."""
+    rows = repo.journal()
+    latest: dict[str, JournalEntryRow] = {}
+    for r in rows:
+        if r.kind == "decisione":
+            latest[r.instrument] = r
+    if not latest:
+        return []
+    cards = {c["id"]: c for c in latest_cards(repo, as_of)["schede"]}
+    out = []
+    for d in latest.values():
+        corrections = [r for r in rows if r.parent_id == d.id and r.kind == "correzione"]
+        for res in _thesis_check(d, corrections, cards):
+            if res.status == "rotta":
+                out.append({"id": d.id, "titolo": d.instrument, "condizione": res})
+    return out
 
 
 def journal_view(
@@ -383,6 +581,7 @@ def journal_view(
     decisions = [r for r in rows if r.kind == "decisione"]
     ids = {r.instrument for r in decisions} | set(settings.paper_benchmark)
     market = Market(repo, wl, ids, as_of) if decisions else None
+    cards = {c["id"]: c for c in latest_cards(repo, as_of)["schede"]} if decisions else {}
     today = local_day(as_of)
     out = []
     due: list[dict[str, Any]] = []
@@ -431,13 +630,92 @@ def journal_view(
                     for c in corrections
                 ],  # fmt: skip
                 "revisioni": reviews,
+                "condizioni": [
+                    r.model_dump(mode="json") for r in _thesis_check(d, corrections, cards)
+                ],
             }
         )
     return {
         "as_of": as_of.isoformat(),
         "decisioni": out,
+        "in_attesa": waits_view(repo, as_of),
         "da_rivedere": due,
         "benchmark_pesi": settings.paper_benchmark,
         "versione_modello": MODEL_VERSION,
+        "metriche_tesi": {
+            k: {"etichetta": lbl, "percentuale": pct}
+            for k, (lbl, pct) in thesis_rules.METRICS.items()
+        },
+        "avvertenza": DISCLAIMER,
+    }
+
+
+def _shift(day: date, months: int) -> date:
+    """Stesso giorno ``months`` mesi dopo (o prima, se negativo), all'ultimo del mese."""
+    m = day.month - 1 + months
+    y, m = day.year + m // 12, m % 12 + 1
+    last = (date(y + (m == 12), m % 12 + 1, 1) - timedelta(days=1)).day
+    return date(y, m, min(day.day, last))
+
+
+def _excess(
+    market: Market, weights: Mapping[str, float], iid: str, start: date, end: date
+) -> float | None:
+    s, b = market.ret(iid, start, end), market.bench_ret(weights, start, end)
+    return s - b if s is not None and b is not None else None
+
+
+def journal_patterns(
+    repo: Repository, wl: Watchlist, as_of: datetime, settings: Settings
+) -> dict[str, Any]:
+    """Errori ricorrenti dalle decisioni del diario (ADR 0054)."""
+    decisions = [r for r in repo.journal() if r.kind == "decisione"]
+    today = local_day(as_of)
+    facts: list[behaviour.DecisionFacts] = []
+    if decisions:
+        w = settings.paper_benchmark
+        market = Market(repo, wl, {r.instrument for r in decisions} | set(w), as_of)
+        last_buy: dict[str, date] = {}
+        for d in decisions:
+            after_end = _shift(d.decided, behaviour.AFTER_MONTHS)
+            gain = None
+            if d.action == "compro":
+                last_buy[d.instrument] = d.decided
+            elif d.action == "vendo" and d.instrument in last_buy:
+                gain = market.ret(d.instrument, last_buy.pop(d.instrument), d.decided)
+            facts.append(
+                behaviour.DecisionFacts(
+                    id=d.id,
+                    instrument=d.instrument,
+                    day=d.decided,
+                    action=d.action or "aspetto",
+                    prior_excess=_excess(
+                        market,
+                        w,
+                        d.instrument,
+                        _shift(d.decided, -behaviour.CHASE_MONTHS),
+                        d.decided,
+                    ),  # fmt: skip
+                    after_excess=(
+                        _excess(market, w, d.instrument, d.decided, after_end)
+                        if after_end <= today
+                        else None
+                    ),
+                    since_return=market.ret(d.instrument, d.decided, today),
+                    sale_gain=gain,
+                )
+            )
+    patterns = behaviour.find_patterns(facts, today)
+    return {
+        "as_of": as_of.isoformat(),
+        "decisioni": len(facts),
+        "abitudini": [p.model_dump(mode="json") for p in patterns],
+        "trovate": [p.key for p in patterns if p.found],
+        "versione_modello": behaviour.MODEL_VERSION,
+        "nota": (
+            "Le abitudini si cercano sui rendimenti in euro del titolo e del benchmark "
+            "prima e dopo ogni decisione. Con poche decisioni i numeri dicono poco: "
+            "un caso isolato puo' essere sfortuna."
+        ),
         "avvertenza": DISCLAIMER,
     }

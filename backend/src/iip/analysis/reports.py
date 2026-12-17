@@ -20,6 +20,7 @@ from iip.analysis.technical import technical_report
 from iip.analysis.valuation import ValuationRequest, run_valuation
 from iip.core.watchlist import Watchlist
 from iip.db.repository import Repository
+from iip.engines.fundamentals import allocation, debt_maturity, stability
 from iip.engines.fundamentals.concepts import ALL_CONCEPTS
 from iip.engines.fundamentals.ratios import compute_ratios
 from iip.engines.fundamentals.statements import build_history
@@ -31,10 +32,14 @@ DISCLAIMER = "Strumento di ricerca, non consulenza finanziaria."
 def fundamentals(session: Session, subject: str, as_of: datetime) -> dict[str, Any]:
     facts = Repository(session).subject_facts_as_of(subject, ALL_CONCEPTS, as_of)
     history = build_history(facts, subject, as_of)
+    ratios = compute_ratios(history)
     return {
         "avvertenza": DISCLAIMER,
         "bilanci": history.model_dump(mode="json"),
-        "indici": [r.model_dump(mode="json") for r in compute_ratios(history)],
+        "indici": [r.model_dump(mode="json") for r in ratios],
+        "stabilita": stability.overview(ratios),
+        "allocazione": allocation.scorecard(history),
+        "scadenze_debito": debt_maturity.schedule(history),
         "riferimenti_storici": reference_metrics(history).model_dump(mode="json"),
     }
 
@@ -81,12 +86,21 @@ def comparables(
 
     target_item = wl.instrument(instrument)
     peer_ids = peers if peers is not None else (target_item.peers if target_item else [])
+    automatic = False
+    if not peer_ids:  # concorrenti automatici per settore SIC e dimensione (ADR 0073)
+        from iip.analysis.peers import suggest  # noqa: PLC0415
+
+        found = suggest(Repository(session), wl, instrument, as_of)["concorrenti"]
+        peer_ids, automatic = [p["id"] for p in found[:5]], True
     if not peer_ids:
-        raise ValueError("nessun concorrente: indicare 'peers' nella watchlist")
+        raise ValueError(
+            "nessun concorrente: indicare 'peers' nella watchlist (nessuno trovato "
+            "automaticamente per settore SIC)"
+        )
     target = company(instrument)
     peer_list = [company(p) for p in peer_ids]
     report = run_comparables(Repository(session), target, peer_list, as_of, now)
-    return report.model_dump(mode="json")
+    return report.model_dump(mode="json") | {"concorrenti_automatici": automatic}
 
 
 def price_history(

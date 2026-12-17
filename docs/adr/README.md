@@ -49,5 +49,32 @@
 | 0045 | [Equivalenti europei degli ETF americani](0045-equivalenti-ucits.md) | accettata |
 | 0046 | [Dividendo netto reale](0046-dividendo-netto.md) | accettata |
 | 0047 | [Scadenzario delle minusvalenze](0047-scadenzario-minusvalenze.md) | accettata |
+| 0048 | [Portafogli classici di confronto nella taratura](0048-portafogli-classici.md) | accettata |
+| 0049 | [PAC con regole](0049-pac-con-regole.md) | accettata |
+| 0050 | [Piano per i crolli](0050-piano-per-i-crolli.md) | accettata |
 | 0051 | [Stime degli analisti da Yahoo come "stima di terzi"](0051-stime-analisti.md) | accettata |
 | 0052 | [Notizie nella pagina del titolo, movimenti anomali e risultati in arrivo](0052-notizie-nella-pagina-e-avvisi.md) | accettata, passo N.4 |
+| 0053 | [Tesi rotta: condizioni misurabili nel diario](0053-tesi-rotta.md) | accettata |
+| 0054 | [Errori ricorrenti dal diario](0054-errori-ricorrenti.md) | accettata |
+| 0056 | [Consumo AI: pagina e avviso all'80% del limite](0056-consumo-ai.md) | accettata |
+| 0057 | [Riduzione automatica dei modelli vicino al limite](0057-riduzione-automatica-modelli.md) | accettata |
+| 0058 | [Bilancio mensile di Claude: costo contro uso](0058-bilancio-mensile-consumo-ai.md) | accettata |
+| 0059 | [Controllo di qualita' prima di cambiare modello o formato](0059-controllo-qualita-modelli.md) | accettata |
+| 0060 | [Periodo di riflessione per gli acquisti fuori piano](0060-periodo-di-riflessione.md) | accettata |
+| 0061 | [Liquidita' del titolo](0061-liquidita-del-titolo.md) | accettata |
+| 0062 | [Sensibilita' a tassi, petrolio e dollaro](0062-sensibilita-tassi-petrolio-dollaro.md) | accettata |
+| 0063 | [Scenario a parole](0063-scenario-a-parole.md) | accettata |
+| 0064 | [Fondo di emergenza](0064-fondo-di-emergenza.md) | accettata |
+| 0065 | [Revisione di fine anno](0065-revisione-di-fine-anno.md) | accettata |
+| 0066 | [Flusso di cassa al netto delle stock option](0066-fcf-al-netto-delle-stock-option.md) | accettata |
+| 0067 | [Campanelli d'allarme nei depositi SEC](0067-campanelli-nei-depositi.md) | accettata |
+| 0068 | [Stabilita' della redditivita'](0068-stabilita-della-redditivita.md) | accettata |
+| 0069 | [Crescita per segmento](0069-crescita-per-segmento.md) | accettata |
+| 0070 | [Pagella dell'allocazione del capitale](0070-allocazione-del-capitale.md) | accettata |
+| 0071 | [Scadenze del debito](0071-scadenze-del-debito.md) | accettata |
+| 0072 | [Nuovi rischi nel 10-K](0072-nuovi-rischi-nel-10k.md) | accettata |
+| 0073 | [Concorrenti automatici](0073-concorrenti-automatici.md) | accettata |
+| 0074 | [Compensi contro risultati](0074-compensi-contro-risultati.md) | accettata |
+| 0075 | [Salute del mercato](0075-salute-del-mercato.md) | accettata |
+| 0076 | [Premio al rischio implicito](0076-premio-al-rischio-implicito.md) | accettata |
+| 0077 | [Probabilità di recessione](0077-probabilita-di-recessione.md) | accettata |

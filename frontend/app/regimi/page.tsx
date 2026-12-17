@@ -1,10 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import BreadthCard from "@/components/BreadthCard";
 import Chart, { AXIS, SERIES_1 } from "@/components/Plot";
+import RecessionCard from "@/components/RecessionCard";
+import RiskPremiumCard from "@/components/RiskPremiumCard";
 import { ErrorNote, Tile, useLoad } from "@/components/bits";
-import { api, type RegimeMonth, type Regimes } from "@/lib/api";
-import { num, pct } from "@/lib/format";
+import { api, type CrashPlanView, type RegimeMonth, type Regimes } from "@/lib/api";
+import { dateTime, num, pct } from "@/lib/format";
 
 const LENSES: Record<string, string> = {
   phase: "Ciclo economico",
@@ -75,6 +78,70 @@ function ByLens({ data, lens }: { data: Regimes; lens: string }) {
   );
 }
 
+function CrashPlanCard() {
+  const v = useLoad<CrashPlanView>(() => api.crashPlan(), []);
+  const [index, setIndex] = useState("VWRL");
+  const [texts, setTexts] = useState<Record<string, string>>({});
+  const [saved, setSaved] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const data = v.data;
+  useEffect(() => {
+    if (!data) return;
+    setIndex(data.piano.index);
+    setTexts(Object.fromEntries(data.piano.steps.map((s) => [String(s.drop), s.plan])));
+  }, [data]);
+  const levels = data?.livelli_suggeriti ?? [0.2, 0.3, 0.4];
+  const save = () => {
+    setErr(null);
+    const steps = levels
+      .map((d) => ({ drop: d, plan: (texts[String(d)] ?? "").trim() }))
+      .filter((s) => s.plan);
+    api
+      .saveCrashPlan({ index, steps })
+      .then((p) => {
+        setSaved(p.written_at ?? null);
+        v.reload();
+      })
+      .catch((e: Error) => setErr(e.message));
+  };
+  return (
+    <div className="card">
+      <h2>Il tuo piano per i crolli</h2>
+      <p className="small muted">
+        Scrivi oggi, a mente fredda, cosa farai se il mercato scende. Quando l&apos;indice scende oltre una soglia dal
+        massimo degli ultimi 12 mesi, l&apos;avviso su Telegram ti rimanda queste parole.
+      </p>
+      <ErrorNote error={v.error ?? err} />
+      {data?.stato ? (
+        <p>
+          {data.stato.indice} oggi e&apos; a <strong>{pct(data.stato.calo, 1)}</strong> dal massimo del {data.stato.massimo}
+          {data.scattati.length ? ` · soglie superate: ${data.scattati.map((d) => `-${pct(d, 0)}`).join(", ")}` : ""}.
+        </p>
+      ) : data?.motivo ? (
+        <p className="muted small">{data.motivo}</p>
+      ) : null}
+      <p>
+        Indice di riferimento <input value={index} onChange={(e) => setIndex(e.target.value.toUpperCase())} size={8} />
+      </p>
+      {levels.map((d) => (
+        <label key={d} className="field">
+          Se scende del {pct(d, 0)}:
+          <textarea
+            rows={2}
+            style={{ width: "100%" }}
+            value={texts[String(d)] ?? ""}
+            onChange={(e) => setTexts({ ...texts, [String(d)]: e.target.value })}
+          />
+        </label>
+      ))}
+      <button onClick={save}>Salva il piano</button>
+      {saved || data?.piano.written_at ? (
+        <span className="small muted"> Scritto il {dateTime(saved ?? data?.piano.written_at ?? null)}.</span>
+      ) : null}
+    </div>
+  );
+}
+
 export default function RegimiPage() {
   const { data, error, loading } = useLoad(() => api.regimes(), []);
   const [lens, setLens] = useState("phase");
@@ -99,6 +166,18 @@ export default function RegimiPage() {
           <div className="card">
             <h2>Adesso {data.attuale ? `(${data.attuale.month})` : ""}</h2>
             {data.attuale ? <Current r={data.attuale} /> : <p className="muted">Nessuna fase calcolabile.</p>}
+          </div>
+          <div className="card">
+            <h2>Salute del mercato</h2>
+            <BreadthCard />
+          </div>
+          <div className="card">
+            <h2>Premio al rischio implicito</h2>
+            <RiskPremiumCard />
+          </div>
+          <div className="card">
+            <h2>Probabilità di recessione negli USA</h2>
+            <RecessionCard />
           </div>
           <div className="card">
             <h2>Rendimento del mese successivo, per fase</h2>
@@ -159,6 +238,7 @@ export default function RegimiPage() {
               </tbody>
             </table>
           </div>
+          <CrashPlanCard />
           <div className="card small muted">
             Fonti: {Object.values(data.fonti).join("; ")}. Modello {data.versione_modello}.
           </div>

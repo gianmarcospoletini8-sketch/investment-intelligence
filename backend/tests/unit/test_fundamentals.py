@@ -146,6 +146,24 @@ class TestStatements:
         y = build_history(facts, US, NOW).years[0]
         assert y.get(Item.FREE_CASH_FLOW) == Decimal(600)
 
+    def test_fcf_after_stock_compensation(self) -> None:
+        """ADR 0066: FCF meno le stock option e i relativi indici sui ricavi."""
+        facts = [
+            fact("us-gaap:Revenues", 5000, 2024),
+            fact("us-gaap:NetCashProvidedByUsedInOperatingActivities", 900, 2024),
+            fact("us-gaap:PaymentsToAcquireProductiveAssets", 300, 2024),
+            fact("us-gaap:ShareBasedCompensation", 250, 2024),
+        ]
+        hist = build_history(facts, US, NOW)
+        y = hist.years[0]
+        assert y.get(Item.SHARE_BASED_COMP) == Decimal(250)
+        assert y.get(Item.FCF_AFTER_SBC) == Decimal(350)
+        r = ratios_by(hist)
+        assert r[("sbc_to_revenue", 2024)].value == Decimal("0.05")
+        assert r[("fcf_after_sbc_margin", 2024)].value == Decimal("0.07")
+        without = build_history(facts[:3], US, NOW)
+        assert without.years[0].get(Item.FCF_AFTER_SBC) is None
+
     def test_candidate_priority(self) -> None:
         facts = us_year(2024) + [
             fact("us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax", 999, 2024)

@@ -20,14 +20,20 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
+from iip.analysis.ai_quality import quality_alerts
+from iip.analysis.ai_usage import budget_alerts, month_review_alerts
+from iip.analysis.crash_plan import crash_alerts
 from iip.analysis.decision import value_change
 from iip.analysis.news_moves import news_alerts
-from iip.analysis.paper import journal_view, paper_state
+from iip.analysis.paper import broken_theses, journal_view, paper_state, ready_waits
+from iip.analysis.red_flags import red_flag_alerts
 from iip.analysis.screener import default_universe
 from iip.analysis.series import load_series
 from iip.analysis.tax import expiring_losses
+from iip.analysis.year_end import year_end_alerts
 from iip.config import Settings
 from iip.core.watchlist import Watchlist
 from iip.db.repository import Repository
@@ -38,13 +44,16 @@ from iip.engines.alerts.rules import (
     Alert,
     CardView,
     card_alerts,
+    cooling_alert,
     correlation_alerts,
     format_message,
     review_alert,
     select_new,
     tax_loss_alert,
+    thesis_alert,
     var_alert,
 )
+from iip.engines.paper.thesis import value_text
 from iip.engines.series.returns import ReturnKind
 
 log = logging.getLogger("iip")
@@ -130,6 +139,20 @@ def _paper_alerts(
     if repo.journal():
         for d in journal_view(repo, wl, as_of, settings)["da_rivedere"]:
             out.append(review_alert(d["id"], d["titolo"], d["mesi"]))
+        for b in broken_theses(repo, as_of):
+            c = b["condizione"]
+            out.append(
+                thesis_alert(
+                    b["id"],
+                    b["titolo"],
+                    c.text,
+                    value_text(c.metric, c.value),
+                    f"{c.metric}:{c.op}:{c.threshold:g}",
+                )  # fmt: skip
+            )
+        for w in ready_waits(repo, as_of):
+            out.append(cooling_alert(w["id"], w["titolo"], w["motivi"]))
+    out += crash_alerts(repo, wl, Path(settings.watchlist_path), as_of)
     for c in expiring_losses(repo, wl, as_of, settings, TAX_LOSS_WARN_DAYS):
         ideas = [
             f"vendere il {i['share_to_sell']:.0%} di {i['instrument']} "
@@ -163,7 +186,12 @@ def evaluate_alerts(
 ) -> list[Alert]:
     """Tutti gli avvisi candidati, prima di togliere le ripetizioni."""
     out = _card_alerts(repo, wl, now) + correlation_alerts(_returns(repo, wl, as_of))
+    if settings is not None:
+        out += budget_alerts(repo, settings, now) + month_review_alerts(repo, settings, now)
+        out += quality_alerts(repo, settings, now)
+        out += year_end_alerts(repo, wl, as_of, settings)
     out += _safe_news_alerts(repo, wl, as_of, now)
+    out += red_flag_alerts(repo, wl, as_of)
     if settings is not None:
         out += _paper_alerts(repo, wl, as_of, settings)
     return out
