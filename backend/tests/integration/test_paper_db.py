@@ -309,3 +309,37 @@ def test_scenario_ask_and_reuse(market: Repository) -> None:
     assert scenario.history(market)[0]["testo"] == "Petrolio a 150 dollari"
     with pytest.raises(ValueError):
         scenario.ask(market, fake, WL, s, "x", END, lambda: END)
+
+
+def test_emergency_view_without_rate(market: Repository) -> None:
+    """Fondo di emergenza (ADR 0064): senza tasso BCE recente niente stima degli interessi."""
+    from iip.analysis.emergency import emergency_view
+    from iip.engines.goals.emergency import EmergencyInput
+
+    v = emergency_view(market, EmergencyInput(monthly_expenses_eur=1500), END)
+    assert v["months"] == 3 and v["target_eur"] == 4500 and v["liquidita"] is None
+    assert v["lavori"]["autonomo"].startswith("lavoro autonomo")
+
+
+def test_year_end_review(market: Repository) -> None:
+    """Revisione di fine anno (ADR 0065): voci calcolate e avviso di dicembre una volta."""
+    from iip.analysis.year_end import review, year_end_alerts
+
+    dec = _at(date(2025, 12, 15))  # END e' gia' il 1 gennaio a Roma
+
+    empty = {v["chiave"]: v for v in review(market, WL, dec, SETTINGS)["voci"]}
+    assert empty["ribilanciamento"]["stato"] == "info"
+    assert empty["minusvalenze"]["stato"] == "ok" and empty["ivafe"]["stato"] == "info"
+    paper.place_order(market, WL, "AAA", "compra", lambda: _at(ORDER_DAY), 3000.0)
+    r = review(market, WL, dec, SETTINGS)
+    voci = {v["chiave"]: v for v in r["voci"]}
+    assert r["dicembre"] and voci["ribilanciamento"]["stato"] == "da_fare"
+    assert "AAA 100%" in voci["ribilanciamento"]["dettaglio"]
+    decl = SETTINGS.model_copy(update={"tax_regime": "dichiarativo",
+                                       "tax_carry_eur": {"2021": 800.0}})  # fmt: skip
+    voci = {v["chiave"]: v for v in review(market, WL, dec, decl)["voci"]}
+    assert voci["ivafe"]["stato"] == "da_fare" and "RW" in voci["ivafe"]["dettaglio"]
+    assert voci["minusvalenze"]["stato"] == "da_fare"
+    (a,) = year_end_alerts(market, WL, dec, SETTINGS)
+    assert a.key == "fine_anno:2025" and "Ribilanciamento" in a.text
+    assert year_end_alerts(market, WL, _at(date(2025, 6, 2)), SETTINGS) == []

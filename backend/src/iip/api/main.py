@@ -30,6 +30,7 @@ from iip.analysis import (
     crash_plan,
     decision,
     dividends,
+    emergency,
     goals,
     liquidity,
     news,
@@ -45,6 +46,7 @@ from iip.analysis import (
     tax,
     ucits,
     weekly_report,
+    year_end,
 )
 from iip.analysis import estimates as estimates_report
 from iip.analysis.backtest import MODEL, run_backtest, strategies_catalog
@@ -85,6 +87,7 @@ from iip.db.repository import Repository
 from iip.db.schema import AiAnalysisRow, AiRatingRow, CalcRun
 from iip.engines.backtest.study import StudySpec
 from iip.engines.decision.operational import Answers
+from iip.engines.goals.emergency import EmergencyInput
 from iip.engines.goals.montecarlo import GoalSpec
 from iip.engines.goals.pac import PacSpec
 from iip.engines.portfolio.scenario import Shocks as ScenarioShocks
@@ -1483,6 +1486,46 @@ def goals_simulate(body: GoalRequest, session: SessionDep, wl: WatchlistDep) -> 
         raise HTTPException(404, str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+
+
+@app.get("/api/v1/year-end")
+def year_end_review(
+    session: SessionDep, settings: SettingsDep, wl: WatchlistDep, as_of: AsOf = None
+) -> dict[str, Any]:
+    """Revisione di fine anno (ADR 0065): lista guidata con le voci calcolate."""
+    return year_end.review(Repository(session), wl, _as_of(as_of), settings)
+
+
+class EmergencyRequest(BaseModel):
+    spese_mensili_eur: float
+    lavoro: str = "stabile"
+    un_solo_reddito: bool = False
+    persone_a_carico: int = 0
+    casa_di_proprieta: bool = False
+    auto: bool = False
+    liquidita_eur: float = 0.0
+    risparmio_mensile_eur: float = 0.0
+    correzione_mesi: int = 0
+
+
+@app.post("/api/v1/goals/emergency")
+def goals_emergency(body: EmergencyRequest, session: SessionDep) -> dict[str, Any]:
+    """Fondo di emergenza (ADR 0064): mesi di spese da tenere fuori dal mercato."""
+    try:
+        x = EmergencyInput(
+            monthly_expenses_eur=body.spese_mensili_eur,
+            work=body.lavoro,
+            single_income=body.un_solo_reddito,
+            dependents=body.persone_a_carico,
+            homeowner=body.casa_di_proprieta,
+            car=body.auto,
+            liquid_eur=body.liquidita_eur,
+            monthly_saving_eur=body.risparmio_mensile_eur,
+            extra_months=body.correzione_mesi,
+        )
+    except ValidationError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return emergency.emergency_view(Repository(session), x, now())
 
 
 # --- equivalenti europei degli ETF americani (ADR 0045) ---------------------------------

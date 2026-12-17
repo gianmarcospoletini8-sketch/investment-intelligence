@@ -32,6 +32,7 @@ from iip.analysis.paper import broken_theses, journal_view, paper_state, ready_w
 from iip.analysis.screener import default_universe
 from iip.analysis.series import load_series
 from iip.analysis.tax import expiring_losses
+from iip.analysis.year_end import year_end_alerts
 from iip.config import Settings
 from iip.core.watchlist import Watchlist
 from iip.db.repository import Repository
@@ -187,6 +188,7 @@ def evaluate_alerts(
     if settings is not None:
         out += budget_alerts(repo, settings, now) + month_review_alerts(repo, settings, now)
         out += quality_alerts(repo, settings, now)
+        out += year_end_alerts(repo, wl, as_of, settings)
     out += _safe_news_alerts(repo, wl, as_of, now)
     if settings is not None:
         out += _paper_alerts(repo, wl, as_of, settings)

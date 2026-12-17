@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Chart, { AXIS, SERIES_1 } from "@/components/Plot";
+import EmergencyFund from "@/components/EmergencyFund";
 import { ErrorNote, Tile, useLoad } from "@/components/bits";
 import { api, type GoalOutcome, type GoalResult, type PacResult } from "@/lib/api";
 import { money, pct } from "@/lib/format";
@@ -200,6 +201,7 @@ export default function Obiettivi() {
     <>
       <h1>PAC e obiettivi</h1>
       <ErrorNote error={wl.error} />
+      <EmergencyFund />
       {ids.length ? (
         <>
           <Pac ids={ids} />

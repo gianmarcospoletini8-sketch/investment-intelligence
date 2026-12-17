@@ -1057,6 +1057,41 @@ export interface Journal {
 }
 
 // --- periodo di riflessione (ADR 0060) ---
+// --- revisione di fine anno (ADR 0065) ---
+export interface YearEndReview {
+  anno: number;
+  dicembre: boolean;
+  voci: { chiave: string; titolo: string; stato: "da_fare" | "ok" | "info"; dettaglio: string; pagina: string }[];
+  da_fare: number;
+  avvertenza: string;
+}
+
+// --- fondo di emergenza (ADR 0064) ---
+export interface EmergencyRequest {
+  spese_mensili_eur: number;
+  lavoro: string;
+  un_solo_reddito: boolean;
+  persone_a_carico: number;
+  casa_di_proprieta: boolean;
+  auto: boolean;
+  liquidita_eur: number;
+  risparmio_mensile_eur: number;
+  correzione_mesi: number;
+}
+
+export interface EmergencyPlan {
+  months: number;
+  reasons: string[];
+  target_eur: number;
+  liquid_eur: number;
+  gap_eur: number;
+  investable_eur: number;
+  months_to_fill: number | null;
+  liquidita: { rendimento_annuo: number; del: string; interessi_annui_eur: number } | null;
+  lavori: Record<string, string>;
+  avvertenza: string;
+}
+
 // --- scenario a parole (ADR 0063) ---
 export interface ScenarioShocks {
   mercato_pct: number | null;
@@ -2236,6 +2271,9 @@ export const api = {
     call<TaxCalc>("/tax/calculate", { method: "POST", body: JSON.stringify({ regime, operazioni, zainetto }) }),
   goalsPac: (body: Record<string, unknown>) =>
     call<PacResult>("/goals/pac", { method: "POST", body: JSON.stringify(body) }),
+  yearEnd: () => call<YearEndReview>("/year-end"),
+  goalsEmergency: (body: EmergencyRequest) =>
+    call<EmergencyPlan>("/goals/emergency", { method: "POST", body: JSON.stringify(body) }),
   goalsSimulate: (body: Record<string, unknown>) =>
     call<GoalResult>("/goals/simulate", { method: "POST", body: JSON.stringify(body) }),
 };
