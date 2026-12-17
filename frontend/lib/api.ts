@@ -243,6 +243,23 @@ export interface StabilityRow {
   motivo: string;
 }
 
+export interface DebtSchedule {
+  livello: "basso" | "medio" | "alto" | "non_valutabile";
+  motivo?: string;
+  regole: string;
+  esercizio?: string;
+  valuta?: string;
+  scadenze?: { quando: string; importo: number | null }[];
+  totale?: number;
+  prossimi_due_anni?: number;
+  cassa?: number | null;
+  flusso_libero?: number | null;
+  anni_di_flusso_per_due_anni?: number | null;
+  muri?: string[];
+  costo_medio_debito?: number | null;
+  note?: string[];
+}
+
 export interface Allocation {
   voto: string;
   motivo?: string;
@@ -269,6 +286,8 @@ export interface Fundamentals {
   avvertenza: string;
   bilanci: { currency: string | null; years: { fiscal_year_end: string }[]; warnings: string[] };
   indici: Ratio[];
+  // scadenze del debito (ADR 0071)
+  scadenze_debito?: DebtSchedule;
   // pagella dell'allocazione del capitale (ADR 0070)
   allocazione?: Allocation;
   // stabilita' della redditivita' (ADR 0068)

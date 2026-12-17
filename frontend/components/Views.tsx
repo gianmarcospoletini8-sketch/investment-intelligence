@@ -112,6 +112,7 @@ export function FundamentalsView({ f }: { f: Fundamentals }) {
       <Warnings items={f.bilanci.warnings} title="Avvisi sui bilanci" />
       {f.stabilita ? <StabilityTable s={f.stabilita} /> : null}
       {f.allocazione ? <AllocationCard a={f.allocazione} /> : null}
+      {f.scadenze_debito ? <DebtCard d={f.scadenze_debito} /> : null}
     </>
   );
 }
@@ -208,6 +209,62 @@ function AllocationCard({ a }: { a: NonNullable<Fundamentals["allocazione"]> }) 
         </tbody>
       </table>
       <p className="small muted">Passa il mouse su ogni voce per la regola del voto.</p>
+    </>
+  );
+}
+
+const DEBT_LEVEL: Record<string, { text: string; color: string }> = {
+  basso: { text: "basso: le scadenze dei prossimi due anni sono coperte", color: "#2e7d32" },
+  medio: { text: "medio: servono circa due anni di flusso libero", color: "#e65100" },
+  alto: { text: "alto: le scadenze vicine superano cassa e flusso libero", color: "#c62828" },
+  non_valutabile: { text: "non valutabile", color: "#555" },
+};
+
+/** Scadenze del debito (ADR 0071). */
+function DebtCard({ d }: { d: NonNullable<Fundamentals["scadenze_debito"]> }) {
+  const lv = DEBT_LEVEL[d.livello];
+  return (
+    <>
+      <h3>Scadenze del debito</h3>
+      <p>
+        Rischio di rifinanziamento <strong style={{ color: lv.color }}>{lv.text}</strong>
+        {d.livello === "non_valutabile" ? ` (${d.motivo})` : ""}.
+      </p>
+      {d.scadenze ? (
+        <>
+          <table className="small">
+            <thead>
+              <tr>
+                <th>Rimborso (esercizio chiuso il {d.esercizio})</th>
+                <th className="num">Importo</th>
+              </tr>
+            </thead>
+            <tbody>
+              {d.scadenze.map((s) => (
+                <tr key={s.quando}>
+                  <td>
+                    {s.quando}
+                    {d.muri?.includes(s.quando) ? <strong style={{ color: "#e65100" }}> (muro)</strong> : null}
+                  </td>
+                  <td className="num">{s.importo == null ? "non riportato" : bigMoney(s.importo, d.valuta)}</td>
+                </tr>
+              ))}
+              <tr>
+                <td>Cassa / flusso di cassa libero dell&apos;ultimo anno</td>
+                <td className="num">
+                  {bigMoney(d.cassa, d.valuta)} / {bigMoney(d.flusso_libero, d.valuta)}
+                </td>
+              </tr>
+              <tr>
+                <td>Costo medio del debito (interessi / debito)</td>
+                <td className="num">{d.costo_medio_debito == null ? "-" : pct(d.costo_medio_debito)}</td>
+              </tr>
+            </tbody>
+          </table>
+          {d.note?.length ? <p className="small">{d.note.join("; ")}.</p> : null}
+        </>
+      ) : null}
+      <p className="small muted">{d.regole}</p>
     </>
   );
 }
