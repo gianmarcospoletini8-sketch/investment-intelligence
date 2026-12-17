@@ -1,0 +1,79 @@
+{
+  "_nota": "Modalita' guidate (ADR 0055): testi delle cinque modalita' e prodotti acquistabili in Italia per le quote fisse. 'dati' e' lo strumento della watchlist usato per storia e simulazioni (stesso indice o approssimazione dichiarata). Ricontrollare TER e codici prima di comprare.",
+  "verificato": "2026-12-17",
+  "prodotti": {
+    "mondo": {
+      "id": "VWCE",
+      "nome": "Vanguard FTSE All-World UCITS ETF (USD) Accumulating",
+      "isin": "IE00BK5BQT80",
+      "codice": "VWCE (Borsa Italiana e Xetra)",
+      "ter": 0.0014,
+      "dividendi": "accumulazione",
+      "fiscale": "ETF armonizzato: guadagni redditi di capitale al 26%, le perdite vanno nello zainetto ma non si compensano con i guadagni di altri ETF",
+      "dati": "VWRL",
+      "nota_dati": "storia dalla versione a distribuzione VWRL (stesso fondo e stesso indice)",
+      "fonte": "https://www.justetf.com/en/etf-profile.html?isin=IE00BK5BQT80 ; TER 0,14% dal 28 luglio 2026: https://www.boerse-express.com/news/articles/vanguard-ftse-all-world-014-prozent-ter-ab-28-juli-934138"
+    },
+    "obbligazioni": {
+      "id": "IEGS",
+      "nome": "iShares Core EUR Government Bond UCITS ETF EUR (Acc)",
+      "isin": "IE0008U15456",
+      "codice": "IEGS (Borsa Italiana)",
+      "ter": 0.0007,
+      "dividendi": "accumulazione",
+      "fiscale": "ETF armonizzato di titoli di Stato: aliquota agevolata 12,5% sulla parte di titoli di Stato della white list",
+      "dati": "IEF",
+      "nota_dati": "approssimazione: nato nel 2024, per la storia si usano i titoli di Stato USA 7-10 anni (IEF) convertiti in euro, che oscillano di piu' per il cambio",
+      "fonte": "https://www.justetf.com/en/etf-profile.html?isin=IE0008U15456"
+    },
+    "oro": {
+      "id": "SGLN",
+      "nome": "iShares Physical Gold ETC",
+      "isin": "IE00B4ND3602",
+      "codice": "SGLN (Borsa Italiana), PPFB (Xetra)",
+      "ter": 0.0012,
+      "dividendi": "nessuno",
+      "fiscale": "ETC: guadagni e perdite sono redditi diversi al 26%, si compensano con lo zainetto",
+      "dati": "GLD",
+      "nota_dati": "storia dall'ETF americano sull'oro GLD convertito in euro (stesso sottostante)",
+      "fonte": "https://www.justetf.com/en/etf-profile.html?isin=IE00B4ND3602"
+    }
+  },
+  "modalita": {
+    "pilota": {
+      "nome": "Pilota automatico",
+      "per_chi": "Chi vuole il massimo risultato con il minimo sforzo",
+      "cosa_fa": "Un solo ETF mondiale ad accumulazione, comprato ogni mese con lo stesso importo. Niente da decidere.",
+      "metodi": ["Indicizzazione a costo minimo", "Piano di accumulo (PAC)", "Nessuna vendita, quindi nessuna imposta fino al rimborso"],
+      "tempo": "5 minuti al mese"
+    },
+    "nucleo_satellite": {
+      "nome": "Nucleo + satellite",
+      "per_chi": "Chi vuole tentare di battere l'indice senza rischiare tutto",
+      "cosa_fa": "75% nell'ETF mondiale (il nucleo) e 25% nella migliore strategia promossa dalle prove (il satellite). Se nessuna strategia e' promossa anche il satellite resta nell'ETF mondiale.",
+      "metodi": ["Nucleo indicizzato", "Strategia sistematica testata su 10 e 16 anni contro l'S&P 500", "Ribilanciamento con i versamenti"],
+      "tempo": "15 minuti al mese"
+    },
+    "fattori": {
+      "nome": "Fattori sistematici",
+      "per_chi": "Chi accetta piu' alti e bassi per puntare a piu' rendimento",
+      "cosa_fa": "Tutto nella strategia sistematica promossa (titoli scelti per qualita', prezzo e andamento, rivisti ogni trimestre). Disponibile solo se una strategia supera tutte le prove.",
+      "metodi": ["Multifattore qualita' + valore + momentum", "Universo senza senno di poi (societa' uscite comprese)", "Imposte italiane nelle prove"],
+      "tempo": "30 minuti a trimestre"
+    },
+    "cacciatore": {
+      "nome": "Cacciatore di occasioni",
+      "per_chi": "Chi ama studiare le singole aziende",
+      "cosa_fa": "75% nell'ETF mondiale; il 25% compra solo i titoli che la scheda decisionale indica sotto il prezzo di ingresso. Senza occasioni quei soldi aspettano nell'ETF mondiale.",
+      "metodi": ["Valutazione DCF e multipli", "Margine di sicurezza", "Scheda decisionale e avvocato del diavolo AI", "Regole di vendita"],
+      "tempo": "1-2 ore al mese"
+    },
+    "prudente": {
+      "nome": "Prudente",
+      "per_chi": "Chi vuole dormire tranquillo o e' vicino all'obiettivo",
+      "cosa_fa": "Azioni mondiali, titoli di Stato in euro e oro. La quota di azioni (25%, 45% o 60%) dipende dal calo che sopporti.",
+      "metodi": ["Portafoglio bilanciato classico", "Diversificazione tra azioni, obbligazioni e oro", "Ribilanciamento con i versamenti e regola 5/25"],
+      "tempo": "5 minuti al mese"
+    }
+  }
+}

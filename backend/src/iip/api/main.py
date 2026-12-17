@@ -42,6 +42,7 @@ from iip.analysis import (
     weekly_report,
 )
 from iip.analysis import estimates as estimates_report
+from iip.analysis import modes as modes_analysis
 from iip.analysis.backtest import MODEL, run_backtest, strategies_catalog
 from iip.analysis.screener import MODEL as SCREEN_MODEL
 from iip.analysis.screener import fields_catalog, run_screener
@@ -82,6 +83,7 @@ from iip.engines.backtest.study import StudySpec
 from iip.engines.decision.operational import Answers
 from iip.engines.goals.montecarlo import GoalSpec
 from iip.engines.goals.pac import PacSpec
+from iip.engines.modes.profile import Mode, Profile
 from iip.engines.portfolio.spec import PortfolioSpec
 from iip.engines.screener.spec import ScreenSpec
 
@@ -1368,6 +1370,68 @@ def ucits_equivalents(
     storica di rendimento in euro."""
     folder = Path(settings.watchlist_path).parent
     return ucits.equivalents(Repository(session), wl, folder, now())
+
+
+# --- modalita' guidate (ADR 0055) ------------------------------------------------------------
+
+
+def _config_dir(settings: Settings) -> Path:
+    return Path(settings.watchlist_path).parent
+
+
+@app.get("/api/v1/modes")
+def modes_overview(session: SessionDep, settings: SettingsDep) -> dict[str, Any]:
+    """Le cinque modalita', i prodotti, le prove delle strategie e il profilo salvato."""
+    try:
+        return modes_analysis.overview(Repository(session), _config_dir(settings))
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@app.post("/api/v1/modes/suggest")
+def modes_suggest(
+    body: Profile, session: SessionDep, settings: SettingsDep, wl: WatchlistDep
+) -> dict[str, Any]:
+    """Dalle cinque risposte la modalita' consigliata, con il perche' e la probabilita' di
+    arrivare all'obiettivo."""
+    try:
+        return modes_analysis.suggestion(
+            Repository(session), wl, _config_dir(settings), body, now()
+        )
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@app.put("/api/v1/modes/profile")
+def modes_save(body: modes_analysis.Saved, settings: SettingsDep) -> dict[str, Any]:
+    """Salva risposte, modalita' scelta e posizioni (file accanto alla watchlist)."""
+    saved = modes_analysis.save_saved(_config_dir(settings), body, now)
+    return saved.model_dump(mode="json")
+
+
+@app.get("/api/v1/modes/plan")
+def modes_plan(
+    session: SessionDep, settings: SettingsDep, wl: WatchlistDep, as_of: AsOf = None
+) -> dict[str, Any]:
+    """Cosa fare questo mese con la modalita' scelta."""
+    folder = _config_dir(settings)
+    saved = modes_analysis.load_saved(folder)
+    if saved is None:
+        raise HTTPException(404, "nessuna modalita' scelta: rispondi alle domande di Inizia qui")
+    repo, t = Repository(session), _as_of(as_of)
+    occasions: list[dict[str, Any]] = []
+    if saved.modalita == Mode.CACCIATORE:
+        try:
+            holdings = paper.holdings_eur(repo, wl, t, settings)
+            occasions = operational.operational_watchlist(
+                repo, wl, t, operational.rules_from(settings), holdings
+            )["titoli"]
+        except (LookupError, ValueError):
+            occasions = []
+    try:
+        return modes_analysis.plan(repo, folder, saved, occasions, t)
+    except (LookupError, ValueError) as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 # --- dividendo netto reale (ADR 0046) -----------------------------------------------------

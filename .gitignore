@@ -15,3 +15,5 @@ docker-compose.override.yml
 backups-copia/
 config/watchlist_aggiunti.json
 config/watchlist_aggiunti.tmp
+config/profilo_investitore.json
+config/profilo_investitore.tmp
