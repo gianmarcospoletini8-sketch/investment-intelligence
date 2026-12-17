@@ -44,6 +44,13 @@ class Item(StrEnum):
     EQUITY_TOTAL = "equity_total"  # incluse le minoranze
     MINORITY_INTEREST = "minority_interest"
     SHARES_OUTSTANDING = "shares_outstanding"
+    # Rimborsi di capitale del debito a lungo termine per anno (ADR 0071)
+    DEBT_DUE_Y1 = "debt_due_year1"
+    DEBT_DUE_Y2 = "debt_due_year2"
+    DEBT_DUE_Y3 = "debt_due_year3"
+    DEBT_DUE_Y4 = "debt_due_year4"
+    DEBT_DUE_Y5 = "debt_due_year5"
+    DEBT_DUE_LATER = "debt_due_after5"
     # Rendiconto finanziario (durata)
     OPERATING_CASH_FLOW = "operating_cash_flow"
     CAPEX = "capex"
@@ -320,6 +327,43 @@ REPORTED: tuple[ItemDef, ...] = (
             "us-gaap:PaymentsForRepurchaseOfCommonStock",
             "ifrs-full:PaymentsToAcquireOrRedeemEntitysShares",
         ),
+    ),
+    # Scadenze del debito (ADR 0071): solo US-GAAP, nota al bilancio.
+    ItemDef(
+        Item.DEBT_DUE_Y1,
+        I_,
+        M,
+        _one("us-gaap:LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths"),
+    ),
+    ItemDef(
+        Item.DEBT_DUE_Y2,
+        I_,
+        M,
+        _one("us-gaap:LongTermDebtMaturitiesRepaymentsOfPrincipalInYearTwo"),
+    ),
+    ItemDef(
+        Item.DEBT_DUE_Y3,
+        I_,
+        M,
+        _one("us-gaap:LongTermDebtMaturitiesRepaymentsOfPrincipalInYearThree"),
+    ),
+    ItemDef(
+        Item.DEBT_DUE_Y4,
+        I_,
+        M,
+        _one("us-gaap:LongTermDebtMaturitiesRepaymentsOfPrincipalInYearFour"),
+    ),
+    ItemDef(
+        Item.DEBT_DUE_Y5,
+        I_,
+        M,
+        _one("us-gaap:LongTermDebtMaturitiesRepaymentsOfPrincipalInYearFive"),
+    ),
+    ItemDef(
+        Item.DEBT_DUE_LATER,
+        I_,
+        M,
+        _one("us-gaap:LongTermDebtMaturitiesRepaymentsOfPrincipalAfterYearFive"),
     ),
     ItemDef(
         Item.ACQUISITIONS,

@@ -71,3 +71,4 @@
 | 0068 | [Stabilita' della redditivita'](0068-stabilita-della-redditivita.md) | accettata |
 | 0069 | [Crescita per segmento](0069-crescita-per-segmento.md) | accettata |
 | 0070 | [Pagella dell'allocazione del capitale](0070-allocazione-del-capitale.md) | accettata |
+| 0071 | [Scadenze del debito](0071-scadenze-del-debito.md) | accettata |
