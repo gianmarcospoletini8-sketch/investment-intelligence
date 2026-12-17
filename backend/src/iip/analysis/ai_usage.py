@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from decimal import Decimal
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -45,15 +46,37 @@ def usage_view(
             "abituale": settings.ai_model_routine,
             "approfondito": settings.ai_model_deep,
             "notizie": settings.ai_model_news,
+            "report": settings.ai_model_report,
         },
+        "riduzione": _reduction(state.spent_usd, settings),
         "soglia_avviso": usage.WARN_SHARE,
         "regole": [
             "Istruzioni fisse in cache: si pagano una volta e poi si rileggono a prezzo ridotto.",
             "Lavori non urgenti in blocco (Batch API, meta' prezzo).",
             "Nessuna chiamata se i dati della scheda non sono cambiati.",
             "Commenti alle schede ogni 14 giorni, report settimanale il sabato.",
+            "Vicino al limite i lavori automatici passano al modello piu' economico; "
+            "le richieste fatte con un pulsante no.",
         ],
         "versione_modello": usage.MODEL_VERSION,
+    }
+
+
+def _reduction(spent: float, settings: Settings) -> dict[str, Any]:
+    """Riduzione automatica dei modelli di routine (ADR 0057): soglia, se e' attiva ora e
+    quale modello userebbero commenti in blocco e report."""
+    budget = settings.ai_monthly_budget_usd
+    share = settings.ai_downgrade_share
+    jobs = {"commenti": settings.ai_model_routine, "report": settings.ai_model_report}
+    now = {
+        k: usage.routine_model(m, Decimal(str(spent)), budget, share)[0] for k, m in jobs.items()
+    }
+    return {
+        "soglia": share,
+        "spenta": share >= 1 or budget <= 0,
+        "attiva": any(now[k] != jobs[k] for k in jobs),
+        "da_usd": share * budget if budget > 0 else None,
+        "modelli": [{"lavoro": k, "normale": jobs[k], "ora": now[k]} for k in jobs],
     }
 
 
@@ -67,5 +90,6 @@ def budget_alerts(repo: Repository, settings: Settings, now: datetime) -> list[A
     )
     if state.level == "ok":
         return []
+    reduced = bool(_reduction(state.spent_usd, settings)["attiva"])
     return [ai_budget_alert(start.strftime("%Y-%m"), state.spent_usd, state.budget_usd,
-                            state.projected_usd)]  # fmt: skip
+                            state.projected_usd, reduced)]  # fmt: skip

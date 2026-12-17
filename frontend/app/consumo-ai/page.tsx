@@ -96,6 +96,45 @@ export default function ConsumoAi() {
               {d.modelli.notizie}.
             </p>
           </div>
+          {d.riduzione && (
+            <div className="card">
+              <h2>Riduzione automatica vicino al limite</h2>
+              {d.riduzione.spenta ? (
+                <p className="small muted">Spenta (IIP_AI_DOWNGRADE_SHARE pari o sopra 1).</p>
+              ) : (
+                <>
+                  <p className="small">
+                    {d.riduzione.attiva ? (
+                      <strong style={{ color: "#e65100" }}>Attiva ora.</strong>
+                    ) : (
+                      <span>Non attiva.</span>
+                    )}{" "}
+                    Oltre il {pct(d.riduzione.soglia, 0)} del limite
+                    {d.riduzione.da_usd != null ? ` (${usd(d.riduzione.da_usd)})` : ""} i lavori automatici
+                    usano il modello di un gradino più economico. Le richieste fatte con un pulsante non cambiano.
+                  </p>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Lavoro</th>
+                        <th>Modello normale</th>
+                        <th>Modello adesso</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {d.riduzione.modelli.map((m) => (
+                        <tr key={m.lavoro}>
+                          <td>{m.lavoro === "commenti" ? "Commenti alle schede in blocco" : "Report settimanale"}</td>
+                          <td>{m.normale}</td>
+                          <td>{m.ora}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </>
+              )}
+            </div>
+          )}
           <div className="card">
             <h2>Ultimi mesi</h2>
             <Table rows={d.per_mese} first="Mese" />
