@@ -24,6 +24,7 @@ from iip.ai.analyst import BudgetExceededError, month_start, run_analysis
 from iip.ai.client import AnthropicClient, LlmClient
 from iip.ai.llm import AnthropicStructured, StructuredClient
 from iip.analysis import (
+    ai_usage,
     alerts,
     calibration,
     crash_plan,
@@ -1222,6 +1223,14 @@ def ai_status(session: SessionDep, settings: SettingsDep) -> dict[str, Any]:
         "model_deep": settings.ai_model_deep,
         "weekly_comments": settings.ai_weekly_comments,
     }
+
+
+@app.get("/api/v1/ai/usage")
+def ai_usage_view(
+    session: SessionDep, settings: SettingsDep, mesi: int = Query(12, ge=1, le=36)
+) -> dict[str, Any]:
+    """Consumo dell'API di Claude per funzione, modello e mese (ADR 0056)."""
+    return ai_usage.usage_view(Repository(session), settings, now(), mesi)
 
 
 # --- AI per le decisioni (Fase 5.5, ADR 0029) -------------------------------------------

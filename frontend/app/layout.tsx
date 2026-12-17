@@ -29,6 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Link href="/ucits">ETF europei</Link>
             <Link href="/taratura">Taratura</Link>
             <Link href="/prova-modelli">Prova AI</Link>
+            <Link href="/consumo-ai">Consumo AI</Link>
             <Link href="/screener">Screener</Link>
             <Link href="/portafogli">Portafogli</Link>
             <Link href="/backtest">Backtest</Link>

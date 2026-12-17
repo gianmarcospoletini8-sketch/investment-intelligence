@@ -60,6 +60,8 @@ class AlertKind(StrEnum):
     CRASH = "crollo"
     # Tesi rotta (ADR 0053)
     THESIS = "tesi_rotta"
+    # Consumo AI (ADR 0056)
+    AI_BUDGET = "consumo_ai"
 
 
 KIND_ORDER = {k: i for i, k in enumerate(AlertKind)}
@@ -339,6 +341,24 @@ def thesis_alert(
     )
 
 
+def ai_budget_alert(month: str, spent: float, budget: float, projected: float) -> Alert:
+    """La spesa del mese per l'API di Claude ha passato l'80% del limite (ADR 0056). Una
+    volta al mese."""
+    key = f"consumo_ai:{month}"
+    return Alert(
+        kind=AlertKind.AI_BUDGET,
+        instrument="AI",
+        key=key,
+        ref=key,
+        text=(
+            f"Consumo AI: spesi {spent:.2f} $ su {budget:.2f} $ del mese ({spent / budget:.0%}); "
+            f"al ritmo attuale a fine mese {projected:.2f} $. Oltre il limite le chiamate si "
+            "fermano: dettagli nella pagina Consumo AI."
+        ),
+        data={"speso": spent, "limite": budget, "proiezione": projected},
+    )
+
+
 def select_new(
     alerts: Iterable[Alert],
     sent_refs: set[str],
@@ -377,6 +397,7 @@ TITLES = {
     AlertKind.TAX_LOSS: "Zainetto fiscale",
     AlertKind.CRASH: "Il tuo piano per i crolli",
     AlertKind.THESIS: "Tesi rotte",
+    AlertKind.AI_BUDGET: "Consumo AI",
 }
 
 
