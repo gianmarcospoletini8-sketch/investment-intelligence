@@ -1,4 +1,4 @@
-"""Stagione delle trimestrali (ADR 0078): frames SEC, trimestri, confronto con l'anno prima."""
+"""Stagione delle trimestrali (ADR 0090): frames SEC, trimestri, confronto con l'anno prima."""
 
 from __future__ import annotations
 

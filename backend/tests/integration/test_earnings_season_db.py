@@ -1,4 +1,4 @@
-"""Stagione delle trimestrali sul database reale (ADR 0078): calcolo, salvataggio, API."""
+"""Stagione delle trimestrali sul database reale (ADR 0090): calcolo, salvataggio, API."""
 
 from __future__ import annotations
 

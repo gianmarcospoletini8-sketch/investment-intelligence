@@ -1,4 +1,4 @@
-"""Stagione delle trimestrali dal database e dalla SEC (ADR 0078)."""
+"""Stagione delle trimestrali dal database e dalla SEC (ADR 0090)."""
 
 from __future__ import annotations
 

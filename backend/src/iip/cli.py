@@ -82,7 +82,7 @@
   compensi contro risultati (ADR 0074), come il job notturno.
 - ``salute-mercato``: ricalcola subito la salute del mercato (ADR 0075) con i prezzi gia'
   salvati.
-- ``trimestrali``: aggiorna subito la stagione delle trimestrali dai frames SEC (ADR 0078).
+- ``trimestrali``: aggiorna subito la stagione delle trimestrali dai frames SEC (ADR 0090).
 - ``sotp FILE``: somma delle parti da un file JSON di segmenti (vedi config/sotp_esempio.json).
 """
 
@@ -308,7 +308,7 @@ def _pay(settings: Settings, args: argparse.Namespace) -> int:
 
 
 def _earnings_season(settings: Settings) -> int:
-    """``iip trimestrali``: stagione delle trimestrali dai frames SEC (ADR 0078)."""
+    """``iip trimestrali``: stagione delle trimestrali dai frames SEC (ADR 0090)."""
     from iip.analysis.earnings_season import run  # noqa: PLC0415
     from iip.dal.adapters import sec_frames  # noqa: PLC0415
 

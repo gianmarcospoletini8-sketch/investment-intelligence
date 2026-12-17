@@ -1,0 +1,27 @@
+{
+  "_nota": "Arena (ADR 0090): gestori professionali messi a confronto con le modalita' alle stesse regole (euro, bollo, imposta del 26%). I fondi americani non si possono comprare da un conto italiano: servono solo come termine di paragone. Prezzi da Yahoo (rendimento totale); ticker da verificare sul PC alla prima notte di aggiornamento.",
+  "verificato": "2026-12-17",
+  "professionisti": [
+    {"id": "BRK-B", "nome": "Berkshire Hathaway (Warren Buffett)", "tipo": "societa' di investimento"},
+    {"id": "FCNTX", "nome": "Fidelity Contrafund (Will Danoff)", "tipo": "fondo attivo USA, crescita"},
+    {"id": "AGTHX", "nome": "American Funds Growth Fund of America (classe A)", "tipo": "fondo attivo USA, crescita"},
+    {"id": "DODGX", "nome": "Dodge & Cox Stock Fund", "tipo": "fondo attivo USA, valore"},
+    {"id": "PRGFX", "nome": "T. Rowe Price Growth Stock Fund", "tipo": "fondo attivo USA, crescita"},
+    {"id": "VPMCX", "nome": "Vanguard PRIMECAP Fund", "tipo": "fondo attivo USA"},
+    {"id": "FMAGX", "nome": "Fidelity Magellan Fund", "tipo": "fondo attivo USA"},
+    {"id": "ARKK", "nome": "ARK Innovation ETF (Cathie Wood)", "tipo": "ETF a gestione attiva"}
+  ],
+  "spiva": {
+    "data": "2025-12-31",
+    "righe": [
+      {"categoria": "Fondi in euro, azioni globali, contro l'indice mondiale", "anni": 10, "peggio_dell_indice": 0.9844, "fonte": "https://www.spglobal.com/spdji/en/documents/spiva/spiva-europe-year-end-2025.pdf"},
+      {"categoria": "Fondi in euro, azioni USA, contro l'S&P 500", "anni": 10, "peggio_dell_indice": 0.9822, "fonte": "https://www.spglobal.com/spdji/en/documents/spiva/spiva-europe-year-end-2025.pdf"},
+      {"categoria": "Fondi in euro, azioni europee, contro l'S&P Europe 350", "anni": 10, "peggio_dell_indice": 0.9702, "fonte": "https://www.spglobal.com/spdji/en/documents/spiva/spiva-europe-year-end-2025.pdf"},
+      {"categoria": "Fondi USA, grandi aziende, contro l'S&P 500", "anni": 10, "peggio_dell_indice": 0.8559, "fonte": "https://spglobal.com/spdji/en/documents/spiva/spiva-us-year-end-2025.pdf"},
+      {"categoria": "Fondi USA, grandi aziende, contro l'S&P 500", "anni": 15, "peggio_dell_indice": 0.8993, "fonte": "https://spglobal.com/spdji/en/documents/spiva/spiva-us-year-end-2025.pdf"},
+      {"categoria": "Fondi USA, grandi aziende, contro l'S&P 500", "anni": 20, "peggio_dell_indice": 0.9289, "fonte": "https://spglobal.com/spdji/en/documents/spiva/spiva-us-year-end-2025.pdf"}
+    ],
+    "persistenza": "Dei fondi USA nel 25% migliore a fine 2021, praticamente nessuno e' rimasto nel 25% migliore in ognuno dei quattro anni successivi (Persistence Scorecard fine 2025).",
+    "fonte_persistenza": "https://www.spglobal.com/spdji/en/documents/spiva/persistence-scorecard-year-end-2025.pdf"
+  }
+}

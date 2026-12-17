@@ -8,7 +8,7 @@ function p(x: number | null | undefined): string {
   return x == null ? "-" : pct(x);
 }
 
-/** Stagione delle trimestrali: utili e ricavi contro l'anno prima (ADR 0078). */
+/** Stagione delle trimestrali: utili e ricavi contro l'anno prima (ADR 0090). */
 export default function EarningsSeasonCard() {
   const { data, error } = useLoad(() => api.earningsSeason(), []);
   if (error) return <ErrorNote error={error} />;

@@ -769,6 +769,69 @@
       "riferimento": true,
       "isin": "IE00B4ND3602",
       "fiscale": "etc_etn"
+    },
+    {
+      "id": "FCNTX",
+      "currency": "USD",
+      "sources": {
+        "yfinance": "FCNTX"
+      },
+      "country": "US",
+      "riferimento": true
+    },
+    {
+      "id": "AGTHX",
+      "currency": "USD",
+      "sources": {
+        "yfinance": "AGTHX"
+      },
+      "country": "US",
+      "riferimento": true
+    },
+    {
+      "id": "DODGX",
+      "currency": "USD",
+      "sources": {
+        "yfinance": "DODGX"
+      },
+      "country": "US",
+      "riferimento": true
+    },
+    {
+      "id": "PRGFX",
+      "currency": "USD",
+      "sources": {
+        "yfinance": "PRGFX"
+      },
+      "country": "US",
+      "riferimento": true
+    },
+    {
+      "id": "VPMCX",
+      "currency": "USD",
+      "sources": {
+        "yfinance": "VPMCX"
+      },
+      "country": "US",
+      "riferimento": true
+    },
+    {
+      "id": "FMAGX",
+      "currency": "USD",
+      "sources": {
+        "yfinance": "FMAGX"
+      },
+      "country": "US",
+      "riferimento": true
+    },
+    {
+      "id": "ARKK",
+      "currency": "USD",
+      "sources": {
+        "yfinance": "ARKK"
+      },
+      "country": "US",
+      "riferimento": true
     }
   ],
   "fred_series": [
