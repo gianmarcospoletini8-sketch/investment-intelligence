@@ -279,6 +279,15 @@ def snapshot(repo: Repository, wl: Watchlist, item: WatchedInstrument, as_of: da
             else _missing("flusso di cassa libero negativo")
         )
     comps["rendimento_fcf"] = fields["rendimento_fcf"].value
+    net = hist.years[-1].get(Item.FCF_AFTER_SBC) if hist.years else None
+    if mc.value is None or net is None or hist.currency != mc.currency:
+        fields["rendimento_fcf_netto_sbc"] = _missing(
+            "stock option non riportate nel deposito o capitalizzazione non disponibile"
+        )
+    else:
+        fields["rendimento_fcf_netto_sbc"] = FieldValue(
+            value=float(net) / mc.value, quality=vq, notes=vnotes
+        )
     fields["sconto_dcf"] = _dcf_discount(repo, item.id, series, as_of)
     comps["sconto_dcf"] = fields["sconto_dcf"].value
     fields["rendimento_utili_vs_storia"] = _ey_vs_history(

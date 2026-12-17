@@ -53,6 +53,8 @@ const RATIO_LABEL: Record<string, string> = {
   ebitda_margin: "Margine EBITDA",
   net_margin: "Margine netto",
   fcf_margin: "Margine free cash flow",
+  fcf_after_sbc_margin: "Margine FCF al netto delle stock option",
+  sbc_to_revenue: "Stock option ai dipendenti / ricavi",
   roe: "ROE",
   roa: "ROA",
   roic: "ROIC",

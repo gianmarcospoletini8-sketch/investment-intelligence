@@ -171,6 +171,18 @@ def year_ratios(cur: AnnualStatement, prev: AnnualStatement | None) -> list[Rati
         lambda: _div(c.v(Item.FREE_CASH_FLOW), c.v(R), positive=True),
     )
     c.add(
+        "fcf_after_sbc_margin",
+        "(free_cash_flow - share_based_compensation) / revenue",
+        (Item.FCF_AFTER_SBC, R),
+        lambda: _div(c.v(Item.FCF_AFTER_SBC), c.v(R), positive=True),
+    )
+    c.add(
+        "sbc_to_revenue",
+        "share_based_compensation / revenue",
+        (Item.SHARE_BASED_COMP, R),
+        lambda: _div(c.v(Item.SHARE_BASED_COMP), c.v(R), positive=True),
+    )
+    c.add(
         "roe",
         "net_income / media(equity_parent)",
         (NI, Item.EQUITY_PARENT),

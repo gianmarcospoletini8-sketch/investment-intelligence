@@ -49,9 +49,12 @@ class Item(StrEnum):
     CAPEX = "capex"
     DIVIDENDS_PAID = "dividends_paid"
     BUYBACKS = "buybacks"
+    # costo delle azioni date ai dipendenti, aggiunto al flusso operativo (ADR 0066)
+    SHARE_BASED_COMP = "share_based_compensation"
     # Voci derivate (calcolate dalla piattaforma, natura 'derived')
     EBITDA = "ebitda"
     FREE_CASH_FLOW = "free_cash_flow"
+    FCF_AFTER_SBC = "fcf_after_sbc"  # flusso di cassa libero meno le stock option
     TOTAL_DEBT = "total_debt"
     NET_DEBT = "net_debt"
 
@@ -314,6 +317,17 @@ REPORTED: tuple[ItemDef, ...] = (
         _one(
             "us-gaap:PaymentsForRepurchaseOfCommonStock",
             "ifrs-full:PaymentsToAcquireOrRedeemEntitysShares",
+        ),
+    ),
+    ItemDef(
+        Item.SHARE_BASED_COMP,
+        D,
+        M,
+        _one(
+            # rettifica non monetaria nel rendiconto finanziario: e' cio' che gonfia il FCF
+            "us-gaap:ShareBasedCompensation",
+            "us-gaap:AllocatedShareBasedCompensationExpense",
+            "ifrs-full:AdjustmentsForSharebasedPayments",
         ),
     ),
 )
