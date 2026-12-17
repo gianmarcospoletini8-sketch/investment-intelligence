@@ -10,10 +10,11 @@ from zoneinfo import ZoneInfo
 from iip.config import Settings
 from iip.db.repository import Repository
 from iip.engines import ai_usage as usage
-from iip.engines.alerts.rules import Alert, ai_budget_alert
+from iip.engines.alerts.rules import Alert, ai_budget_alert, ai_month_alert
 
 ROME = ZoneInfo("Europe/Rome")
 MONTHS = 12
+REVIEW_DAYS = 7  # il bilancio del mese chiuso parte nei primi giorni del mese nuovo
 
 
 def _month_start(t: datetime, back: int = 0) -> datetime:
@@ -27,8 +28,10 @@ def usage_view(
 ) -> dict[str, Any]:
     """Pagina Consumo AI: mese in corso per funzione e modello, ultimi mesi, limite."""
     start = _month_start(now)
-    raw = repo.ai_usage_rows(_month_start(now, months - 1))
-    rows = [usage.UsageRow.model_validate(r) for r in raw]
+    raw = repo.ai_usage_rows(_month_start(now, max(months - 1, 2)))
+    every = [usage.UsageRow.model_validate(r) for r in raw]
+    first = _month_start(now, months - 1)
+    rows = [r for r in every if r.created_at >= first]
     month = [r for r in rows if r.created_at >= start]
     state = usage.budget_state(
         repo.ai_spend_since(start), settings.ai_monthly_budget_usd, now.astimezone(ROME).date()
@@ -42,6 +45,7 @@ def usage_view(
             "per_modello": [b.model_dump(mode="json") for b in usage.group(month, "model")],
         },
         "per_mese": [b.model_dump(mode="json") for b in usage.group(rows, "month")],
+        "mese_scorso": last_review(every, settings, now).model_dump(mode="json"),
         "modelli": {
             "abituale": settings.ai_model_routine,
             "approfondito": settings.ai_model_deep,
@@ -60,6 +64,19 @@ def usage_view(
         ],
         "versione_modello": usage.MODEL_VERSION,
     }
+
+
+def last_review(
+    rows: list[usage.UsageRow], settings: Settings, now: datetime
+) -> usage.MonthlyReview:
+    """Bilancio costo contro uso del mese chiuso (ADR 0058), confrontato col mese prima."""
+    start, prev_start = _month_start(now, 1), _month_start(now, 2)
+    end = _month_start(now)
+    month = [r for r in rows if start <= r.created_at < end]
+    prev = [r for r in rows if prev_start <= r.created_at < start]
+    return usage.monthly_review(
+        start.strftime("%Y-%m"), month, prev, settings.ai_monthly_budget_usd
+    )
 
 
 def _reduction(spent: float, settings: Settings) -> dict[str, Any]:
@@ -93,3 +110,17 @@ def budget_alerts(repo: Repository, settings: Settings, now: datetime) -> list[A
     reduced = bool(_reduction(state.spent_usd, settings)["attiva"])
     return [ai_budget_alert(start.strftime("%Y-%m"), state.spent_usd, state.budget_usd,
                             state.projected_usd, reduced)]  # fmt: skip
+
+
+def month_review_alerts(repo: Repository, settings: Settings, now: datetime) -> list[Alert]:
+    """Nei primi giorni del mese, il bilancio del mese chiuso su Telegram (una volta)."""
+    if now.astimezone(ROME).day > REVIEW_DAYS:
+        return []
+    raw = repo.ai_usage_rows(_month_start(now, 2))
+    rows = [usage.UsageRow.model_validate(r) for r in raw]
+    rev = last_review(rows, settings, now)
+    if rev.calls == 0:
+        return []
+    top = [(ln.label, ln.cost_usd) for ln in rev.lines[:3]]
+    return [ai_month_alert(rev.month, rev.total_usd, rev.budget_usd, rev.prev_total_usd,
+                           rev.calls, top, rev.advice)]  # fmt: skip

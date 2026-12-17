@@ -7,7 +7,7 @@ from decimal import Decimal
 
 import pytest
 
-from iip.analysis.ai_usage import budget_alerts, usage_view
+from iip.analysis.ai_usage import budget_alerts, month_review_alerts, usage_view
 from iip.config import Settings
 from iip.db.repository import Repository
 from iip.db.schema import AiCommentRow
@@ -77,3 +77,21 @@ def test_usage_view_and_budget_alert(repo: Repository) -> None:
     assert usage_view(repo, off, NOW)["riduzione"]["attiva"] is False
     roomy = settings.model_copy(update={"ai_monthly_budget_usd": 50.0})
     assert budget_alerts(repo, roomy, NOW) == []
+
+
+def test_month_review_alert(repo: Repository) -> None:
+    _comment(repo, datetime(2026, 11, 10, tzinfo=UTC), "commento", "claude-sonnet-5-5",
+             "blocco", "3.00")  # fmt: skip
+    _comment(repo, datetime(2026, 10, 10, tzinfo=UTC), "commento", "claude-sonnet-5-5",
+             "blocco", "2.00")  # fmt: skip
+    settings = Settings(database_url="postgresql://x", ai_monthly_budget_usd=16.0)
+    early = datetime(2026, 12, 2, 9, tzinfo=UTC)
+    (a,) = month_review_alerts(repo, settings, early)
+    assert a.key == "consumo_ai_mese:2026-11" and a.kind == "consumo_ai_mese"
+    assert "3.00 $" in a.text and "mese prima 2.00 $" in a.text
+    assert month_review_alerts(repo, settings, datetime(2026, 12, 15, tzinfo=UTC)) == []
+    view = usage_view(repo, settings, early, months=1)
+    assert view["mese_scorso"]["month"] == "2026-11"
+    assert view["mese_scorso"]["total_usd"] == pytest.approx(3.0)
+    assert view["mese_scorso"]["prev_total_usd"] == pytest.approx(2.0)
+    assert view["per_mese"] == []  # solo il mese in corso, vuoto

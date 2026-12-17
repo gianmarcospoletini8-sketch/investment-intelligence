@@ -62,6 +62,8 @@ class AlertKind(StrEnum):
     THESIS = "tesi_rotta"
     # Consumo AI (ADR 0056)
     AI_BUDGET = "consumo_ai"
+    # Bilancio mensile costo contro uso (ADR 0058)
+    AI_MONTH = "consumo_ai_mese"
 
 
 KIND_ORDER = {k: i for i, k in enumerate(AlertKind)}
@@ -366,6 +368,29 @@ def ai_budget_alert(
     )
 
 
+def ai_month_alert(
+    month: str, total: float, budget: float, prev_total: float, calls: int,
+    top: list[tuple[str, float]], advice: list[str],
+) -> Alert:  # fmt: skip
+    """Bilancio del mese chiuso per l'API di Claude (ADR 0058). Una volta al mese."""
+    key = f"consumo_ai_mese:{month}"
+    share = f" ({total / budget:.0%} del limite)" if budget > 0 else ""
+    parts = [f"{month}: spesi {total:.2f} $ su {budget:.2f} ${share}, {calls} chiamate; "
+             f"mese prima {prev_total:.2f} $."]  # fmt: skip
+    if top:
+        parts.append("Voci: " + ", ".join(f"{label} {cost:.2f} $" for label, cost in top) + ".")
+    parts += advice[:3]
+    parts.append("Dettagli nella pagina Consumo AI.")
+    return Alert(
+        kind=AlertKind.AI_MONTH,
+        instrument="AI",
+        key=key,
+        ref=key,
+        text=" ".join(parts),
+        data={"mese": month, "speso": total, "limite": budget, "consigli": advice},
+    )
+
+
 def select_new(
     alerts: Iterable[Alert],
     sent_refs: set[str],
@@ -405,6 +430,7 @@ TITLES = {
     AlertKind.CRASH: "Il tuo piano per i crolli",
     AlertKind.THESIS: "Tesi rotte",
     AlertKind.AI_BUDGET: "Consumo AI",
+    AlertKind.AI_MONTH: "Bilancio mensile di Claude",
 }
 
 
