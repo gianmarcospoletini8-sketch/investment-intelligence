@@ -62,3 +62,4 @@
 | 0059 | [Controllo di qualita' prima di cambiare modello o formato](0059-controllo-qualita-modelli.md) | accettata |
 | 0060 | [Periodo di riflessione per gli acquisti fuori piano](0060-periodo-di-riflessione.md) | accettata |
 | 0061 | [Liquidita' del titolo](0061-liquidita-del-titolo.md) | accettata |
+| 0062 | [Sensibilita' a tassi, petrolio e dollaro](0062-sensibilita-tassi-petrolio-dollaro.md) | accettata |
