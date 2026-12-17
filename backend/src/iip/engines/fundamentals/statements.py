@@ -265,6 +265,12 @@ def _add_derived(v: dict[Item, LineValue], currency: str) -> None:
         v[Item.FREE_CASH_FLOW] = _derive(
             Item.FREE_CASH_FLOW, [ocf, capex], ocf.value - capex.value, currency
         )
+    fcf, sbc = g(Item.FREE_CASH_FLOW), g(Item.SHARE_BASED_COMP)
+    if fcf and sbc:
+        v[Item.FCF_AFTER_SBC] = _derive(
+            Item.FCF_AFTER_SBC, [fcf, sbc], fcf.value - sbc.value, currency,
+            "stock option e azioni ai dipendenti trattate come costo in denaro (ADR 0066)",
+        )  # fmt: skip
     debt_parts = [x for x in (g(Item.DEBT_CURRENT), g(Item.DEBT_NONCURRENT)) if x]
     if debt_parts:
         note = None

@@ -95,6 +95,8 @@ FIELDS: dict[str, FieldDef] = {
                  "utile netto degli ultimi 12 mesi / capitalizzazione"),
         FieldDef("rendimento_fcf", Kind.PERCENT, Group.VALUATION,
                  "flusso di cassa libero dell'ultimo esercizio / capitalizzazione"),
+        FieldDef("rendimento_fcf_netto_sbc", Kind.PERCENT, Group.VALUATION,
+                 "(flusso di cassa libero - stock option ai dipendenti) / capitalizzazione"),
         FieldDef("sconto_dcf", Kind.PERCENT, Group.VALUATION,
                  "valore DCF base dell'ultima valutazione salvata / prezzo - 1"),
         FieldDef("rendimento_utili_vs_storia", Kind.PERCENT, Group.VALUATION,
