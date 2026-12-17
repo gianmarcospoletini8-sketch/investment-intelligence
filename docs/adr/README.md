@@ -46,5 +46,6 @@
 | 0042 | [Imposte italiane e bollo nella simulazione della taratura](0042-imposte-nella-simulazione.md) | accettata |
 | 0043 | [Contatore delle prove, Sharpe sgonfiato e prova su dati mai visti](0043-contatore-delle-prove.md) | accettata |
 | 0044 | [Distribuzione dei risultati possibili nella taratura](0044-distribuzione-dei-risultati.md) | accettata |
+| 0045 | [Equivalenti europei degli ETF americani](0045-equivalenti-ucits.md) | accettata |
 | 0051 | [Stime degli analisti da Yahoo come "stima di terzi"](0051-stime-analisti.md) | accettata |
 | 0052 | [Notizie nella pagina del titolo, movimenti anomali e risultati in arrivo](0052-notizie-nella-pagina-e-avvisi.md) | accettata, passo N.4 |

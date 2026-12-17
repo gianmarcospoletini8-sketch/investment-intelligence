@@ -37,6 +37,7 @@ from iip.analysis import (
     regimes,
     reports,
     tax,
+    ucits,
     weekly_report,
 )
 from iip.analysis import estimates as estimates_report
@@ -1353,6 +1354,19 @@ def goals_simulate(body: GoalRequest, session: SessionDep, wl: WatchlistDep) -> 
         raise HTTPException(404, str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+
+
+# --- equivalenti europei degli ETF americani (ADR 0045) ---------------------------------
+
+
+@app.get("/api/v1/ucits")
+def ucits_equivalents(
+    session: SessionDep, settings: SettingsDep, wl: WatchlistDep
+) -> dict[str, Any]:
+    """Per ogni ETF americano dei test l'equivalente acquistabile in Italia e la differenza
+    storica di rendimento in euro."""
+    folder = Path(settings.watchlist_path).parent
+    return ucits.equivalents(Repository(session), wl, folder, now())
 
 
 # --- regimi di mercato (ADR 0041) ---------------------------------------------------------

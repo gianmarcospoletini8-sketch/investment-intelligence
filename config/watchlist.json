@@ -703,6 +703,72 @@
       },
       "country": "Oro",
       "riferimento": true
+    },
+    {
+      "id": "SXR8",
+      "currency": "EUR",
+      "sources": {
+        "yfinance": "SXR8.DE"
+      },
+      "country": "US",
+      "riferimento": true,
+      "isin": "IE00B5BMR087",
+      "fiscale": "etf_armonizzato"
+    },
+    {
+      "id": "SXRV",
+      "currency": "EUR",
+      "sources": {
+        "yfinance": "SXRV.DE"
+      },
+      "country": "US",
+      "riferimento": true,
+      "isin": "IE00B53SZB19",
+      "fiscale": "etf_armonizzato"
+    },
+    {
+      "id": "XMME",
+      "currency": "EUR",
+      "sources": {
+        "yfinance": "XMME.DE"
+      },
+      "country": "Emergenti",
+      "riferimento": true,
+      "isin": "IE00BTJRMP35",
+      "fiscale": "etf_armonizzato"
+    },
+    {
+      "id": "ZPRR",
+      "currency": "EUR",
+      "sources": {
+        "yfinance": "ZPRR.DE"
+      },
+      "country": "US",
+      "riferimento": true,
+      "isin": "IE00BJ38QD84",
+      "fiscale": "etf_armonizzato"
+    },
+    {
+      "id": "SXRM",
+      "currency": "USD",
+      "sources": {
+        "yfinance": "CBU0.L"
+      },
+      "country": "US",
+      "riferimento": true,
+      "isin": "IE00B3VWN518",
+      "fiscale": "etf_armonizzato"
+    },
+    {
+      "id": "PPFB",
+      "currency": "EUR",
+      "sources": {
+        "yfinance": "PPFB.DE"
+      },
+      "country": "Oro",
+      "riferimento": true,
+      "isin": "IE00B4ND3602",
+      "fiscale": "etc_etn"
     }
   ],
   "fred_series": [
