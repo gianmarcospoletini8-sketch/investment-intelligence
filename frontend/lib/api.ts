@@ -2299,6 +2299,30 @@ export interface RegimeStats {
   t: number | null;
 }
 
+/** Salute del mercato: partecipazione dei titoli dell'S&P 500 (ADR 0075). */
+export interface MarketBreadth {
+  stato: "ampia" | "media" | "stretta" | "non_valutabile";
+  motivo?: string;
+  nota: string;
+  regole?: string;
+  giorno?: string;
+  titoli?: number;
+  sopra_200?: number;
+  massimi_52s?: number;
+  minimi_52s?: number;
+  media_10g_massimi_meno_minimi?: number;
+  percentile_storico?: number | null;
+  storia_dal?: string | null;
+  indice_dal_massimo?: number | null;
+  divergenza?: boolean;
+  sp500_12m?: number | null;
+  pesi_uguali_12m?: number | null;
+  concentrazione?: number | null;
+  trainato_da_pochi?: boolean;
+  storico?: { giorno: string; sopra_200: number; massimi: number; minimi: number }[];
+  calcolata_il?: string | null;
+}
+
 export interface Regimes {
   attuale: RegimeMonth | null;
   storico: RegimeMonth[];
@@ -2456,6 +2480,7 @@ export const api = {
     }),
   weeklyReports: () => call<WeeklyReports>("/weekly-reports"),
   regimes: () => call<Regimes>("/regimes"),
+  marketBreadth: () => call<MarketBreadth>("/market-breadth"),
   crashPlan: () => call<CrashPlanView>("/crash-plan"),
   saveCrashPlan: (plan: CrashPlan) => call<CrashPlan>("/crash-plan", { method: "PUT", body: JSON.stringify(plan) }),
   ucits: () => call<UcitsResult>("/ucits"),

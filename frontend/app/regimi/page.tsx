@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import BreadthCard from "@/components/BreadthCard";
 import Chart, { AXIS, SERIES_1 } from "@/components/Plot";
 import { ErrorNote, Tile, useLoad } from "@/components/bits";
 import { api, type CrashPlanView, type RegimeMonth, type Regimes } from "@/lib/api";
@@ -163,6 +164,10 @@ export default function RegimiPage() {
           <div className="card">
             <h2>Adesso {data.attuale ? `(${data.attuale.month})` : ""}</h2>
             {data.attuale ? <Current r={data.attuale} /> : <p className="muted">Nessuna fase calcolabile.</p>}
+          </div>
+          <div className="card">
+            <h2>Salute del mercato</h2>
+            <BreadthCard />
           </div>
           <div className="card">
             <h2>Rendimento del mese successivo, per fase</h2>

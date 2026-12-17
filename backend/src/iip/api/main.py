@@ -26,6 +26,7 @@ from iip.ai.llm import AnthropicStructured, StructuredClient
 from iip.analysis import (
     ai_usage,
     alerts,
+    breadth,
     calibration,
     crash_plan,
     decision,
@@ -1645,6 +1646,12 @@ def crash_plan_save(
 def market_regimes(session: SessionDep, wl: WatchlistDep) -> dict[str, Any]:
     """Fase di mercato attuale e storica (ciclo, tensione, valutazione) e rendimenti per fase."""
     return regimes.regimes(Repository(session), wl, now())
+
+
+@app.get("/api/v1/market-breadth")
+def market_breadth(session: SessionDep) -> dict[str, Any]:
+    """Salute del mercato: partecipazione dei titoli dell'S&P 500 (ADR 0075), ultimo calcolo."""
+    return breadth.view(Repository(session))
 
 
 # --- fiscalita' italiana (ADR 0039) -------------------------------------------------------
