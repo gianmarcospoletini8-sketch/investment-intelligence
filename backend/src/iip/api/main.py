@@ -26,6 +26,7 @@ from iip.ai.llm import AnthropicStructured, StructuredClient
 from iip.analysis import (
     alerts,
     calibration,
+    crash_plan,
     decision,
     dividends,
     goals,
@@ -1377,6 +1378,30 @@ def ucits_equivalents(
 def dividends_net(session: SessionDep, settings: SettingsDep, wl: WatchlistDep) -> dict[str, Any]:
     """Rendimento da dividendi lordo e netto (ritenute estere e 26% italiano)."""
     return dividends.dividend_table(Repository(session), wl, settings, now())
+
+
+# --- piano per i crolli (ADR 0050) --------------------------------------------------------
+
+
+@app.get("/api/v1/crash-plan")
+def crash_plan_view(session: SessionDep, settings: SettingsDep, wl: WatchlistDep) -> dict[str, Any]:
+    """Il piano scritto per i crolli, il calo attuale dell'indice e le soglie superate."""
+    return crash_plan.plan_view(Repository(session), wl, Path(settings.watchlist_path), now())
+
+
+@app.put("/api/v1/crash-plan")
+def crash_plan_save(
+    body: crash_plan.CrashPlan, settings: SettingsDep, wl: WatchlistDep
+) -> dict[str, Any]:
+    """Salva il piano (sostituisce il precedente); l'avviso su Telegram ripetera' il testo."""
+    if wl.instrument(body.index) is None:
+        raise HTTPException(422, f"{body.index} non e' nella watchlist")
+    plan = body.model_copy(update={"written_at": now()})
+    try:
+        crash_plan.save_plan(Path(settings.watchlist_path), plan)
+    except OSError as exc:
+        raise HTTPException(503, "non riesco a scrivere la cartella config") from exc
+    return plan.model_dump(mode="json")
 
 
 # --- regimi di mercato (ADR 0041) ---------------------------------------------------------
