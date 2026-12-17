@@ -1052,7 +1052,25 @@ export interface Journal {
   da_rivedere: { id: number; titolo: string; mesi: number }[];
   benchmark_pesi: Record<string, number>;
   metriche_tesi: ThesisMetrics;
+  in_attesa?: JournalWait[];
   avvertenza: string;
+}
+
+// --- periodo di riflessione (ADR 0060) ---
+export interface JournalWait {
+  id: number;
+  titolo: string;
+  creata: string;
+  prezzo: number | null;
+  valuta: string | null;
+  tesi: string;
+  motivi: string[];
+  ordine_simulato_eur: number | null;
+  esito: "aperta" | "confermata" | "annullata";
+  decisione: number | null;
+  pronto_dal: string;
+  pronto: boolean;
+  ore_mancanti: number;
 }
 
 // --- errori ricorrenti dal diario (ADR 0054) ---
@@ -2070,7 +2088,17 @@ export const api = {
   aiUsage: () => call<AiUsage>("/ai/usage"),
   journalPatterns: () => call<JournalPatterns>("/journal/patterns"),
   journalAdd: (body: JournalRequest) =>
-    call<{ id: number; ordine_simulato: number | null }>("/journal", { method: "POST", body: JSON.stringify(body) }),
+    call<{
+      id: number;
+      ordine_simulato: number | null;
+      in_attesa?: boolean;
+      motivi?: string[];
+      pronto_dal?: string;
+    }>("/journal", { method: "POST", body: JSON.stringify(body) }),
+  journalWaitConfirm: (id: number) =>
+    call<{ id: number; ordine_simulato: number | null }>(`/journal/waits/${id}/confirm`, { method: "POST" }),
+  journalWaitCancel: (id: number, nota: string) =>
+    call<{ id: number }>(`/journal/waits/${id}/cancel`, { method: "POST", body: JSON.stringify({ nota }) }),
   journalReview: (id: number, mesi: number, nota: string) =>
     call<{ id: number }>(`/journal/${id}/review`, { method: "POST", body: JSON.stringify({ mesi, nota }) }),
   journalCorrection: (

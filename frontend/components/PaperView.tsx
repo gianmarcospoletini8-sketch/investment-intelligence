@@ -264,13 +264,15 @@ export function JournalForm({
   const [simulato, setSimulato] = useState("");
   const [vendiSim, setVendiSim] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [held, setHeld] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const send = async () => {
     setBusy(true);
     setError(null);
+    setHeld(null);
     try {
-      await api.journalAdd({
+      const out = await api.journalAdd({
         titolo,
         azione,
         tesi,
@@ -281,6 +283,13 @@ export function JournalForm({
         vendi_simulato: azione === "vendo" && vendiSim,
         condizioni: metrics && rows.length ? conditionsFromRows(rows, metrics) : null,
       });
+      if (out.in_attesa) {
+        setHeld(
+          `Acquisto fuori piano (${(out.motivi ?? []).join("; ")}): resta in attesa fino a ${new Date(
+            out.pronto_dal ?? "",
+          ).toLocaleString("it-IT")}, poi potrai confermarlo o lasciarlo perdere.`,
+        );
+      }
       setRows([]);
       setTesi("");
       setUscita("");
@@ -351,6 +360,7 @@ export function JournalForm({
       <button onClick={send} disabled={busy}>
         Registra la decisione
       </button>
+      {held ? <div className="notice">{held}</div> : null}
       <ErrorNote error={error} />
     </div>
   );

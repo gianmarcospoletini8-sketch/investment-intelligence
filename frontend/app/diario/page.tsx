@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { JournalPatternsView } from "@/components/JournalPatterns";
+import { JournalWaits } from "@/components/JournalWaits";
 import { JournalForm, JournalList } from "@/components/PaperView";
 import { ErrorNote, useLoad } from "@/components/bits";
 import { api } from "@/lib/api";
@@ -18,6 +19,8 @@ export default function Diario() {
     setFrom({ titolo: q.get("titolo") ?? undefined, checklist: Number.isFinite(c) && c > 0 ? c : undefined });
   }, []);
   const due = j.data?.da_rivedere ?? [];
+  const waits = j.data?.in_attesa ?? [];
+  const ready = waits.filter((w) => w.esito === "aperta" && w.pronto);
   const broken = (j.data?.decisioni ?? []).filter((d) => (d.condizioni ?? []).some((c) => c.status === "rotta"));
   return (
     <>
@@ -38,6 +41,12 @@ export default function Diario() {
           scritto non regge piu&apos;: rileggi la decisione.
         </div>
       ) : null}
+      {ready.length ? (
+        <div className="notice">
+          <strong>Periodo di riflessione finito:</strong> {ready.map((w) => w.titolo).join(", ")}. Conferma
+          l&apos;acquisto o lascialo perdere qui sotto.
+        </div>
+      ) : null}
       <div className="card">
         <h2>Nuova decisione</h2>
         {ids.length && from ? (
@@ -49,6 +58,14 @@ export default function Diario() {
             onDone={j.reload}
           />
         ) : null}
+      </div>
+      <div className="card">
+        <h2>Acquisti in riflessione</h2>
+        <p className="small muted">
+          Un &quot;compro&quot; quando la scheda non dice di comprare resta in attesa per 48 ore prima di diventare una
+          decisione (e un acquisto simulato). Serve a non comprare d&apos;impulso.
+        </p>
+        <JournalWaits waits={waits} onChange={j.reload} />
       </div>
       <div className="card">
         <h2>Errori ricorrenti</h2>

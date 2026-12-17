@@ -954,14 +954,39 @@ class JournalRequest(BaseModel):
 
 
 @app.post("/api/v1/journal")
-def journal_add(req: JournalRequest, session: SessionDep, wl: WatchlistDep) -> dict[str, Any]:
+def journal_add(
+    req: JournalRequest, session: SessionDep, wl: WatchlistDep, settings: SettingsDep
+) -> dict[str, Any]:
     try:
         return paper.add_decision(
             Repository(session), wl, req.titolo, req.azione, now, req.tesi, req.uscita,
             req.nota, req.checklist_id, req.ordine_simulato_eur, req.vendi_simulato,
-            req.condizioni,
+            req.condizioni, settings.cooling_off_hours,
         )  # fmt: skip
     except (ValueError, ValidationError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.post("/api/v1/journal/waits/{wait_id}/confirm")
+def journal_wait_confirm(wait_id: int, session: SessionDep, wl: WatchlistDep) -> dict[str, Any]:
+    """Finito il periodo di riflessione, l'acquisto fuori piano diventa decisione (ADR 0060)."""
+    try:
+        return paper.confirm_wait(Repository(session), wl, wait_id, now)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+class CancelWaitRequest(BaseModel):
+    nota: str = ""
+
+
+@app.post("/api/v1/journal/waits/{wait_id}/cancel")
+def journal_wait_cancel(
+    wait_id: int, req: CancelWaitRequest, session: SessionDep
+) -> dict[str, Any]:
+    try:
+        return {"id": paper.cancel_wait(Repository(session), wait_id, now, req.nota)}
+    except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
 
 

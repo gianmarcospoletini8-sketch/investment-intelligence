@@ -66,6 +66,9 @@ class Settings(BaseSettings):
     decision_max_sector: float = 0.30
     # Portafoglio simulato in avanti (ADR 0028): capitale iniziale e benchmark in euro.
     paper_capital_eur: float = 10_000.0
+    # Periodo di riflessione (ADR 0060): un "compro" fuori piano nel diario resta in attesa
+    # per queste ore prima di poter diventare decisione. 0 lo spegne.
+    cooling_off_hours: int = 48
     paper_benchmark: dict[str, float] = Field(default_factory=lambda: {"SPY": 0.6, "EXSA": 0.4})
     # Avviso se il VaR giornaliero 97,5% del portafoglio simulato supera questa quota.
     alert_var_threshold: float = 0.02
