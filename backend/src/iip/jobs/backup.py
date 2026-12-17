@@ -171,3 +171,82 @@ def copy_backup(path: Path, copy_dir: Path) -> Path:
         raise BackupError("copia del backup incompleta")
     os.replace(tmp, out)
     return out
+
+
+# --- prova di ripristino (ADR 0093) ---------------------------------------------------------
+
+RESTORE_DB = "iip_prova_ripristino"
+# tabelle contate dopo il ripristino: devono esserci e avere al massimo le righe di oggi
+CHECK_TABLES = ("price_bar", "fact", "calc_run", "decision_snapshot", "journal_entry",
+                "paper_order", "ai_comment", "alert_log")  # fmt: skip
+
+
+def latest_backup(target_dir: Path) -> Path | None:
+    files = sorted(target_dir.glob(f"{PREFIX}*{SUFFIX}"))
+    return files[-1] if files else None
+
+
+def _with_db(url: str, name: str) -> str:
+    base, _, _ = url.rpartition("/")
+    return f"{base}/{name}"
+
+
+def _counts(url: str, tables: Sequence[str]) -> dict[str, int]:
+    from sqlalchemy import create_engine, text
+
+    eng = create_engine(url)
+    try:
+        with eng.connect() as c:
+            out = {}
+            for t in tables:
+                exists = c.execute(text("SELECT to_regclass(:t)"), {"t": t}).scalar()
+                out[t] = (
+                    -1
+                    if exists is None
+                    else int(
+                        c.execute(text(f"SELECT count(*) FROM {t}")).scalar_one()  # noqa: S608
+                    )
+                )
+            return out
+    finally:
+        eng.dispose()
+
+
+def _admin(url: str, sql: str) -> None:
+    from sqlalchemy import create_engine, text
+
+    eng = create_engine(_with_db(url, "postgres"), isolation_level="AUTOCOMMIT")
+    try:
+        with eng.connect() as c:
+            c.execute(text(sql))
+    finally:
+        eng.dispose()
+
+
+def restore_check(
+    path: Path, database_url: str, passphrase_file: Path, pg_bin_dir: str = ""
+) -> dict[str, object]:
+    """Ripristina ``path`` in un database di prova, conta le righe delle tabelle principali,
+    le confronta con il database vero e cancella il database di prova. Solleva BackupError
+    se il ripristino fallisce o se mancano dati."""
+    live = _counts(database_url, CHECK_TABLES)
+    test_url = _with_db(database_url, RESTORE_DB)
+    _admin(database_url, f'DROP DATABASE IF EXISTS "{RESTORE_DB}"')
+    _admin(database_url, f'CREATE DATABASE "{RESTORE_DB}"')
+    try:
+        restore_backup(path, test_url, passphrase_file, pg_bin_dir)
+        restored = _counts(test_url, CHECK_TABLES)
+    finally:
+        _admin(database_url, f'DROP DATABASE IF EXISTS "{RESTORE_DB}"')
+    problems = [
+        f"{t}: tabella assente nel backup" for t, n in restored.items() if n < 0 <= live[t]
+    ] + [
+        f"{t}: {restored[t]} righe nel backup contro {live[t]} oggi"
+        for t in CHECK_TABLES
+        if restored[t] > live[t] >= 0
+    ]
+    if live["price_bar"] > 0 and restored["price_bar"] <= 0:
+        problems.append("price_bar: nessun prezzo nel backup")
+    if problems:
+        raise BackupError("prova di ripristino non superata: " + "; ".join(problems))
+    return {"file": path.name, "righe": restored, "righe_oggi": live}

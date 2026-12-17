@@ -75,6 +75,10 @@ Now = Callable[[], datetime]
 SessionFactory = Callable[[], Session]
 
 
+RESTORE_MODEL = "prova_ripristino"
+RESTORE_EVERY_DAYS = 28
+
+
 def utcnow() -> datetime:
     return datetime.now(UTC)
 
@@ -853,6 +857,29 @@ def build_jobs(
             return out
 
         jobs.append(JobSpec("backup", Mode.LATEST, backup_job, weekdays_only=False))
+
+        # Prova di ripristino (ADR 0093): una volta al mese l'ultimo backup viene ripristinato
+        # in un database di prova e contato; se non riesce il job fallisce e il controllo di
+        # salute lo segnala su Telegram.
+        def restore_test_job(day: date) -> dict[str, Any]:
+            with session_factory() as s, s.begin():
+                last = Repository(s).calc_runs(limit=1, model_name=RESTORE_MODEL)
+            when = (last[0].finished_at or last[0].started_at) if last else None
+            if when is not None and (now() - when).days < RESTORE_EVERY_DAYS:
+                return {"saltata": f"ultima prova il {when:%Y-%m-%d}"}
+            path = backup.latest_backup(Path(settings.backup_dir))
+            if path is None:
+                raise backup.BackupError("nessun backup da provare")
+            started = now()
+            out = backup.restore_check(path, settings.database_url, passphrase, settings.pg_bin_dir)
+            with session_factory() as s, s.begin():
+                Repository(s).save_calc_run(
+                    RESTORE_MODEL, "1.0", {"tabelle": list(backup.CHECK_TABLES)},
+                    {"file": path.name}, out, started, now(),
+                )  # fmt: skip
+            return out
+
+        jobs.append(JobSpec("restore_test", Mode.LATEST, restore_test_job, weekdays_only=False))
     else:
         disabled.append(f"backup: file della passphrase {passphrase} assente")
     return jobs, disabled
