@@ -55,3 +55,23 @@ class SourceClient:
                 raise ProviderError(f"{self.source_id}: HTTP {resp.status_code} per {url}")
             return resp
         raise ProviderError(f"{self.source_id}: richiesta fallita ({last})")
+
+    def post_json(self, url: str, body: Any) -> httpx.Response:
+        """POST con corpo JSON, stessi limiti e tentativi di ``get``."""
+        last: Exception | None = None
+        for attempt in range(self._retries + 1):
+            if attempt:
+                self._sleep(2.0**attempt)
+            self._limiter.acquire()
+            try:
+                resp = self._client.post(url, json=body, headers=self._headers)
+            except httpx.HTTPError as exc:
+                last = exc
+                continue
+            if resp.status_code in RETRY_STATUS:
+                last = ProviderError(f"{self.source_id}: HTTP {resp.status_code}")
+                continue
+            if resp.status_code >= 400:
+                raise ProviderError(f"{self.source_id}: HTTP {resp.status_code} per {url}")
+            return resp
+        raise ProviderError(f"{self.source_id}: richiesta fallita ({last})")

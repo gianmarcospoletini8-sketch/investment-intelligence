@@ -1,0 +1,12 @@
+{
+  "_nota": "Grandi gestori da copiare (ADR 0091): moduli 13F-HR depositati alla SEC. CIK verificati il 2026-12-17 dagli indici dei depositi su sec.gov. Scelti perche' famosi oggi: e' una scelta col senno di poi (vedi l'ADR).",
+  "verificato": "2026-12-17",
+  "gestori": [
+    {"cik": "1067983", "nome": "Berkshire Hathaway", "persona": "Warren Buffett", "stile": "valore, qualita'"},
+    {"cik": "1336528", "nome": "Pershing Square Capital Management", "persona": "Bill Ackman", "stile": "concentrato, attivista"},
+    {"cik": "1061768", "nome": "Baupost Group", "persona": "Seth Klarman", "stile": "valore profondo"},
+    {"cik": "1709323", "nome": "Himalaya Capital Management", "persona": "Li Lu", "stile": "valore, concentrato"},
+    {"cik": "1112520", "nome": "Akre Capital Management", "persona": "Chuck Akre", "stile": "qualita', lungo termine"},
+    {"cik": "1569205", "nome": "Fundsmith", "persona": "Terry Smith", "stile": "qualita', lungo termine"}
+  ]
+}

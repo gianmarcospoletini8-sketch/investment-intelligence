@@ -41,6 +41,7 @@ STRATEGY_NAMES = {
     "qualita_momentum": "Qualita' + momentum",
     "rotazione_etf": "Rotazione fra gli ETF",
     "multifattore": "Multifattore: qualita' + valore + momentum",
+    "maestri": "Copia i maestri: idee migliori dei grandi gestori (13F)",
 }
 DISCLAIMER = (
     "Le modalita' applicano regole fissate in anticipo e provate sul passato: non promettono "

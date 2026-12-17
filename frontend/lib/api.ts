@@ -2582,6 +2582,26 @@ export interface ArenaResult {
   avvertenza: string;
 }
 
+// --- copia i maestri (ADR 0091) ---
+
+export interface MastersOverview {
+  dati: boolean;
+  nota?: string;
+  lista?: { ticker: string; punteggio: number; gestori: string[] }[];
+  gestori?: {
+    cik: string;
+    nome: string;
+    persona: string | null;
+    ultimo_deposito: string | null;
+    trimestre: string | null;
+    posizioni: { nome: string; ticker: string | null; peso: number; con_prezzi: boolean }[];
+    errore: string | null;
+  }[];
+  cusip?: { totali: number; con_ticker: number };
+  prezzi?: { ok: number; senza_prezzi: string[] };
+  avvertenza: string;
+}
+
 export const api = {
   watchlist: () => call<WatchItem[]>("/watchlist"),
   scenarioAsk: (testo: string) =>
@@ -2748,4 +2768,5 @@ export const api = {
     call<SavedModes>("/modes/profile", { method: "PUT", body: JSON.stringify(s) }),
   modesPlan: () => call<ModePlan>("/modes/plan"),
   arena: (anni?: number) => call<ArenaResult>(`/arena${q({ anni })}`),
+  masters: () => call<MastersOverview>("/masters"),
 };

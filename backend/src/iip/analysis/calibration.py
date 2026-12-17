@@ -23,6 +23,8 @@ from pathlib import Path
 from typing import Any
 
 from iip.analysis.decision import run_decisions
+from iip.analysis.masters import filings_for_strategy, with_masters
+from iip.analysis.masters import load_data as load_masters
 from iip.analysis.quant import RATE_MAX_LAG_DAYS
 from iip.analysis.screener import default_universe
 from iip.analysis.series import load_series
@@ -66,7 +68,9 @@ from iip.engines.decision.strategies import (
     STRATEGY_LABELS,
     STRATEGY_VERSION,
     Factors,
+    MasterFilings,
     Weights,
+    copy_masters,
     core_satellite,
     etf_rotation,
     from_start,
@@ -482,6 +486,7 @@ def build_strategies(
     today: date,
     years: int,
     etfs: list[str],
+    masters: MasterFilings | None = None,
 ) -> dict[str, Weights]:
     """Pesi delle strategie alternative (ADR 0033) sulle date simulate. L'andamento si misura
     anche nei 12 mesi prima del periodo; i titoli sono solo quelli del campione che a ogni
@@ -507,7 +512,11 @@ def build_strategies(
     qmom = from_start(stock_momentum(ext, members, grid, quality), sim)
     rot = from_start(etf_rotation(ext, grid, etfs), sim)
     multi = from_start(multifactor(ext, members, grid, factors), sim)
-    return {
+    extra: dict[str, Weights] = {}
+    if masters:  # copia i maestri (ADR 0091)
+        cm = from_start(copy_masters(ext, masters, grid), sim)
+        extra = {"maestri": cm, "nucleo_maestri": core_satellite(cm)}
+    return extra | {
         "momentum": mom,
         "qualita_momentum": qmom,
         "rotazione_etf": rot,
@@ -546,11 +555,17 @@ def run_calibration(
         wl_all = extended_watchlist(wl, hplan, etf_list)
         etf_names |= {e.id: e.nome for e in etf_list if e.id in hplan.etfs}
         ended = {st.id for st in hplan.stocks if st.listed is False}
+    masters_data = load_masters(repo) if historical is not None else None
+    if masters_data is not None:
+        wl_all = with_masters(wl_all, masters_data)
     ids = default_universe(wl_all)
     references = REFERENCES if references is None else references
     span = years + 1
     series = {iid: _levels_ccy(repo, wl_all, iid, today, span) for iid in ids}
-    for bk in [*references, *etf_names]:
+    master_ids = (
+        [t for t, st in masters_data.price_status.items() if st == "ok"] if masters_data else []
+    )
+    for bk in [*references, *etf_names, *master_ids]:
         if bk not in series:
             series[bk] = _levels_ccy(repo, wl_all, bk, today, span)
     levels = {iid: series[iid][0] for iid in ids}
@@ -623,7 +638,15 @@ def run_calibration(
     cash_rate = _cash_rate(repo, month_dates, today)
     first_ids = sorted({o.instrument for o in obs if o.as_of == month_dates[0]})
     strategies = (
-        build_strategies(historical[0], series, obs, today.date(), years, list(etf_names))
+        build_strategies(
+            historical[0],
+            series,
+            obs,
+            today.date(),
+            years,
+            list(etf_names),
+            filings_for_strategy(masters_data) if masters_data is not None else None,
+        )
         if historical is not None
         else None
     )
