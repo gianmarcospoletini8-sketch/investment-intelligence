@@ -15,6 +15,7 @@ LABELS = {
     "prova": "Prova alla cieca",
     "report": "Report settimanale",
     "rischi": "Rischi nuovi del 10-K",
+    "movimento": "Perche' si e' mosso",
 }
 RULES = {
     "numero_non_corrispondente": "numero assente dai dati citati",

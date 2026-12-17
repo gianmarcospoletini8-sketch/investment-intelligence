@@ -2433,6 +2433,39 @@ export interface AiNumberCheck {
   esempi: { quando: string; tipo: string; titolo: string; dove: string; regola: string; dettaglio: string }[];
 }
 
+export interface MovePeriod {
+  giorni: number;
+  dal: string;
+  movimento: number;
+  mercato: number;
+  settore: number | null;
+  titolo: number;
+  z_titolo: number | null;
+  insolito: boolean;
+  causa_principale: "mercato" | "settore" | "titolo";
+}
+
+/** Perche' si e' mosso un titolo (ADR 0082). */
+export interface WhyMoved {
+  stato: "ok" | "non_valutabile";
+  motivo?: string;
+  nota: string;
+  giorno?: string;
+  mercato: string;
+  settore: string | null;
+  beta_mercato?: number;
+  beta_settore?: number | null;
+  periodi?: MovePeriod[];
+  notizie: { giorno: string; titolo: string }[];
+}
+
+export interface WhyMovedText {
+  testo: string | null;
+  riusato: boolean;
+  costo_usd: number;
+  nota?: string | null;
+}
+
 export interface Regimes {
   attuale: RegimeMonth | null;
   storico: RegimeMonth[];
@@ -2648,6 +2681,13 @@ export const api = {
     call<RisksData>(`/instruments/${encodeURIComponent(id)}/risks${q({ as_of: asOf })}`),
   pay: (id: string, asOf?: string) =>
     call<PayData>(`/instruments/${encodeURIComponent(id)}/pay${q({ as_of: asOf })}`),
+  whyMoved: (id: string, asOf?: string) =>
+    call<WhyMoved>(`/instruments/${encodeURIComponent(id)}/why-moved${q({ as_of: asOf })}`),
+  whyMovedExplain: (id: string, giorni: number) =>
+    call<WhyMovedText>(`/instruments/${encodeURIComponent(id)}/why-moved/explain`, {
+      method: "POST",
+      body: JSON.stringify({ giorni }),
+    }),
   segments: (id: string, asOf?: string) =>
     call<SegmentsData>(`/instruments/${encodeURIComponent(id)}/segments${q({ as_of: asOf })}`),
   redFlags: (id: string, asOf?: string) =>

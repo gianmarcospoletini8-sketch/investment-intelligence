@@ -29,6 +29,7 @@ from iip.analysis.risks import ingest_risks
 from iip.analysis.risks import summarize as summarize_risks
 from iip.analysis.segments import ingest_segments
 from iip.analysis.weekly_report import deliver_weekly, prepare_weekly
+from iip.analysis.why_moved import SECTOR_ETF
 from iip.config import Settings
 from iip.core.provenance import Nature, Provenance
 from iip.dal import notify
@@ -423,19 +424,16 @@ def build_jobs(
 
     def universe_prices_job(repo: Repository, day: date) -> dict[str, Any]:
         plan = load_historical_plan(repo)
-        if plan is None:
-            return {"nota": "universo storico non scaricato"}
         have = {i.id for i in watchlist.instruments}
         items = [
             WatchedInstrument(id=s.id, currency="USD", sources={"yfinance": s.sources["yfinance"]})
-            for s in breadth_members(plan)
+            for s in (breadth_members(plan) if plan else [])
             if s.id not in have and "yfinance" in s.sources
         ]
-        if breadth.EQUAL_WEIGHT not in have:
-            items.append(
-                WatchedInstrument(id=breadth.EQUAL_WEIGHT, currency="USD",
-                                  sources={"yfinance": breadth.EQUAL_WEIGHT})
-            )  # fmt: skip
+        # ETF a pesi uguali (ADR 0075) ed ETF settoriali per "perche' si e' mosso" (ADR 0082)
+        for etf in (breadth.EQUAL_WEIGHT, *SECTOR_ETF.values()):
+            if etf not in have:
+                items.append(WatchedInstrument(id=etf, currency="USD", sources={"yfinance": etf}))
         updated = errors = 0
         for item in items:
             start = fetch_start(repo.bar_date_range(item.id, "yfinance"), day, years)
