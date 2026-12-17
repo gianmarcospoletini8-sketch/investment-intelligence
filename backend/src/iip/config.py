@@ -94,6 +94,8 @@ class Settings(BaseSettings):
     # Fiscalita' italiana (ADR 0039): regime del conto (amministrato o dichiarativo) e
     # minusvalenze gia' nello zainetto, es. {"2023": 1200.5} (anno di realizzo: importo).
     tax_regime: str = "amministrato"
+    # dividendi USA: modulo W-8BEN consegnato alla banca (ritenuta 15% invece di 30%)
+    tax_w8ben: bool = True
     # Dati di Shiller per il CAPE (ADR 0041): indirizzo del file, se viene spostato.
     shiller_url: str = "http://www.econ.yale.edu/~shiller/data/ie_data.xls"
     tax_carry_eur: dict[str, float] = Field(default_factory=dict)
