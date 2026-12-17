@@ -34,6 +34,7 @@ from iip.config import Settings
 from iip.core.watchlist import Watchlist
 from iip.db.repository import Repository
 from iip.db.schema import AiBatchRow, AiCommentRow, WeeklyReportRow, WeeklyReportSentRow
+from iip.engines.ai_usage import routine_model
 from iip.engines.report.weekly import (
     MAX_ALERT_LINES,
     MODEL_VERSION,
@@ -178,15 +179,18 @@ def prepare_weekly(
     if existing is not None and not force:
         return {"preparato": False, "motivo": "report di questa settimana gia' preparato"}
     facts = gather_facts(repo, wl, settings, week_end, t)
-    batch_id, note = None, ""
+    batch_id, note, model, reduced = None, "", "", False
     if client is None:
         note = "chiave di Claude non configurata"
     else:
         pack = build_report_pack(facts)
-        model = settings.ai_model_report
+        spent = repo.ai_spend_since(month_start(t))
+        model, reduced = routine_model(
+            settings.ai_model_report, spent, settings.ai_monthly_budget_usd,
+            settings.ai_downgrade_share,
+        )  # fmt: skip
         req = report_request(model, settings.ai_comment_effort, pack, _previous_ai(repo, week_end))
         worst = worst_case_usd(model, req.prompt_chars(), req.max_tokens, batch=True)
-        spent = repo.ai_spend_since(month_start(t))
         if spent + worst > Decimal(str(settings.ai_monthly_budget_usd)):
             note = "limite di spesa AI del mese raggiunto"
         else:
@@ -216,7 +220,15 @@ def prepare_weekly(
             ai_note=note,
         )
     )
-    return {"preparato": True, "report": rid, "settimana": week_end.isoformat(), "nota_ai": note}
+    out: dict[str, Any] = {
+        "preparato": True,
+        "report": rid,
+        "settimana": week_end.isoformat(),
+        "nota_ai": note,
+    }
+    if reduced:  # spesa del mese vicina al limite: modello di un gradino sotto (ADR 0057)
+        out["modello_ridotto"] = model
+    return out
 
 
 def _collect_ai(

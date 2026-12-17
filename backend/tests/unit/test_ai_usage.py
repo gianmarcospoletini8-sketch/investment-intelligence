@@ -7,7 +7,7 @@ from decimal import Decimal
 
 import pytest
 
-from iip.engines.ai_usage import UsageRow, budget_state, group
+from iip.engines.ai_usage import UsageRow, budget_state, cheaper_model, group, routine_model
 
 
 def _r(day: int, feature: str, model: str, mode: str, cost: str, **kw: int) -> UsageRow:
@@ -40,3 +40,16 @@ def test_budget_state() -> None:
     assert budget_state(Decimal("13"), 16.0, date(2026, 12, 20)).level == "attenzione"
     assert budget_state(Decimal("16"), 16.0, date(2026, 12, 20)).level == "superato"
     assert budget_state(Decimal("1"), 0.0, date(2026, 12, 20)).share is None
+
+
+def test_cheaper_model_and_routine_model() -> None:
+    assert cheaper_model("claude-opus-5-5") == "claude-sonnet-5-5"
+    assert cheaper_model("claude-sonnet-5-5") == "claude-haiku-5-5"
+    assert cheaper_model("claude-haiku-5-5") == "claude-haiku-5-5"
+    assert cheaper_model("altro") == "altro"
+    assert routine_model("claude-sonnet-5-5", Decimal("12"), 16.0) == ("claude-sonnet-5-5", False)
+    assert routine_model("claude-sonnet-5-5", Decimal("12.8"), 16.0) == ("claude-haiku-5-5", True)
+    assert routine_model("claude-haiku-5-5", Decimal("15"), 16.0) == ("claude-haiku-5-5", False)
+    # soglia 1 o piu' = spenta finche' non si supera il limite; limite 0 = mai
+    assert routine_model("claude-sonnet-5-5", Decimal("15.9"), 16.0, 1.0)[1] is False
+    assert routine_model("claude-sonnet-5-5", Decimal("5"), 0.0)[1] is False

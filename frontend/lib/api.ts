@@ -1106,7 +1106,14 @@ export interface AiUsage {
   };
   mese: { totale: AiUsageBucket; per_funzione: AiUsageBucket[]; per_modello: AiUsageBucket[] };
   per_mese: AiUsageBucket[];
-  modelli: { abituale: string; approfondito: string; notizie: string };
+  modelli: { abituale: string; approfondito: string; notizie: string; report?: string };
+  riduzione?: {
+    soglia: number;
+    spenta: boolean;
+    attiva: boolean;
+    da_usd: number | null;
+    modelli: { lavoro: string; normale: string; ora: string }[];
+  };
   soglia_avviso: number;
   regole: string[];
 }

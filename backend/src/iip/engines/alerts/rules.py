@@ -341,10 +341,17 @@ def thesis_alert(
     )
 
 
-def ai_budget_alert(month: str, spent: float, budget: float, projected: float) -> Alert:
+def ai_budget_alert(
+    month: str, spent: float, budget: float, projected: float, reduced: bool = False
+) -> Alert:
     """La spesa del mese per l'API di Claude ha passato l'80% del limite (ADR 0056). Una
-    volta al mese."""
+    volta al mese. ``reduced``: i lavori automatici usano gia' il modello piu' economico."""
     key = f"consumo_ai:{month}"
+    extra = (
+        " Commenti in blocco e report settimanale passano al modello piu' economico."
+        if reduced
+        else ""
+    )
     return Alert(
         kind=AlertKind.AI_BUDGET,
         instrument="AI",
@@ -353,9 +360,9 @@ def ai_budget_alert(month: str, spent: float, budget: float, projected: float) -
         text=(
             f"Consumo AI: spesi {spent:.2f} $ su {budget:.2f} $ del mese ({spent / budget:.0%}); "
             f"al ritmo attuale a fine mese {projected:.2f} $. Oltre il limite le chiamate si "
-            "fermano: dettagli nella pagina Consumo AI."
+            f"fermano: dettagli nella pagina Consumo AI.{extra}"
         ),
-        data={"speso": spent, "limite": budget, "proiezione": projected},
+        data={"speso": spent, "limite": budget, "proiezione": projected, "ridotto": reduced},
     )
 
 

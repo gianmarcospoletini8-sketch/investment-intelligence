@@ -57,3 +57,4 @@
 | 0053 | [Tesi rotta: condizioni misurabili nel diario](0053-tesi-rotta.md) | accettata |
 | 0054 | [Errori ricorrenti dal diario](0054-errori-ricorrenti.md) | accettata |
 | 0056 | [Consumo AI: pagina e avviso all'80% del limite](0056-consumo-ai.md) | accettata |
+| 0057 | [Riduzione automatica dei modelli vicino al limite](0057-riduzione-automatica-modelli.md) | accettata |

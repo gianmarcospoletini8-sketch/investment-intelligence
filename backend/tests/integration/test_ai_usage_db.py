@@ -63,7 +63,17 @@ def test_usage_view_and_budget_alert(repo: Repository) -> None:
     assert out["mese"]["totale"]["cache_share"] == pytest.approx(0.75)
     assert [m["key"] for m in out["per_mese"]] == ["2026-11", "2026-12"]
 
+    red = out["riduzione"]
+    assert red["attiva"] is True and red["da_usd"] == pytest.approx(12.8)
+    assert {m["lavoro"]: m["ora"] for m in red["modelli"]} == {
+        "commenti": "claude-haiku-5-5",
+        "report": "claude-haiku-5-5",
+    }
+
     alerts = budget_alerts(repo, settings, NOW)
     assert len(alerts) == 1 and alerts[0].key == "consumo_ai:2026-12"
+    assert alerts[0].data["ridotto"] is True and "piu' economico" in alerts[0].text
+    off = settings.model_copy(update={"ai_downgrade_share": 1.0})
+    assert usage_view(repo, off, NOW)["riduzione"]["attiva"] is False
     roomy = settings.model_copy(update={"ai_monthly_budget_usd": 50.0})
     assert budget_alerts(repo, roomy, NOW) == []

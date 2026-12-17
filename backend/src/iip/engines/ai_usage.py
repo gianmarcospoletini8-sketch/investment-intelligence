@@ -4,6 +4,11 @@ Riassume le chiamate registrate (analisi, testi sulle schede, report, notizie) p
 per funzione e per modello: costo, token, quota di token letti dalla cache e costo medio
 per chiamata. Dice a che punto si e' del limite mensile e quanto si spendera' a fine mese
 al ritmo attuale.
+
+Riduzione automatica (ADR 0057): oltre una quota del limite (80%) i lavori di routine che
+partono da soli (commenti in blocco alle schede, report settimanale) scendono di un gradino
+di modello (Opus -> Sonnet -> Haiku). Le richieste fatte dall'utente con un pulsante non
+cambiano modello.
 """
 
 from __future__ import annotations
@@ -15,8 +20,12 @@ from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict
 
-MODEL_VERSION = "1.0"
+MODEL_VERSION = "1.1"
 WARN_SHARE = 0.80  # avviso all'80% del limite mensile
+DOWNGRADE_SHARE = 0.80  # da qui i lavori di routine passano al modello piu' economico
+
+# gradini dal piu' caro al piu' economico, riconosciuti dal nome del modello
+LADDER = ("opus", "sonnet", "haiku")
 
 FEATURES = {
     "analisi": "Analisi AI dei titoli",
@@ -128,3 +137,23 @@ def budget_state(spent: Decimal, budget: float, today: date) -> BudgetState:
         days_elapsed=elapsed,
         days_in_month=days,
     )
+
+
+def cheaper_model(model: str) -> str:
+    """Il modello di un gradino piu' economico della stessa generazione (stesso suffisso);
+    Haiku e modelli sconosciuti restano come sono."""
+    for i, family in enumerate(LADDER[:-1]):
+        if family in model:
+            return model.replace(family, LADDER[i + 1], 1)
+    return model
+
+
+def routine_model(
+    configured: str, spent: Decimal, budget: float, share: float = DOWNGRADE_SHARE
+) -> tuple[str, bool]:
+    """Modello per un lavoro di routine: quello configurato, o quello di un gradino sotto se
+    la spesa del mese ha passato ``share`` del limite. Ritorna (modello, ridotto)."""
+    if budget <= 0 or float(spent) < share * budget:
+        return configured, False
+    cheaper = cheaper_model(configured)
+    return cheaper, cheaper != configured
