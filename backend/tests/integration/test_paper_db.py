@@ -191,3 +191,19 @@ def test_thesis_conditions_and_alert(market: Repository, monkeypatch: pytest.Mon
     d = next(x for x in paper.journal_view(market, WL, END, SETTINGS)["decisioni"])
     assert d["condizioni"] == []
     assert not paper.broken_theses(market, END)
+
+
+def test_journal_patterns(market: Repository) -> None:
+    """Errori ricorrenti (ADR 0054): rendimenti prima e dopo dai prezzi del database."""
+    for i, day in enumerate((date(2025, 5, 2), date(2025, 6, 2), date(2025, 6, 10))):
+        paper.add_decision(market, WL, "AAA", "compro", lambda d=day: _at(d), thesis=f"t{i}")
+    paper.add_decision(market, WL, "AAA", "vendo", lambda: _at(date(2025, 6, 20)))
+    out = paper.journal_patterns(market, WL, END, SETTINGS)
+    assert out["decisioni"] == 4
+    keys = {p["key"]: p for p in out["abitudini"]}
+    assert set(keys) == {"rincorsa", "vendi_presto", "tieni_perdenti", "troppe_operazioni"}
+    # AAA batte il benchmark di circa 10 punti in 3 mesi: al massimo un caso, non ripetuto
+    assert keys["rincorsa"]["out_of"] == 3 and keys["rincorsa"]["cases"] < 2
+    assert not keys["rincorsa"]["found"] and out["trovate"] == [], out
+    assert keys["troppe_operazioni"]["out_of"] == 4
+    assert keys["vendi_presto"]["out_of"] == 1  # vendita in guadagno, 6 mesi trascorsi

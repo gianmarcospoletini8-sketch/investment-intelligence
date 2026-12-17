@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { JournalPatternsView } from "@/components/JournalPatterns";
 import { JournalForm, JournalList } from "@/components/PaperView";
 import { ErrorNote, useLoad } from "@/components/bits";
 import { api } from "@/lib/api";
@@ -8,6 +9,7 @@ import { api } from "@/lib/api";
 export default function Diario() {
   const j = useLoad(() => api.journal(), []);
   const wl = useLoad(() => api.watchlist(), []);
+  const pat = useLoad(() => api.journalPatterns(), []);
   const ids = (wl.data ?? []).map((w) => w.id);
   const [from, setFrom] = useState<{ titolo?: string; checklist?: number } | null>(null);
   useEffect(() => {
@@ -47,6 +49,11 @@ export default function Diario() {
             onDone={j.reload}
           />
         ) : null}
+      </div>
+      <div className="card">
+        <h2>Errori ricorrenti</h2>
+        <ErrorNote error={pat.error} />
+        {pat.data ? <JournalPatternsView p={pat.data} /> : null}
       </div>
       <div className="card">
         <ErrorNote error={j.error ?? wl.error} />
