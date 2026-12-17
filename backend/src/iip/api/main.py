@@ -66,6 +66,7 @@ from iip.analysis import (
     today,
     ucits,
     weekly_report,
+    what_if,
     why_moved,
     year_end,
 )
@@ -785,6 +786,28 @@ def instrument_why_moved_explain(
         )
     except (BudgetExceededError, LookupError, ValueError) as exc:
         raise _ai_errors(exc) from exc
+
+
+@app.get("/api/v1/what-if")
+def what_if_view(
+    session: SessionDep,
+    wl: BrowseDep,
+    id: Annotated[str, Query(min_length=1, max_length=20)],
+    dal: date,
+    importo: Annotated[float, Query(gt=0, le=10_000_000)] = 10_000.0,
+    confronto: Annotated[str | None, Query(max_length=20)] = "SPY",
+    commissione: Annotated[float, Query(ge=0, le=1_000)] = 0.0,
+) -> dict[str, Any]:
+    """E se avessi... (ADR 0122): quanto varrebbe oggi ``importo`` euro investiti in ``id`` dal
+    giorno ``dal``, al netto di commissioni, bollo e imposte, accanto al riferimento."""
+    try:
+        return what_if.view(
+            Repository(session), wl, id, dal, importo, confronto or None, commissione, now()
+        )
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @app.get("/api/v1/first-run")

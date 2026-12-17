@@ -97,6 +97,34 @@ export interface BrokerImport {
   nota: string;
 }
 
+export interface WhatIfSide {
+  id: string;
+  dal: string;
+  al: string;
+  anni: number;
+  investito: number;
+  valore_lordo: number;
+  commissioni: number;
+  bollo: number;
+  plusvalenza: number;
+  imposte: number;
+  netto: number;
+  guadagno_netto: number;
+  rendimento_annuo_lordo: number;
+  rendimento_annuo_netto: number;
+  perdita_massima: number;
+  minusvalenza_compensabile: number;
+  percorso: { data: string; valore: number }[];
+}
+
+export interface WhatIf {
+  as_of: string;
+  nota: string;
+  avvisi: string[];
+  titolo: WhatIfSide | null;
+  riferimento: WhatIfSide | null;
+}
+
 export interface ChartNote {
   id: string;
   data: string;
@@ -2948,6 +2976,8 @@ export const api = {
       body: JSON.stringify({ chiave, azione }),
     }),
   today: () => call<TodayData>(`/today`),
+  whatIf: (p: { id: string; dal: string; importo: number; confronto: string; commissione: number }) =>
+    call<WhatIf>(`/what-if${q(p)}`),
   sideBySide: (ids: string[]) => call<SideBySide>(`/side-by-side${q({ ids: ids.join(",") })}`),
   segments: (id: string, asOf?: string) =>
     call<SegmentsData>(`/instruments/${encodeURIComponent(id)}/segments${q({ as_of: asOf })}`),
