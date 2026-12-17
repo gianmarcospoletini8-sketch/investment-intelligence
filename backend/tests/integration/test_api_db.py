@@ -571,3 +571,14 @@ def test_what_if(client: TestClient, loaded: Repository) -> None:  # noqa: F811
     )
     future = {"id": "EXMPL", "dal": "2030-01-01"}
     assert client.get("/api/v1/what-if", params=future).status_code == 422
+
+
+def test_earnings_quality(client: TestClient) -> None:
+    """Qualita' dei bilanci (ADR 0123) sui bilanci di prova 2022-2024."""
+    out = client.get("/api/v1/instruments/EXMPL/earnings-quality").json()
+    assert [r["esercizio"][:4] for r in out["anni"]] == ["2023", "2024"]
+    last = out["ultimo"]
+    assert 0 <= last["piotroski"]["punteggio"] <= last["piotroski"]["calcolabili"] <= 9
+    assert last["sloan"] is not None
+    assert last["beneish"]["m_score"] is None and last["beneish"]["mancano"]
+    assert client.get("/api/v1/instruments/BENCH/earnings-quality").status_code == 404

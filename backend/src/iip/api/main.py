@@ -36,6 +36,7 @@ from iip.analysis import (
     crash_plan,
     decision,
     dividends,
+    earnings_quality,
     earnings_season,
     emergency,
     first_run,
@@ -705,6 +706,17 @@ def chart_notes_delete(
     except OSError as exc:
         raise HTTPException(503, f"non riesco a scrivere {path.parent}") from exc
     return {"id": note_id, "tolta": True}
+
+
+@app.get("/api/v1/instruments/{instrument}/earnings-quality")
+def instrument_earnings_quality(
+    instrument: str, session: SessionDep, wl: BrowseDep, as_of: AsOf = None
+) -> dict[str, Any]:
+    """Qualita' dei bilanci (ADR 0123): Piotroski, Sloan e Beneish anno per anno."""
+    try:
+        return earnings_quality.view(Repository(session), wl, instrument, _as_of(as_of))
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
 
 
 @app.get("/api/v1/instruments/{instrument}/red-flags")

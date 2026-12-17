@@ -125,6 +125,33 @@ export interface WhatIf {
   riferimento: WhatIfSide | null;
 }
 
+export interface EarningsQualityYear {
+  esercizio: string;
+  piotroski: {
+    punteggio: number;
+    calcolabili: number;
+    parziale: boolean;
+    segnali: { chiave: string; nome: string; ok: boolean | null }[];
+  };
+  sloan: number | null;
+  beneish: {
+    m_score: number | null;
+    indici: Record<string, number | null>;
+    mancano: string[];
+    sopra_soglia: boolean | null;
+  };
+}
+
+export interface EarningsQuality {
+  instrument: string;
+  as_of: string;
+  anni: EarningsQualityYear[];
+  ultimo: EarningsQualityYear | null;
+  valuta: string | null;
+  soglie: { piotroski_solido: number; piotroski_debole: number; sloan_alto: number; beneish: number };
+  nota: string;
+}
+
 export interface ChartNote {
   id: string;
   data: string;
@@ -2981,6 +3008,8 @@ export const api = {
   sideBySide: (ids: string[]) => call<SideBySide>(`/side-by-side${q({ ids: ids.join(",") })}`),
   segments: (id: string, asOf?: string) =>
     call<SegmentsData>(`/instruments/${encodeURIComponent(id)}/segments${q({ as_of: asOf })}`),
+  earningsQuality: (id: string, asOf?: string) =>
+    call<EarningsQuality>(`/instruments/${encodeURIComponent(id)}/earnings-quality${q({ as_of: asOf })}`),
   redFlags: (id: string, asOf?: string) =>
     call<RedFlagsData>(`/instruments/${encodeURIComponent(id)}/red-flags${q({ as_of: asOf })}`),
   liquidity: (id: string, importoEur?: number, asOf?: string) =>

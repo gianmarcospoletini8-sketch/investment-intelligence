@@ -104,3 +104,4 @@
 | 0120 | [Versione inglese (prima parte)](0120-versione-inglese.md) | accettata |
 | 0121 | [Import dal broker](0121-import-dal-broker.md) | accettata |
 | 0122 | [E se avessi…](0122-e-se-avessi.md) | accettata |
+| 0123 | [Qualità dei bilanci](0123-qualita-bilanci.md) | accettata |
