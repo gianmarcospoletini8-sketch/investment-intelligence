@@ -58,6 +58,7 @@ from iip.analysis import (
     tax,
     ucits,
     weekly_report,
+    why_moved,
     year_end,
 )
 from iip.analysis import arena as arena_analysis
@@ -615,6 +616,39 @@ def instrument_pay(
         return pay.pay_view(Repository(session), wl, instrument, _as_of(as_of))
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
+
+
+@app.get("/api/v1/instruments/{instrument}/why-moved")
+def instrument_why_moved(
+    instrument: str, session: SessionDep, wl: BrowseDep, as_of: AsOf = None
+) -> dict[str, Any]:
+    """Movimento diviso in mercato, settore e titolo (ADR 0082)."""
+    try:
+        return why_moved.view(Repository(session), wl, instrument, _as_of(as_of))
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+class WhyMovedRequest(BaseModel):
+    giorni: int = 5
+
+
+@app.post("/api/v1/instruments/{instrument}/why-moved/explain")
+def instrument_why_moved_explain(
+    instrument: str,
+    body: WhyMovedRequest,
+    session: SessionDep,
+    settings: SettingsDep,
+    wl: BrowseDep,
+    llm: StructuredDep,
+) -> dict[str, Any]:
+    """Due righe di Claude Haiku sul movimento gia' scomposto (ADR 0082)."""
+    try:
+        return why_moved.explain(
+            Repository(session), llm, wl, settings, instrument, body.giorni, now
+        )
+    except (BudgetExceededError, LookupError, ValueError) as exc:
+        raise _ai_errors(exc) from exc
 
 
 @app.get("/api/v1/instruments/{instrument}/segments")
