@@ -56,6 +56,7 @@
 | 0052 | [Notizie nella pagina del titolo, movimenti anomali e risultati in arrivo](0052-notizie-nella-pagina-e-avvisi.md) | accettata, passo N.4 |
 | 0053 | [Tesi rotta: condizioni misurabili nel diario](0053-tesi-rotta.md) | accettata |
 | 0054 | [Errori ricorrenti dal diario](0054-errori-ricorrenti.md) | accettata |
+| 0055 | [Modalità guidate](0055-modalita-guidate.md) | accettata |
 | 0056 | [Consumo AI: pagina e avviso all'80% del limite](0056-consumo-ai.md) | accettata |
 | 0057 | [Riduzione automatica dei modelli vicino al limite](0057-riduzione-automatica-modelli.md) | accettata |
 | 0058 | [Bilancio mensile di Claude: costo contro uso](0058-bilancio-mensile-consumo-ai.md) | accettata |
@@ -83,3 +84,6 @@
 | 0080 | [Liquidità delle banche centrali](0080-liquidita-delle-banche-centrali.md) | accettata |
 | 0081 | [Verifica dei numeri dell'AI](0081-verifica-dei-numeri-dell-ai.md) | accettata |
 | 0082 | [Perché si è mosso](0082-perche-si-e-mosso.md) | accettata |
+| 0090 | [Arena contro indici e professionisti](0090-arena.md) | accettata |
+| 0091 | [Copia i maestri (13F)](0091-copia-i-maestri.md) | accettata |
+| 0092 | [Promemoria delle modalità e 13F automatici](0092-promemoria-modalita.md) | accettata |

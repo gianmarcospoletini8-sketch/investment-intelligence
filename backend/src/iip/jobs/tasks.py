@@ -732,6 +732,68 @@ def build_jobs(
             JobSpec("weekly_report", Mode.LATEST, with_repo(weekly_report_job), weekdays_only=False)
         )
 
+    # Copia i maestri (ADR 0091-0092): dopo ogni scadenza trimestrale dei 13F (45 giorni
+    # dalla fine del trimestre) si riscaricano i depositi nuovi. Il primo scarico, lungo,
+    # resta a mano con `iip maestri`.
+    if "@" in settings.sec_user_agent:
+
+        def masters_job(repo: Repository, day: date) -> dict[str, Any]:
+            from iip.analysis.masters import MODEL as MASTERS_MODEL  # noqa: PLC0415
+            from iip.dal.adapters import openfigi, sec_13f  # noqa: PLC0415
+            from iip.engines.modes.notice import masters_due  # noqa: PLC0415
+            from iip.jobs.masters import MastersDownloader  # noqa: PLC0415
+
+            runs = repo.calc_runs(limit=1, model_name=MASTERS_MODEL)
+            last = runs[0].finished_at.date() if runs and runs[0].finished_at else None
+            if not masters_due(day, last):
+                return {
+                    "eseguito": False,
+                    "motivo": "lancia `iip maestri` una volta"
+                    if last is None
+                    else "nessuna nuova scadenza dei 13F",
+                }
+            dl = MastersDownloader(
+                repo,
+                sec_13f.Sec13fAdapter(settings.sec_user_agent),
+                openfigi.OpenFigiAdapter(),
+                yahoo_only,
+                now,
+            )
+            out = dl.run(Path(settings.watchlist_path).parent)
+            return {
+                "eseguito": True,
+                "gestori": len(out["gestori"]),
+                "titoli_con_prezzi": out["titoli_con_prezzi"],
+            }
+
+        jobs.append(JobSpec("masters_13f", Mode.LATEST, with_repo(masters_job)))
+
+    # Promemoria delle modalita' guidate (ADR 0092): cambio di strategia nel satellite e
+    # "Cosa fare questo mese" con la pagella, su Telegram.
+    def modes_notices_job(repo: Repository, day: date) -> dict[str, Any]:
+        from iip.analysis import operational, paper  # noqa: PLC0415
+        from iip.analysis.modes_notice import run_notices  # noqa: PLC0415
+
+        def occasions() -> list[dict[str, Any]]:
+            t = now()
+            try:
+                held = paper.holdings_eur(repo, watchlist, t, settings)
+                rows: list[dict[str, Any]] = operational.operational_watchlist(
+                    repo, watchlist, t, operational.rules_from(settings), held
+                )["titoli"]
+            except (LookupError, ValueError):
+                return []
+            return rows
+
+        send = telegram_sender(settings) if settings.alerts_enabled else None
+        return run_notices(
+            repo, watchlist, Path(settings.watchlist_path).parent, now, send, occasions
+        )
+
+    jobs.append(
+        JobSpec("modes_notices", Mode.LATEST, with_repo(modes_notices_job), weekdays_only=False)
+    )
+
     # Backup cifrato, per ultimo, cosi' include gli aggiornamenti della notte.
     passphrase = Path(settings.backup_passphrase_file)
     if passphrase.is_file():
