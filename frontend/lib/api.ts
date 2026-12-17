@@ -2586,6 +2586,25 @@ export interface QuarantineData {
   nota: string;
 }
 
+/** Pagina "Oggi" (ADR 0094). */
+export interface TodayData {
+  mercato: Absence["mercato"];
+  posizioni: Absence["posizioni"];
+  giudizi_cambiati: Absence["giudizi_cambiati"];
+  nuove_schede: string[];
+  movimenti_maggiori: Absence["movimenti_maggiori"];
+  titoli_oltre_5: number;
+  avvisi: Absence["avvisi"];
+  avvisi_totali: number;
+  notizie: { titolo: string; notizie: { titolo: string; tipo: string; argomento: string; tono: string | null; url: string; testata: string; pubblicata: string }[] }[];
+  risultati_in_arrivo: { titolo: string; data: string; giorni: number; ora_testo: string; stima: boolean }[];
+  movimenti_anomali: { titolo: string; seduta: string; rendimento_titolo: number; volte_deviazione_tipica: number }[];
+  niente_di_nuovo: boolean;
+  dal: string;
+  as_of: string;
+  nota: string;
+}
+
 export interface Regimes {
   attuale: RegimeMonth | null;
   storico: RegimeMonth[];
@@ -2824,6 +2843,7 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ chiave, azione }),
     }),
+  today: () => call<TodayData>(`/today`),
   segments: (id: string, asOf?: string) =>
     call<SegmentsData>(`/instruments/${encodeURIComponent(id)}/segments${q({ as_of: asOf })}`),
   redFlags: (id: string, asOf?: string) =>

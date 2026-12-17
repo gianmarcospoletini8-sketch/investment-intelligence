@@ -67,10 +67,14 @@ def summarize(
     }
 
 
-def change(levels: dict[Any, float], since_day: Any) -> float | None:
-    """Rendimento dall'ultimo livello noto al giorno ``since_day`` all'ultimo disponibile."""
+def change(levels: dict[Any, float], since_day: Any, last_session: bool = False) -> float | None:
+    """Rendimento dall'ultimo livello noto al giorno ``since_day`` all'ultimo disponibile.
+    Con ``last_session``, se dopo ``since_day`` non c'e' ancora una seduta nuova, il
+    movimento dell'ultima seduta (penultimo livello contro ultimo)."""
     days = sorted(levels)
     start = [d for d in days if d <= since_day]
+    if last_session and len(days) >= 2 and start and start[-1] == days[-1]:
+        start = start[:-1]
     if not start or days[-1] <= start[-1]:
         return None
     a, b = levels[start[-1]], levels[days[-1]]

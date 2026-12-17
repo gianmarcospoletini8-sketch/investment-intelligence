@@ -54,3 +54,11 @@ def test_facts_and_numbers() -> None:
     assert facts["giudizi_cambiati"] == ["AAA: da 'Da seguire' a 'Cara'"]
     assert absence_ai.check_numbers("In 7 giorni AAA ha perso l'8,1%.", facts) == []
     assert absence_ai.check_numbers("AAA ha perso il 9%.", facts) == ["9"]
+
+
+def test_change_last_session() -> None:
+    lv = {date(2026, 12, 15): 100.0, date(2026, 12, 16): 102.0}
+    assert absence.change(lv, date(2026, 12, 16)) is None
+    assert absence.change(lv, date(2026, 12, 16), last_session=True) == 102.0 / 100.0 - 1
+    assert absence.change(lv, date(2026, 12, 15), last_session=True) == 102.0 / 100.0 - 1
+    assert absence.change({date(2026, 12, 16): 1.0}, date(2026, 12, 16), True) is None

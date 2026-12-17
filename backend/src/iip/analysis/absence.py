@@ -28,15 +28,20 @@ NOTE = (
 
 
 def view(
-    repo: Repository, wl: Watchlist, settings: Settings, since: datetime, now: datetime
+    repo: Repository,
+    wl: Watchlist,
+    settings: Settings,
+    since: datetime,
+    now: datetime,
+    last_session: bool = False,
 ) -> dict[str, Any]:
     if since >= now:
         raise ValueError("la data dell'ultima visita e' nel futuro")
     day = since.date()
     stocks = [i.id for i in wl.instruments if i.subject and not i.riferimento]
-    moves = {i: absence.change(_levels(repo, wl, i, now), day) for i in stocks}
+    moves = {i: absence.change(_levels(repo, wl, i, now), day, last_session) for i in stocks}
     market = {
-        m: absence.change(_levels(repo, wl, m, now), day)
+        m: absence.change(_levels(repo, wl, m, now), day, last_session)
         for m in MARKETS
         if wl.instrument(m) is not None
     }
@@ -46,7 +51,7 @@ def view(
         log.warning("posizioni simulate non lette: %s", exc)
         held = set()
     for h in held - set(moves):
-        moves[h] = absence.change(_levels(repo, wl, h, now), day)
+        moves[h] = absence.change(_levels(repo, wl, h, now), day, last_session)
     before = {r.instrument: (r.judgment, r.zone) for r in repo.latest_decisions(as_of=since)}
     after = {r.instrument: (r.judgment, r.zone) for r in repo.latest_decisions(as_of=now)}
     alerts = [
