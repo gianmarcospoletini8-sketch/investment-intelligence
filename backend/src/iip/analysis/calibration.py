@@ -85,6 +85,25 @@ from iip.engines.series.returns import ReturnKind
 
 MODEL = "taratura"
 HISTORICAL_MODEL = "universo_storico"
+# Portafogli classici di confronto (ADR 0048): pesi fissi, ribilanciati quando un peso si
+# sposta di oltre 5 punti (regola comune, poche operazioni e poche imposte); la
+# parte senza ETF resta in liquidita' (rende il tasso BCE). Solo se ogni ETF ha prezzi
+# dall'inizio del periodo.
+CLASSICS: dict[str, tuple[str, dict[str, float]]] = {
+    "60_40": (
+        "60/40: 60% azioni (FTSE All-World) e 40% Treasury 7-10 anni",
+        {"VWRL": 0.6, "IEF": 0.4},
+    ),
+    "permanente": (
+        "Portafoglio permanente: 25% azioni USA, 25% Treasury, 25% oro, 25% liquidita'",
+        {"SPY": 0.25, "IEF": 0.25, "GLD": 0.25},
+    ),
+    "tre_fondi": (
+        "Tre fondi: 50% azioni USA, 30% azioni europee, 20% Treasury",
+        {"SPY": 0.5, "EXSA": 0.3, "IEF": 0.2},
+    ),
+}
+CLASSIC_BAND = 0.05
 TRIAL_REFERENCE = "SPY"  # le prove si misurano come eccesso sull'S&P 500
 TAX_NOTE = (
     "Imposte italiane (regime amministrato): 26% a ogni vendita in guadagno, minusvalenze "
@@ -395,6 +414,26 @@ def simulations(
                 core_name=k,
                 cash_rate=cash_rate,
                 band=BAND,
+                **tx,
+            )
+        )
+    for k, (label, fixed) in CLASSICS.items():  # portafogli classici (ADR 0048)
+        if not dates or not all(exec_lv.get(e, {}).get(dates[0]) for e in fixed):
+            continue
+        start = {dates[0]: fixed}
+        out.append(
+            simulate_signal(
+                f"classico_{k}",
+                label,
+                dates,
+                {},
+                exec_lv,
+                mark_lv,
+                capital,
+                core=start,
+                core_name=k,
+                cash_rate=cash_rate,
+                band=CLASSIC_BAND,
                 **tx,
             )
         )

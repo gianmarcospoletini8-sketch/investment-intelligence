@@ -478,7 +478,9 @@ export function SimulationView({
       {strategyRows.length ? (
         <StrategySection
           rows={strategyRows}
-          refs={results.filter((r) => CHART_REFS.has(r.key) || r.key === "pesi_uguali")}
+          refs={results.filter(
+            (r) => CHART_REFS.has(r.key) || r.key === "pesi_uguali" || r.key.startsWith("classico_"),
+          )}
           capital={capital}
           last={strategies?.ultimi_pesi}
           trials={trials}

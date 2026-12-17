@@ -275,3 +275,18 @@ def test_etf_gain_taxed_even_with_stock_losses() -> None:
     assert t.stock(100.0, date(2025, 1, 1)) == pytest.approx(26.0)  # 40 rimasti scaduti
     assert t.latent([50.0], [-50.0], date(2025, 2, 1)) == 0  # perdita ETF compensa titoli
     assert t.latent([], [30.0, -10.0], date(2025, 2, 1)) == pytest.approx(0.26 * 30)
+
+
+def test_classic_portfolios_rebalance_on_drift() -> None:
+    from iip.analysis.calibration import CLASSIC_BAND, CLASSICS
+
+    for _, w in CLASSICS.values():
+        assert 0 < sum(w.values()) <= 1
+    d = _months(24)
+    lv = {"A": {x: 100.0 * 1.05**k for k, x in enumerate(d)}, "B": _flat(["B"], d)["B"]}
+    r = simulate_signal(
+        "classico_x", "X", d, {}, lv, lv, core={d[0]: {"A": 0.5, "B": 0.5}}, band=CLASSIC_BAND
+    )
+    # due acquisti iniziali, poi pochi ribilanciamenti (non uno al mese)
+    assert 2 < r.core_switches < 2 + 2 * 12
+    assert r.end_value > 10_000
