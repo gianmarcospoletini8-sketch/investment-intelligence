@@ -107,3 +107,4 @@
 | 0123 | [Qualità dei bilanci](0123-qualita-bilanci.md) | accettata |
 | 0124 | [Stagionalità](0124-stagionalita.md) | accettata |
 | 0125 | [Insider (moduli SEC 4 e 5)](0125-insider.md) | accettata |
+| 0126 | [Calcolatore BTP e titoli di Stato](0126-calcolatore-btp.md) | accettata |

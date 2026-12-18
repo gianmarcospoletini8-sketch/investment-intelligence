@@ -28,6 +28,7 @@ from iip.analysis import (
     ai_numbers,
     ai_usage,
     alerts,
+    bonds,
     breadth,
     broker_import,
     calibration,
@@ -854,6 +855,29 @@ def what_if_view(
         )
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.get("/api/v1/bond-calc")
+def bond_calc(
+    session: SessionDep,
+    prezzo: Annotated[float, Query(gt=0, le=1_000)],
+    cedola: Annotated[float, Query(ge=0, le=0.5)],
+    scadenza: date,
+    acquisto: date | None = None,
+    frequenza: Annotated[int, Query(ge=1, le=12)] = 2,
+    aliquota: Annotated[float, Query(ge=0, le=0.5)] = 0.125,
+    deposito: Annotated[float | None, Query(ge=0, le=0.5)] = None,
+) -> dict[str, Any]:
+    """Calcolatore BTP (ADR 0126): rendimento lordo e netto, duration, rischio tasso,
+    spread stimato sulla curva BCE AAA e confronto con un conto deposito."""
+    t = now()
+    try:
+        return bonds.view(
+            Repository(session), prezzo, cedola, scadenza, acquisto or t.date(),
+            frequenza, aliquota, deposito, t,
+        )  # fmt: skip
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
 
