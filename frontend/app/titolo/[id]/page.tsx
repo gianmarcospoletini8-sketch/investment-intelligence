@@ -17,6 +17,7 @@ import EarningsQualityView from "@/components/EarningsQualityView";
 import QuarterReportView from "@/components/QuarterReportView";
 import AnalogsView from "@/components/AnalogsView";
 import SeasonalityView from "@/components/SeasonalityView";
+import ShortInterestView from "@/components/ShortInterestView";
 import InsiderView from "@/components/InsiderView";
 import PayView from "@/components/PayView";
 import SegmentsView from "@/components/SegmentsView";
@@ -228,6 +229,13 @@ export default function Titolo() {
         <h2>Analoghi storici</h2>
         <AnalogsView id={id} asOf={asOf || undefined} />
       </section>
+
+      {item?.valutabile ? (
+        <section className="card" id="posizioni-corte">
+          <h2>Posizioni corte (scommesse al ribasso)</h2>
+          <ShortInterestView id={id} asOf={asOf || undefined} />
+        </section>
+      ) : null}
 
       {item?.valutabile ? (
         <section className="card" id="insider">

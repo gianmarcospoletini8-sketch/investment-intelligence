@@ -213,6 +213,24 @@ export interface IndexMembers {
   fonte: string;
 }
 
+export interface ShortRow {
+  data: string;
+  shares: number;
+  shares_prior?: number;
+  days?: number;
+  pct_float?: number;
+  pct_outstanding?: number;
+}
+
+export interface ShortInterest {
+  livello: "alto" | "medio" | "basso" | "non disponibile";
+  ultima: ShortRow | null;
+  variazione: number | null;
+  storico: ShortRow[];
+  vecchio: boolean;
+  nota: string;
+}
+
 export interface WhatIf {
   as_of: string;
   nota: string;
@@ -3177,6 +3195,8 @@ export const api = {
     call<QuarterReport>(`/instruments/${encodeURIComponent(id)}/quarter-report${q({ as_of: asOf })}`),
   quarterReportExplain: (id: string) =>
     call<QuarterReportText>(`/instruments/${encodeURIComponent(id)}/quarter-report/explain`, { method: "POST" }),
+  shortInterest: (id: string, asOf?: string) =>
+    call<ShortInterest>(`/instruments/${encodeURIComponent(id)}/short-interest${q({ as_of: asOf })}`),
   earningsQuality: (id: string, asOf?: string) =>
     call<EarningsQuality>(`/instruments/${encodeURIComponent(id)}/earnings-quality${q({ as_of: asOf })}`),
   analogs: (id: string, p: { mesi: number; dopo: number; esteso: boolean; as_of?: string }) =>
