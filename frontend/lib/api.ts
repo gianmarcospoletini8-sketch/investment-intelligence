@@ -117,6 +117,29 @@ export interface WhatIfSide {
   percorso: { data: string; valore: number }[];
 }
 
+export interface BondCalc {
+  anni_alla_scadenza: number;
+  cedola_precedente: string;
+  cedola_successiva: string;
+  cedole_rimanenti: number;
+  rateo: number;
+  prezzo_tel_quel: number;
+  rendimento_lordo: number;
+  rendimento_lordo_annuo_effettivo: number;
+  rendimento_netto: number;
+  rendimento_netto_dopo_bollo: number;
+  duration_macaulay: number;
+  duration_modificata: number;
+  convessita: number;
+  tassi: Record<string, { prezzo: number; variazione: number }>;
+  minusvalenza_a_scadenza: number;
+  aliquota: number;
+  conto_deposito?: { lordo: number; netto_dopo_bollo: number; differenza_titolo_meno_deposito: number };
+  curva_aaa: { del: string | null; tasso_stessa_scadenza: number; spread_stimato: number; punti: Record<string, number> } | null;
+  versione_modello: string;
+  avvertenza: string;
+}
+
 export interface WhatIf {
   as_of: string;
   nota: string;
@@ -3070,6 +3093,8 @@ export const api = {
       body: JSON.stringify({ chiave, azione }),
     }),
   today: () => call<TodayData>(`/today`),
+  bondCalc: (p: { prezzo: number; cedola: number; scadenza: string; acquisto?: string; frequenza: number; aliquota: number; deposito?: number }) =>
+    call<BondCalc>(`/bond-calc${q(p)}`),
   whatIf: (p: { id: string; dal: string; importo: number; confronto: string; commissione: number }) =>
     call<WhatIf>(`/what-if${q(p)}`),
   sideBySide: (ids: string[]) => call<SideBySide>(`/side-by-side${q({ ids: ids.join(",") })}`),

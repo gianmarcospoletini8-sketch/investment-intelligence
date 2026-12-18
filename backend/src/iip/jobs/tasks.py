@@ -105,7 +105,7 @@ REQUIRED_FRED_SERIES = frozenset(
     | {"DGS10", "DFII10"}  # premio al rischio (ADR 0076) e probabilita' di recessione (0077)
     | {"WALCL", "WTREGEN", "RRPONTSYD", "ECBASSETSW"}  # liquidita' banche centrali (ADR 0080)
 )
-REQUIRED_ECB_MATURITIES = frozenset({"3M"})
+REQUIRED_ECB_MATURITIES = frozenset({"3M", "1Y", "2Y", "5Y", "10Y", "30Y"})  # BTP: ADR 0126
 
 
 def fetch_start(stored: tuple[date | None, date | None], day: date, history_years: int) -> date:

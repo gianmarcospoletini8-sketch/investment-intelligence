@@ -590,3 +590,15 @@ def test_seasonality(client: TestClient) -> None:
     assert len(out["per_mese"]) == 12 and out["mesi_osservati"] >= 1
     assert "servono almeno" in out["verdetto"]
     assert client.get("/api/v1/instruments/ZZZ/seasonality").status_code == 404
+
+
+def test_bond_calc_endpoint(client: TestClient) -> None:
+    r = client.get(
+        "/api/v1/bond-calc",
+        params={"prezzo": 98, "cedola": 0.03, "scadenza": "2031-06-01", "acquisto": "2026-06-01"},
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert body["rendimento_lordo"] > 0.03 and body["curva_aaa"] is None
+    bad = {"prezzo": 98, "cedola": 0.03, "scadenza": "2020-01-01", "acquisto": "2026-06-01"}
+    assert client.get("/api/v1/bond-calc", params=bad).status_code == 422

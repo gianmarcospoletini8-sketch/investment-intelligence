@@ -29,6 +29,7 @@ export const NAV: ReadonlyArray<readonly [string, string, string]> = [
   ["/diario", "Diario", "Journal"],
   ["/simulato", "Simulato", "Paper portfolio"],
   ["/e-se-avessi", "E se avessi…", "What if…"],
+  ["/btp", "Calcolatore BTP", "Bond calculator"],
   ["/obiettivi", "PAC e obiettivi", "Savings plans & goals"],
   ["/regimi", "Regimi", "Regimes"],
   ["/sensibilita", "Sensibilità", "Sensitivity"],
