@@ -31,7 +31,7 @@ header.top {
   background: var(--surface-1); border-bottom: 1px solid var(--border);
 }
 header.top .brand { font-weight: 650; color: var(--text-primary); }
-header.top nav { display: flex; gap: 16px; }
+header.top nav { display: flex; flex-wrap: wrap; gap: 6px 16px; flex: 1 1 400px; }
 main { max-width: 1180px; margin: 0 auto; padding: 24px; }
 h1 { font-size: 1.6rem; margin: 0 0 4px; }
 h2 { font-size: 1.15rem; margin: 0 0 12px; }
@@ -157,6 +157,17 @@ button.badge { border: 1px solid var(--border); background: var(--surface-0); co
   a { color: inherit; text-decoration: none; }
 }
 
+/* Modalita' didattica (ADR 0132): pannello fisso in basso a destra. */
+.didactic {
+  position: fixed; right: 16px; bottom: 16px; z-index: 60; width: 340px; max-height: 60vh;
+  overflow-y: auto; padding: 12px 14px; background: var(--surface-1);
+  border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,.15);
+  font-size: 0.88rem;
+}
+.didactic dl { margin: 8px 0 0; }
+.didactic dt { font-weight: 600; margin-top: 8px; }
+.didactic dd { margin: 2px 0 0; color: var(--text-secondary); }
+
 /* Telefono e tablet (ADR 0131): intestazione su piu' righe con il menu che scorre di lato,
    tabelle larghe che scorrono invece di uscire dallo schermo, campi a tutta larghezza. */
 @media (max-width: 760px) {
@@ -175,5 +186,6 @@ button.badge { border: 1px solid var(--border); background: var(--surface-0); co
   .grid2, .grid3 { grid-template-columns: 1fr; }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .actions > label, .actions > input, .actions > select { flex: 1 1 140px; }
+  .didactic { left: 8px; right: 8px; width: auto; max-height: 45vh; }
   input, select, textarea, button { font-size: 16px; } /* niente zoom automatico su iPhone */
 }
