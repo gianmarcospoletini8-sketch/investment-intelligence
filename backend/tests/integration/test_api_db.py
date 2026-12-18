@@ -633,3 +633,10 @@ def test_index_sp500(client: TestClient) -> None:
     assert r.status_code in (200, 404), r.text
     if r.status_code == 200:
         assert r.json()["numero"] > 400
+
+
+def test_short_interest(client: TestClient) -> None:
+    """Posizioni corte (ADR 0134): senza rilevazioni salvate il livello non e' disponibile."""
+    out = client.get("/api/v1/instruments/EXMPL/short-interest").json()
+    assert out["livello"] == "non disponibile" and out["storico"] == [] and out["vecchio"]
+    assert client.get("/api/v1/instruments/ZZZ/short-interest").status_code == 404

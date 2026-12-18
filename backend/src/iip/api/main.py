@@ -69,6 +69,7 @@ from iip.analysis import (
     seasonality,
     segments,
     sensitivity,
+    short_interest,
     side_by_side,
     tax,
     today,
@@ -836,6 +837,17 @@ def instrument_quarter_report_explain(
         return quarter_report.explain(Repository(session), llm, settings, wl, instrument, now)
     except (BudgetExceededError, LookupError, ValueError) as exc:
         raise _ai_errors(exc) from exc
+
+
+@app.get("/api/v1/instruments/{instrument}/short-interest")
+def instrument_short_interest(
+    instrument: str, session: SessionDep, wl: BrowseDep, as_of: AsOf = None
+) -> dict[str, Any]:
+    """Posizioni corte (ADR 0134): ultima rilevazione, variazione e livello."""
+    try:
+        return short_interest.view(Repository(session), wl, instrument, _as_of(as_of))
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
 
 
 @app.get("/api/v1/instruments/{instrument}/insider")

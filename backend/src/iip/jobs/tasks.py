@@ -59,6 +59,7 @@ from iip.dal.adapters import (
     yahoo,
     yahoo_estimates,
     yahoo_news,
+    yahoo_short,
 )
 from iip.dal.contracts import Provider, ProviderError
 from iip.dal.models import CorporateAction, FetchResult, PriceAdjustment, PriceBar
@@ -617,6 +618,34 @@ def build_jobs(
         return {"instruments": out, "errors": errors}
 
     jobs.append(JobSpec("estimates_yahoo", Mode.LATEST, with_repo(estimates_job)))
+
+    # Posizioni corte da Yahoo (ADR 0134): rilevazione quindicinale delle borse USA, salvata
+    # solo quando il giorno di riferimento e' nuovo.
+    shorts = yahoo_short.YahooShortAdapter(clock=now)
+
+    def short_job(repo: Repository, day: date) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        errors: dict[str, str] = {}
+        tried = 0
+        for item in watchlist.instruments:
+            symbol = item.sources.get("yfinance")
+            if not symbol or not item.subject:
+                continue
+            tried += 1
+            try:
+                res = shorts.short_interest(symbol, item.id)
+            except ProviderError as exc:
+                errors[item.id] = str(exc)[:200]
+                continue
+            stored = repo.subject_facts_as_of(
+                yahoo_short.SUBJECT_PREFIX + item.id, ["short:shares"], now()
+            )
+            out[item.id] = _store(repo, yahoo_short.new_only(res, {f.period.end for f in stored}))
+        if tried and len(errors) == tried:
+            raise ProviderError(f"nessun dato sulle posizioni corte: {next(iter(errors.values()))}")
+        return {"instruments": out, "errors": errors}
+
+    jobs.append(JobSpec("short_yahoo", Mode.LATEST, with_repo(short_job)))
 
     # Ricavi e utile per segmento dai bilanci annuali SEC (ADR 0069): si leggono solo i
     # bilanci nuovi, quindi quasi ogni notte nessuna richiesta oltre all'elenco dei depositi.
