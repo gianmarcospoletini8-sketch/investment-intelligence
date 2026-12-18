@@ -111,3 +111,4 @@
 | 0127 | [Analoghi storici](0127-analoghi-storici.md) | accettata |
 | 0128 | [Domanda in italiano tradotta in screen](0128-domanda-screener.md) | accettata |
 | 0129 | [Ultimo trimestre e riassunto dell'AI](0129-riassunto-trimestrale.md) | accettata |
+| 0130 | [Esportare una pagina in PDF ed Excel](0130-esportazione-pdf-excel.md) | accettata |

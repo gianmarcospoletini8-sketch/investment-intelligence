@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import ExportButtons from "@/components/ExportButtons";
 import QuickSearch from "@/components/QuickSearch";
 import { useLang, useTr } from "@/components/LangProvider";
 import { NAV } from "@/lib/i18n";
@@ -22,6 +23,7 @@ export function TopBar() {
           </Link>
         ))}
       </nav>
+      <ExportButtons />
       <button
         className="link small"
         title={tr("Switch to English", "Passa all'italiano")}
