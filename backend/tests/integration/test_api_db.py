@@ -625,3 +625,11 @@ def test_quarter_report(client: TestClient) -> None:
     if r.status_code == 200:
         assert r.json()["voci"]
     assert client.get("/api/v1/instruments/ZZZ/quarter-report").status_code == 404
+
+
+def test_index_sp500(client: TestClient) -> None:
+    """Costituenti S&P 500 (ADR 0133): senza file storico 404, con il file l'elenco."""
+    r = client.get("/api/v1/index/sp500")
+    assert r.status_code in (200, 404), r.text
+    if r.status_code == 200:
+        assert r.json()["numero"] > 400

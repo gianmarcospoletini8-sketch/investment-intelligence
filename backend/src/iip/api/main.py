@@ -35,6 +35,7 @@ from iip.analysis import (
     calibration,
     cb_liquidity,
     compare,
+    constituents,
     crash_plan,
     decision,
     dividends,
@@ -303,6 +304,24 @@ def watchlist(wl: WatchlistDep, settings: SettingsDep) -> list[dict[str, Any]]:
     ]
 
 
+@app.get("/api/v1/index/sp500")
+def index_sp500(
+    settings: SettingsDep,
+    wl: WatchlistDep,
+    browse: BrowseDep,
+    anni: Annotated[int, Query(ge=1, le=30)] = 5,
+) -> dict[str, Any]:
+    """Costituenti dell'S&P 500 con ingressi e uscite (ADR 0133)."""
+    names = _sec_ticker_names(settings)
+    storico = Path(settings.watchlist_path).parent / "storico"
+    try:
+        return constituents.view(storico, wl, browse, names, now().date(), anni)
+    except FileNotFoundError as exc:
+        raise HTTPException(404, "file storico dei membri non trovato") from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
 @app.get("/api/v1/historical-universe")
 def historical_universe(session: SessionDep, settings: SettingsDep) -> dict[str, Any]:
     """Universo storico della taratura (ADR 0032): i titoli del campione con il loro stato e
@@ -397,6 +416,28 @@ def _sec_names(settings: Settings) -> dict[str, str]:
         names = {}
     _SEC_NAMES.update(at=t, names=names)
     return names
+
+
+_SEC_TICKERS: dict[str, Any] = {"at": None, "names": {}}
+
+
+def _sec_ticker_names(settings: Settings) -> dict[str, str]:
+    """Nome della societa' per ticker (elenco SEC corrente, una volta al giorno)."""
+    if "@" not in settings.sec_user_agent:
+        return {}
+    t = now()
+    at, names = _SEC_TICKERS["at"], _SEC_TICKERS["names"]
+    ttl = _SEC_NAMES_TTL_S if names else _SEC_NAMES_RETRY_S
+    if at is not None and (t - at).total_seconds() < ttl:
+        return dict(names)
+    try:
+        ciks = sec_listings.SecListingsAdapter(settings.sec_user_agent).ticker_ciks()
+        by_cik = _sec_names(settings)
+        names = {tk: by_cik[c] for tk, c in ciks.items() if c in by_cik}
+    except (ProviderError, ValueError, OSError):
+        names = {}
+    _SEC_TICKERS.update(at=t, names=names)
+    return dict(names)
 
 
 def _general_rows(

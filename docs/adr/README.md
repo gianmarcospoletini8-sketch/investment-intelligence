@@ -114,3 +114,4 @@
 | 0130 | [Esportare una pagina in PDF ed Excel](0130-esportazione-pdf-excel.md) | accettata |
 | 0131 | [Versione per telefono](0131-versione-telefono.md) | accettata |
 | 0132 | [Modalita' didattica](0132-modalita-didattica.md) | accettata |
+| 0133 | [Costituenti degli indici (S&P 500)](0133-costituenti-indici.md) | accettata |

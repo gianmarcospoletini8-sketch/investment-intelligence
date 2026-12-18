@@ -201,6 +201,18 @@ export interface QuarterReportText {
   nota?: string | null;
 }
 
+export interface IndexMembers {
+  indice: string;
+  al: string;
+  file_aggiornato_al: string | null;
+  membri: { ticker: string; id: string; nome: string | null; dal: string; anni: number; in_watchlist: boolean; pagina: boolean }[];
+  numero: number;
+  cambi: { data: string; ticker: string; evento: "ingresso" | "uscita" }[];
+  anni_cambi: number;
+  ricambio: { anni: number; membri_allora: number; ancora_dentro: number; quota: number | null };
+  fonte: string;
+}
+
 export interface WhatIf {
   as_of: string;
   nota: string;
@@ -3250,6 +3262,7 @@ export const api = {
     }),
   aiTrialRate: (id: number, voto: number, nota = "") =>
     call<{ id: number }>(`/ai/trial/ratings/${id}`, { method: "POST", body: JSON.stringify({ voto, nota }) }),
+  sp500: (anni: number) => call<IndexMembers>(`/index/sp500${q({ anni })}`),
   screenerFields: () => call<ScreenField[]>("/screener/fields"),
   screenQuestion: (domanda: string) =>
     call<ScreenQuestion>("/screener/question", { method: "POST", body: JSON.stringify({ domanda }) }),
