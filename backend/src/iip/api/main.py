@@ -63,6 +63,7 @@ from iip.analysis import (
     risk_premium,
     risks,
     scenario,
+    screen_question,
     seasonality,
     segments,
     sensitivity,
@@ -210,6 +211,7 @@ def get_optional_structured(
 
 SessionDep = Annotated[Session, Depends(get_session)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
+StructuredDep = Annotated[StructuredClient, Depends(get_structured)]
 WatchlistDep = Annotated[Watchlist, Depends(get_watchlist)]
 AsOf = Annotated[date | None, Query(description="Solo dati noti entro questa data (AAAA-MM-GG)")]
 
@@ -1354,6 +1356,22 @@ def screener(
         raise HTTPException(422, f"screener non possibile: {exc}") from exc
 
 
+class ScreenQuestion(BaseModel):
+    domanda: str
+
+
+@app.post("/api/v1/screener/question")
+def screener_question(
+    body: ScreenQuestion, session: SessionDep, settings: SettingsDep, llm: StructuredDep
+) -> dict[str, Any]:
+    """Domanda in italiano tradotta in uno screen (ADR 0128): restituisce la specifica da
+    controllare ed eseguire, non i risultati."""
+    try:
+        return screen_question.translate(Repository(session), llm, settings, body.domanda, now)
+    except (BudgetExceededError, LookupError, ValueError) as exc:
+        raise _ai_errors(exc) from exc
+
+
 @app.get("/api/v1/screener/{run_id}")
 def screener_run(run_id: int, session: SessionDep) -> dict[str, Any]:
     r = Repository(session).calc_run(run_id)
@@ -1851,8 +1869,6 @@ def ai_usage_view(
 
 
 # --- AI per le decisioni (Fase 5.5, ADR 0029) -------------------------------------------
-
-StructuredDep = Annotated[StructuredClient, Depends(get_structured)]
 
 
 class AiCommentRequest(BaseModel):
