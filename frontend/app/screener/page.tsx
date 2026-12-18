@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import ScreenView from "@/components/ScreenView";
 import { ErrorNote, useLoad } from "@/components/bits";
-import { api, type Screen } from "@/lib/api";
+import { api, type Screen, type ScreenQuestion } from "@/lib/api";
 import { dateTime } from "@/lib/format";
 
 // Stesso contenuto di config/screener_esempio.json.
@@ -29,6 +29,23 @@ export default function Screener() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<Screen | null>(null);
+  const [question, setQuestion] = useState("");
+  const [asked, setAsked] = useState<ScreenQuestion | null>(null);
+  const [asking, setAsking] = useState(false);
+
+  const ask = async () => {
+    setAsking(true);
+    setError(null);
+    try {
+      const a = await api.screenQuestion(question);
+      setAsked(a);
+      setText(JSON.stringify(a.specifica, null, 2));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setAsking(false);
+    }
+  };
 
   const launch = async () => {
     let spec: unknown;
@@ -58,6 +75,33 @@ export default function Screener() {
         (e perche'), oppure non valutabile (e quale dato manca).
       </p>
       <div className="card">
+        <p className="small">
+          <strong>Chiedi in italiano</strong> (l&apos;AI traduce la domanda nei filtri qui sotto, poi li controlli ed esegui):
+        </p>
+        <div className="actions">
+          <input
+            className="search"
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && question.trim()) void ask();
+            }}
+            placeholder="es. aziende poco indebitate con ROIC sopra il 15% e P/E sotto 20"
+            style={{ flex: 1, minWidth: 280 }}
+          />
+          <button onClick={() => void ask()} disabled={asking || question.trim().length < 5}>
+            {asking ? "Traduzione..." : "Traduci in filtri"}
+          </button>
+        </div>
+        {asked ? (
+          <p className="small">
+            {asked.filtri_leggibili.join(" · ")}. {asked.spiegazione}
+            {asked.non_tradotto ? <span className="muted"> Non tradotto: {asked.non_tradotto}</span> : null}{" "}
+            <span className="muted">
+              ({asked.riusato ? "traduzione gia' fatta, nessun costo" : `costo ${asked.costo_usd.toFixed(4)} USD`})
+            </span>
+          </p>
+        ) : null}
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}

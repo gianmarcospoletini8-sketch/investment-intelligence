@@ -174,6 +174,16 @@ export interface Analogs {
   nota: string;
 }
 
+export interface ScreenQuestion {
+  specifica: Record<string, unknown>;
+  filtri_leggibili: string[];
+  spiegazione: string;
+  non_tradotto: string;
+  riusato: boolean;
+  costo_usd: number;
+  nota: string;
+}
+
 export interface WhatIf {
   as_of: string;
   nota: string;
@@ -3220,6 +3230,8 @@ export const api = {
   aiTrialRate: (id: number, voto: number, nota = "") =>
     call<{ id: number }>(`/ai/trial/ratings/${id}`, { method: "POST", body: JSON.stringify({ voto, nota }) }),
   screenerFields: () => call<ScreenField[]>("/screener/fields"),
+  screenQuestion: (domanda: string) =>
+    call<ScreenQuestion>("/screener/question", { method: "POST", body: JSON.stringify({ domanda }) }),
   screen: (id: number) => call<Screen>(`/screener/${id}`),
   runScreen: (specifica: unknown, asOf?: string) =>
     call<Screen>(`/screener${q({ as_of: asOf })}`, { method: "POST", body: JSON.stringify({ specifica }) }),

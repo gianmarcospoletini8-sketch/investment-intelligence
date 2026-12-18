@@ -109,3 +109,4 @@
 | 0125 | [Insider (moduli SEC 4 e 5)](0125-insider.md) | accettata |
 | 0126 | [Calcolatore BTP e titoli di Stato](0126-calcolatore-btp.md) | accettata |
 | 0127 | [Analoghi storici](0127-analoghi-storici.md) | accettata |
+| 0128 | [Domanda in italiano tradotta in screen](0128-domanda-screener.md) | accettata |
