@@ -14,6 +14,7 @@ import NewsView from "@/components/NewsView";
 import LiquidityView from "@/components/LiquidityView";
 import RedFlagsView from "@/components/RedFlagsView";
 import EarningsQualityView from "@/components/EarningsQualityView";
+import AnalogsView from "@/components/AnalogsView";
 import SeasonalityView from "@/components/SeasonalityView";
 import InsiderView from "@/components/InsiderView";
 import PayView from "@/components/PayView";
@@ -220,6 +221,11 @@ export default function Titolo() {
       <section className="card" id="stagionalita">
         <h2>Stagionalità</h2>
         <SeasonalityView id={id} asOf={asOf || undefined} />
+      </section>
+
+      <section className="card" id="analoghi">
+        <h2>Analoghi storici</h2>
+        <AnalogsView id={id} asOf={asOf || undefined} />
       </section>
 
       {item?.valutabile ? (

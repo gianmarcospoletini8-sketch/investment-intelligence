@@ -140,6 +140,40 @@ export interface BondCalc {
   avvertenza: string;
 }
 
+export interface AnalogRow {
+  id: string;
+  dal: string;
+  al: string;
+  correlazione: number;
+  rendimento_dopo: number;
+  percorso: number[];
+}
+
+export interface Analogs {
+  titolo: string;
+  dal: string;
+  al: string;
+  finestra_mesi: number;
+  orizzonte_mesi: number;
+  percorso: number[];
+  analoghi: AnalogRow[];
+  finestre_esaminate: number;
+  titoli_esaminati: number;
+  confronto: {
+    valutabile: boolean;
+    motivo?: string;
+    media_analoghi?: number;
+    media_base?: number;
+    mediana_analoghi?: number;
+    quota_positivi_analoghi?: number;
+    quota_positivi_base?: number;
+    p_mann_whitney?: number;
+    p_a_caso?: number;
+    finestre_base?: number;
+  };
+  nota: string;
+}
+
 export interface WhatIf {
   as_of: string;
   nota: string;
@@ -3102,6 +3136,8 @@ export const api = {
     call<SegmentsData>(`/instruments/${encodeURIComponent(id)}/segments${q({ as_of: asOf })}`),
   earningsQuality: (id: string, asOf?: string) =>
     call<EarningsQuality>(`/instruments/${encodeURIComponent(id)}/earnings-quality${q({ as_of: asOf })}`),
+  analogs: (id: string, p: { mesi: number; dopo: number; esteso: boolean; as_of?: string }) =>
+    call<Analogs>(`/instruments/${encodeURIComponent(id)}/analogs${q({ ...p, esteso: p.esteso ? "true" : undefined })}`),
   seasonality: (id: string, asOf?: string) =>
     call<Seasonality>(`/instruments/${encodeURIComponent(id)}/seasonality${q({ as_of: asOf })}`),
   insider: (id: string, asOf?: string) =>
