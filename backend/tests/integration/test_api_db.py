@@ -602,3 +602,17 @@ def test_bond_calc_endpoint(client: TestClient) -> None:
     assert body["rendimento_lordo"] > 0.03 and body["curva_aaa"] is None
     bad = {"prezzo": 98, "cedola": 0.03, "scadenza": "2020-01-01", "acquisto": "2026-06-01"}
     assert client.get("/api/v1/bond-calc", params=bad).status_code == 422
+
+
+def test_analogs(client: TestClient) -> None:
+    """Analoghi storici (ADR 0127): forma, orizzonte e confronto con la base."""
+    r = client.get("/api/v1/instruments/EXMPL/analogs", params={"mesi": 6, "dopo": 1})
+    assert r.status_code == 200
+    out = r.json()
+    assert out["titoli_esaminati"] >= 1 and len(out["percorso"]) == 6
+    assert out["finestra_mesi"] == 6 and "valutabile" in out["confronto"]
+    for a in out["analoghi"]:
+        assert a["correlazione"] >= 0.7 and len(a["percorso"]) <= 7
+    assert client.get("/api/v1/instruments/ZZZ/analogs").status_code == 404
+    too_long = client.get("/api/v1/instruments/EXMPL/analogs", params={"mesi": 60})
+    assert too_long.status_code == 422

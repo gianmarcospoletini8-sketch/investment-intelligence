@@ -28,6 +28,7 @@ from iip.analysis import (
     ai_numbers,
     ai_usage,
     alerts,
+    analogs,
     bonds,
     breadth,
     broker_import,
@@ -734,6 +735,35 @@ def instrument_seasonality(
     per le prove multiple."""
     try:
         return seasonality.view(Repository(session), wl, instrument, _as_of(as_of), anni)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.get("/api/v1/instruments/{instrument}/analogs")
+def instrument_analogs(
+    instrument: str,
+    session: SessionDep,
+    wl: WatchlistDep,
+    browse: BrowseDep,
+    as_of: AsOf = None,
+    mesi: Annotated[int, Query(ge=6, le=60)] = 24,
+    dopo: Annotated[int, Query(ge=1, le=36)] = 12,
+    correlazione: Annotated[float, Query(ge=0.0, le=0.99)] = 0.7,
+    esteso: bool = False,
+) -> dict[str, Any]:
+    """Analoghi storici (ADR 0127): i periodi passati con un percorso di prezzo simile agli
+    ultimi ``mesi`` e cosa e' successo nei ``dopo`` mesi seguenti, contro la base.
+    ``esteso`` cerca anche nell'universo storico (piu' lento)."""
+    universe = browse if esteso else wl
+    if universe.instrument(instrument) is None and browse.instrument(instrument) is not None:
+        item = browse.instrument(instrument)
+        universe = universe.model_copy(update={"instruments": [item, *universe.instruments]})
+    try:
+        return analogs.view(
+            Repository(session), universe, instrument, _as_of(as_of), mesi, dopo, correlazione
+        )
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
     except ValueError as exc:
