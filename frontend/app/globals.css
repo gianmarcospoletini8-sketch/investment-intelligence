@@ -156,3 +156,24 @@ button.badge { border: 1px solid var(--border); background: var(--surface-0); co
   table { font-size: 10pt; }
   a { color: inherit; text-decoration: none; }
 }
+
+/* Telefono e tablet (ADR 0131): intestazione su piu' righe con il menu che scorre di lato,
+   tabelle larghe che scorrono invece di uscire dallo schermo, campi a tutta larghezza. */
+@media (max-width: 760px) {
+  header.top { flex-wrap: wrap; gap: 10px 14px; padding: 10px 12px; }
+  header.top nav {
+    order: 3; width: 100%; overflow-x: auto; white-space: nowrap; gap: 14px;
+    padding-bottom: 4px; -webkit-overflow-scrolling: touch;
+  }
+  .quick-search { order: 2; flex: 1 1 160px; }
+  .quick-search input { width: 100%; }
+  .quick-search-list { width: min(380px, calc(100vw - 24px)); }
+  main { padding: 12px; }
+  h1 { font-size: 1.35rem; }
+  .card { padding: 12px; }
+  table { display: block; overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; }
+  .grid2, .grid3 { grid-template-columns: 1fr; }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .actions > label, .actions > input, .actions > select { flex: 1 1 140px; }
+  input, select, textarea, button { font-size: 16px; } /* niente zoom automatico su iPhone */
+}
