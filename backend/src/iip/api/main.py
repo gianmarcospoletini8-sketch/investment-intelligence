@@ -1871,7 +1871,6 @@ def ai_usage_view(
 # --- AI per le decisioni (Fase 5.5, ADR 0029) -------------------------------------------
 
 
-
 class AiCommentRequest(BaseModel):
     titolo: str
     forza: bool = False
