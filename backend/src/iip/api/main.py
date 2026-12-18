@@ -47,6 +47,7 @@ from iip.analysis import (
     inflation,
     insider,
     liquidity,
+    look_through,
     news,
     news_impact,
     news_moves,
@@ -1788,6 +1789,26 @@ def broker_import_view(
     known = _general_rows(session, settings, wl, last.get)
     try:
         return broker_import.view(session, browse, known, req.testo, now())
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+class LookThroughPosition(BaseModel):
+    id: str = Field(min_length=1, max_length=20)
+    valore: float = Field(ge=0, le=1e9)
+    composizione_csv: str | None = Field(None, max_length=3_000_000)
+
+
+class LookThroughRequest(BaseModel):
+    posizioni: list[LookThroughPosition]
+
+
+@app.post("/api/v1/look-through")
+def portfolio_look_through(body: LookThroughRequest, wl: WatchlistDep) -> dict[str, Any]:
+    """Look-through (ADR 0135): titoli, settori e paesi sommando posizioni dirette e
+    contenuto degli ETF dai file di composizione caricati. Nulla viene salvato."""
+    try:
+        return look_through.view(wl, [p.model_dump() for p in body.posizioni])
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
 

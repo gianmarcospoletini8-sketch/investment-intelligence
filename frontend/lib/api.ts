@@ -231,6 +231,51 @@ export interface ShortInterest {
   nota: string;
 }
 
+export interface LookThroughShare {
+  nome: string;
+  valore: number;
+  peso: number;
+}
+
+export interface LookThrough {
+  totale: number;
+  titoli: {
+    ticker: string;
+    nome: string;
+    valore: number;
+    peso: number;
+    via: string[];
+  }[];
+  numero_titoli: number;
+  primi_10: number;
+  concentrazione_hhi: number;
+  titoli_equivalenti: number | null;
+  settori: LookThroughShare[];
+  paesi: LookThroughShare[];
+  non_attribuito: number;
+  sovrapposizioni: {
+    a: string;
+    b: string;
+    titoli_comuni: number;
+    sovrapposizione: number;
+  }[];
+  file: {
+    id: string;
+    formato: string;
+    righe: number;
+    somma_pesi: number;
+    scartate: string[];
+  }[];
+  nota: string;
+  versione_modello: string;
+}
+
+export interface LookThroughInput {
+  id: string;
+  valore: number;
+  composizione_csv?: string | null;
+}
+
 export interface WhatIf {
   as_of: string;
   nota: string;
@@ -3243,6 +3288,11 @@ export const api = {
   instrumentInfo: (id: string) => call<GeneralItem>(`/instruments/${encodeURIComponent(id)}/info`),
   generalList: () => call<{ strumenti: GeneralItem[] }>("/general-list"),
   firstRun: () => call<FirstRun>("/first-run"),
+  lookThrough: (posizioni: LookThroughInput[]) =>
+    call<LookThrough>("/look-through", {
+      method: "POST",
+      body: JSON.stringify({ posizioni }),
+    }),
   brokerImport: (testo: string) =>
     call<BrokerImport>("/broker-import", { method: "POST", body: JSON.stringify({ testo }) }),
   chartNotes: (id: string) =>

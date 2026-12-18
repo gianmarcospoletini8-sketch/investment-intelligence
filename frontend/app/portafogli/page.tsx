@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import PortfolioView from "@/components/PortfolioView";
 import BrokerImportCard from "@/components/BrokerImportCard";
+import LookThroughCard from "@/components/LookThroughCard";
 import { ErrorNote, useLoad } from "@/components/bits";
 import { api, type Portfolio } from "@/lib/api";
 import { dateTime, num, pct } from "@/lib/format";
@@ -71,6 +72,7 @@ export default function Portafogli() {
         successiva, costi, imposte, dividendi e cambi BCE. Le posizioni reali si possono leggere dal file del broker (qui sotto).
       </p>
       <BrokerImportCard onUse={(spec) => setText(JSON.stringify(spec, null, 2))} />
+      <LookThroughCard />
       <div className="card">
         <textarea
           value={text}

@@ -640,3 +640,19 @@ def test_short_interest(client: TestClient) -> None:
     out = client.get("/api/v1/instruments/EXMPL/short-interest").json()
     assert out["livello"] == "non disponibile" and out["storico"] == [] and out["vecchio"]
     assert client.get("/api/v1/instruments/ZZZ/short-interest").status_code == 404
+
+
+def test_look_through(client: TestClient) -> None:
+    """Look-through (ADR 0135): posizione diretta + ETF con composizione caricata."""
+    csv_text = "ticker;nome;settore;paese;peso\nEXMPL;Example;IT;US;20\nOTHER;Other;Energia;US;80\n"
+    body = {
+        "posizioni": [
+            {"id": "EXMPL", "valore": 1000},
+            {"id": "BENCH", "valore": 1000, "composizione_csv": csv_text},
+        ]
+    }
+    r = client.post("/api/v1/look-through", json=body)
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["titoli"][0]["ticker"] == "EXMPL" and out["titoli"][0]["valore"] == 1200
+    assert client.post("/api/v1/look-through", json={"posizioni": []}).status_code == 422
