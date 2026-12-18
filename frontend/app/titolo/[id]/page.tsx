@@ -14,6 +14,7 @@ import NewsView from "@/components/NewsView";
 import LiquidityView from "@/components/LiquidityView";
 import RedFlagsView from "@/components/RedFlagsView";
 import EarningsQualityView from "@/components/EarningsQualityView";
+import QuarterReportView from "@/components/QuarterReportView";
 import AnalogsView from "@/components/AnalogsView";
 import SeasonalityView from "@/components/SeasonalityView";
 import InsiderView from "@/components/InsiderView";
@@ -232,6 +233,13 @@ export default function Titolo() {
         <section className="card" id="insider">
           <h2>Insider: acquisti e vendite dei dirigenti</h2>
           <InsiderView id={id} asOf={asOf || undefined} />
+        </section>
+      ) : null}
+
+      {item?.valutabile ? (
+        <section className="card" id="ultimo-trimestre">
+          <h2>Ultimo trimestre</h2>
+          <QuarterReportView id={id} asOf={asOf || undefined} />
         </section>
       ) : null}
 

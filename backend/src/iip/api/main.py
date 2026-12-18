@@ -56,6 +56,7 @@ from iip.analysis import (
     portfolio,
     quarantine,
     quarter,
+    quarter_report,
     recession,
     red_flags,
     regimes,
@@ -770,6 +771,30 @@ def instrument_analogs(
         raise HTTPException(404, str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+
+
+@app.get("/api/v1/instruments/{instrument}/quarter-report")
+def instrument_quarter_report(
+    instrument: str, session: SessionDep, wl: BrowseDep, as_of: AsOf = None
+) -> dict[str, Any]:
+    """Ultimo trimestre contro lo stesso dell'anno prima, dai depositi (ADR 0129)."""
+    try:
+        return quarter_report.view(Repository(session), wl, instrument, _as_of(as_of))
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.post("/api/v1/instruments/{instrument}/quarter-report/explain")
+def instrument_quarter_report_explain(
+    instrument: str, session: SessionDep, settings: SettingsDep, wl: BrowseDep, llm: StructuredDep
+) -> dict[str, Any]:
+    """Riassunto trimestrale di Claude Haiku sugli stessi numeri (ADR 0129)."""
+    try:
+        return quarter_report.explain(Repository(session), llm, settings, wl, instrument, now)
+    except (BudgetExceededError, LookupError, ValueError) as exc:
+        raise _ai_errors(exc) from exc
 
 
 @app.get("/api/v1/instruments/{instrument}/insider")

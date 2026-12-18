@@ -184,6 +184,23 @@ export interface ScreenQuestion {
   nota: string;
 }
 
+export interface QuarterReport {
+  periodo: { dal: string; al: string; tipo: string };
+  anno_prima: { dal: string; al: string } | null;
+  valuta: string;
+  voci: { voce: string; ora: string | null; anno_prima: string | null; variazione: string | null }[];
+  depositi: string[];
+  avvisi: string[];
+  nota: string;
+}
+
+export interface QuarterReportText {
+  testo: { sintesi: string; positivi: string[]; negativi: string[] } | null;
+  riusato: boolean;
+  costo_usd: number;
+  nota?: string | null;
+}
+
 export interface WhatIf {
   as_of: string;
   nota: string;
@@ -3144,6 +3161,10 @@ export const api = {
   sideBySide: (ids: string[]) => call<SideBySide>(`/side-by-side${q({ ids: ids.join(",") })}`),
   segments: (id: string, asOf?: string) =>
     call<SegmentsData>(`/instruments/${encodeURIComponent(id)}/segments${q({ as_of: asOf })}`),
+  quarterReport: (id: string, asOf?: string) =>
+    call<QuarterReport>(`/instruments/${encodeURIComponent(id)}/quarter-report${q({ as_of: asOf })}`),
+  quarterReportExplain: (id: string) =>
+    call<QuarterReportText>(`/instruments/${encodeURIComponent(id)}/quarter-report/explain`, { method: "POST" }),
   earningsQuality: (id: string, asOf?: string) =>
     call<EarningsQuality>(`/instruments/${encodeURIComponent(id)}/earnings-quality${q({ as_of: asOf })}`),
   analogs: (id: string, p: { mesi: number; dopo: number; esteso: boolean; as_of?: string }) =>

@@ -616,3 +616,12 @@ def test_analogs(client: TestClient) -> None:
     assert client.get("/api/v1/instruments/ZZZ/analogs").status_code == 404
     too_long = client.get("/api/v1/instruments/EXMPL/analogs", params={"mesi": 60})
     assert too_long.status_code == 422
+
+
+def test_quarter_report(client: TestClient) -> None:
+    """Riassunto trimestrale (ADR 0129): con soli esercizi annuali non c'e' un trimestre."""
+    r = client.get("/api/v1/instruments/EXMPL/quarter-report")
+    assert r.status_code in (200, 422), r.text
+    if r.status_code == 200:
+        assert r.json()["voci"]
+    assert client.get("/api/v1/instruments/ZZZ/quarter-report").status_code == 404
