@@ -116,3 +116,4 @@
 | 0132 | [Modalita' didattica](0132-modalita-didattica.md) | accettata |
 | 0133 | [Costituenti degli indici (S&P 500)](0133-costituenti-indici.md) | accettata |
 | 0134 | [Posizioni corte (short interest)](0134-posizioni-corte.md) | accettata |
+| 0135 | [Radiografia del portafoglio](0135-look-through.md) | accettata |
