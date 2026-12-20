@@ -3319,10 +3319,10 @@ export const api = {
   removeFromWatchlist: (id: string) =>
     call<{ id: string }>(`/watchlist/aggiunti/${encodeURIComponent(id)}`, { method: "DELETE" }),
   calibration: () => call<CalibrationState>("/calibration"),
-  calibrationStart: (anni: number, universo_storico = false, imposte = true) =>
+  calibrationStart: (anni: number, universo_storico = false, imposte = true, capitale: number | null = null) =>
     call<{ avviata: boolean; anni: number }>("/calibration", {
       method: "POST",
-      body: JSON.stringify({ anni, universo_storico, imposte }),
+      body: JSON.stringify({ anni, universo_storico, imposte, capitale }),
     }),
   aiTrial: (mostra = false) => call<Trial>(`/ai/trial${q({ mostra: mostra ? "true" : undefined })}`),
   aiTrialStart: (titoli = 10) =>

@@ -779,6 +779,12 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="simulazione senza imposte italiane e bollo (di norma incluse, ADR 0042)",
     )
+    ta.add_argument(
+        "--capitale",
+        type=float,
+        default=None,
+        help="capitale della simulazione in euro (di norma IIP_PAPER_CAPITAL_EUR)",
+    )
     sub.add_parser("maestri")
     pm = sub.add_parser("promemoria-mese")
     pm.add_argument("--invia", action="store_true", help="manda subito su Telegram e registra")
@@ -981,7 +987,7 @@ def main(argv: list[str] | None = None) -> int:
                     settings.equity_risk_premium,
                     lambda i, n: print(f"\r{i}/{n} fine mese", end="", file=sys.stderr),  # noqa: T201
                     None,
-                    settings.paper_capital_eur,
+                    args.capitale or settings.paper_capital_eur,
                     hist,
                     not args.lordo,
                 )
