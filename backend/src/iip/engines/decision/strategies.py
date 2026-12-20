@@ -38,7 +38,7 @@ from collections.abc import Mapping, Sequence
 from datetime import date
 from typing import NamedTuple
 
-STRATEGY_VERSION = "1.2"  # 1.1: multifattore; 1.2: copia i maestri (13F)
+STRATEGY_VERSION = "2.0"  # 1.1 multifattore; 1.2 maestri (13F); 2.0 libreria (ADR 0100)
 TOP_STOCKS = 20
 TOP_ETFS = 3
 TOP_MULTI = 40
@@ -62,6 +62,17 @@ STRATEGY_LABELS = {
     "nucleo_rotazione_etf": "70% S&P 500 + 30% rotazione ETF",
     "nucleo_multifattore": "70% S&P 500 + 30% multifattore",
     "nucleo_maestri": "70% S&P 500 + 30% copia i maestri",
+    # libreria "Strategie d'investimento" (ADR 0100, strategies_ext.py)
+    "bassa_volatilita": "Bassa volatilita': 40 titoli meno volatili",
+    "conservativa": "Formula conservativa: bassa volatilita' + momentum + valore",
+    "formula_magica": "Formula magica: rendimento degli utili + qualita' (30 titoli)",
+    "tendenza_10_mesi": "Tendenza a 10 mesi: S&P 500 o titoli di Stato brevi",
+    "momentum_doppio": "Momentum doppio: S&P 500, resto del mondo o obbligazioni",
+    "volatilita_obiettivo": "Volatilita' obiettivo 15%: S&P 500 + titoli di Stato brevi",
+    "parita_rischio": "Parita' di rischio: azioni, Treasury lunghi, oro, materie prime",
+    "fattori_con_tendenza": "Nuova: multifattore con filtro di tendenza",
+    "difesa_attiva": "Nuova: 50% bassa volatilita' + 50% momentum doppio",
+    "bilanciere": "Nuova: 50% momentum + 50% bassa volatilita'",
 }
 
 Levels = Mapping[str, Mapping[date, float]]  # strumento -> fine mese -> livello

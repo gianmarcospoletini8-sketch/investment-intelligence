@@ -19,6 +19,7 @@ from iip.analysis import goals as goals_analysis
 from iip.analysis.ucits import load_pairs
 from iip.core.watchlist import Watchlist
 from iip.db.repository import Repository
+from iip.engines.decision.strategies import STRATEGY_LABELS
 from iip.engines.goals.montecarlo import GoalSpec
 from iip.engines.modes.monthly import MAX_ORDER_COST, Holding, Target, monthly_plan
 from iip.engines.modes.profile import (
@@ -28,7 +29,7 @@ from iip.engines.modes.profile import (
     sleeves,
     suggest,
 )
-from iip.engines.modes.promotion import STALE_DAYS, Promotion, evaluate, summarize
+from iip.engines.modes.promotion import CANDIDATES, STALE_DAYS, Promotion, evaluate, summarize
 
 CONFIG_FILE = "modalita.json"
 PROFILE_FILE = "profilo_investitore.json"
@@ -42,7 +43,7 @@ STRATEGY_NAMES = {
     "rotazione_etf": "Rotazione fra gli ETF",
     "multifattore": "Multifattore: qualita' + valore + momentum",
     "maestri": "Copia i maestri: idee migliori dei grandi gestori (13F)",
-}
+} | {k: STRATEGY_LABELS[k] for k in CANDIDATES if k in STRATEGY_LABELS}
 DISCLAIMER = (
     "Le modalita' applicano regole fissate in anticipo e provate sul passato: non promettono "
     "rendimenti, non conoscono la tua situazione completa e non sono consulenza finanziaria. "

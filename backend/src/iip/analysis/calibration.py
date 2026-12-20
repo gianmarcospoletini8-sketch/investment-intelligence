@@ -77,6 +77,18 @@ from iip.engines.decision.strategies import (
     multifactor,
     stock_momentum,
 )
+from iip.engines.decision.strategies_ext import (
+    blend,
+    conservative,
+    dual_momentum,
+    low_volatility,
+    magic_formula,
+    risk_parity,
+    trend_following,
+    trend_gate,
+    volatilities,
+    volatility_target,
+)
 from iip.engines.decision.trials import (
     distribution_keys,
     is_trial,
@@ -516,6 +528,7 @@ def build_strategies(
     if masters:  # copia i maestri (ADR 0091)
         cm = from_start(copy_masters(ext, masters, grid), sim)
         extra = {"maestri": cm, "nucleo_maestri": core_satellite(cm)}
+    extra |= library_strategies(ext, sim, members, grid, series, factors, multi, mom)
     return extra | {
         "momentum": mom,
         "qualita_momentum": qmom,
@@ -525,6 +538,36 @@ def build_strategies(
         "nucleo_qualita_momentum": core_satellite(qmom),
         "nucleo_rotazione_etf": core_satellite(rot),
         "nucleo_multifattore": core_satellite(multi),
+    }
+
+
+def library_strategies(
+    ext: list[date],
+    sim: list[date],
+    members: dict[date, list[str]],
+    grid: dict[str, dict[date, float]],
+    series: dict[str, tuple[Levels, str | None]],
+    factors: dict[date, dict[str, Factors]],
+    multi: Weights,
+    mom: Weights,
+) -> dict[str, Weights]:
+    """Strategie della libreria "Strategie d'investimento" (ADR 0100): repliche della
+    letteratura e nuove combinazioni, con le regole fissate in ``strategies_ext``."""
+    daily = {iid: lv for iid, (lv, _) in series.items()}
+    vols = volatilities(ext, members, daily)
+    low = from_start(low_volatility(ext, vols), sim)
+    dual = from_start(dual_momentum(ext, grid), sim)
+    return {
+        "bassa_volatilita": low,
+        "conservativa": from_start(conservative(ext, grid, vols, factors), sim),
+        "formula_magica": from_start(magic_formula(ext, members, factors), sim),
+        "tendenza_10_mesi": from_start(trend_following(ext, grid), sim),
+        "momentum_doppio": dual,
+        "volatilita_obiettivo": from_start(volatility_target(ext, daily, grid), sim),
+        "parita_rischio": from_start(risk_parity(ext, daily, grid), sim),
+        "fattori_con_tendenza": from_start(trend_gate(ext, multi, grid), sim),
+        "difesa_attiva": blend([(low, 0.5), (dual, 0.5)]),
+        "bilanciere": blend([(mom, 0.5), (low, 0.5)]),
     }
 
 

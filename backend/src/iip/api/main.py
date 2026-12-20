@@ -72,6 +72,7 @@ from iip.analysis import (
     sensitivity,
     short_interest,
     side_by_side,
+    strategy_library,
     tax,
     today,
     ucits,
@@ -2223,6 +2224,21 @@ def ucits_equivalents(
 
 def _config_dir(settings: Settings) -> Path:
     return Path(settings.watchlist_path).parent
+
+
+@app.get("/api/v1/strategies")
+def strategies_overview(session: SessionDep, settings: SettingsDep) -> dict[str, Any]:
+    """Modalita' Strategie d'investimento (ADR 0100): le schede e le loro prove."""
+    return strategy_library.overview(Repository(session), _config_dir(settings))
+
+
+@app.get("/api/v1/strategies/{sid}")
+def strategy_detail(sid: str, session: SessionDep, settings: SettingsDep) -> dict[str, Any]:
+    """Una scheda completa con il testo e le prove nella Taratura."""
+    try:
+        return strategy_library.detail(Repository(session), _config_dir(settings), sid)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
 
 
 @app.get("/api/v1/modes")

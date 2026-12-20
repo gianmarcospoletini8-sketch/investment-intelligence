@@ -1,0 +1,50 @@
+# ADR 0100 — Modalità "Strategie d'investimento": libreria di schede e dieci strategie nuove
+
+- Stato: accettata
+- Data: 2026-12-20
+- Collegate: ADR 0032 (universo storico), 0033 (strategie alternative), 0043 (prove e Sharpe
+  sgonfiato), 0055 (modalità guidate e promozione), 0091 (Copia i maestri)
+
+## Contesto
+
+L'utente ha chiesto una nuova modalità che spieghi in dettaglio le strategie d'investimento
+che hanno battuto il mercato, o reso quanto lui con meno volatilità, e che da quelle basi
+sviluppi strategie nuove per battere l'S&P 500 o renderne quanto con meno volatilità.
+
+## Decisione
+
+1. **Schede** in `config/strategie/*.md` (33 strategie + una guida + una scheda sulle nuove):
+   Markdown con intestazione `---` (`id`, `titolo`, `famiglia`, `esito`, `prova`, `origine`,
+   `autori`). Ogni scheda: in breve, regole, origine, cosa dice la ricerca (con fonte), quando
+   non funziona, cosa fa la piattaforma. Solo numeri verificati su fonti pubblicate; le
+   strategie famose ma deboli o non replicabili sono incluse e dette tali. `prova` elenca le
+   righe della Taratura che la mettono alla prova. Stanno in `config` perché la cartella è già
+   montata nel container dell'API: per correggerle basta modificare il file.
+2. **Dieci strategie nuove** (strategie 2.0, `engines/decision/strategies_ext.py`), solo nella
+   Taratura con l'universo storico, regole copiate dalla ricerca e fissate prima di qualsiasi
+   risultato: 7 repliche (bassa volatilità, formula conservativa, formula magica, tendenza a 10
+   mesi, momentum doppio, volatilità obiettivo 15%, parità di rischio) e 3 combinazioni
+   (multifattore con filtro di tendenza, 50% bassa volatilità + 50% momentum doppio, 50%
+   momentum + 50% bassa volatilità). Gli adattamenti ai dati gratuiti (volatilità a 12 mesi
+   invece di 3 anni, valore al posto del rendimento per l'azionista, qualità della scheda al
+   posto del ROIC di Greenblatt) sono scritti nel modulo e nelle schede. Volatilità dai prezzi
+   giornalieri a rendimento totale già caricati; nessun download nuovo.
+3. Le dieci strategie entrano fra i **candidati del satellite** (ADR 0055) con le stesse regole
+   di promozione. Ogni strategia in più conta come prova: lo Sharpe sgonfiato diventa più
+   severo, ed è voluto.
+4. **Seconda prova "pari con meno rischio"** (`promotion._defensive`), che non decide il
+   satellite: in entrambe le tarature (10 e 16 anni), in tutte e due le metà, al massimo 1 punto
+   l'anno sotto l'S&P 500 e volatilità annua (dei valori di fine mese) al massimo l'85% di
+   quella dell'indice. Soglie fissate prima dei risultati.
+5. API `GET /api/v1/strategies` e `/strategies/{id}` (`analysis/strategy_library.py`), pagina
+   `/strategie` (elenco per famiglia, filtro per esito, tabella delle nuove strategie) e
+   `/strategie/[id]` (scheda completa con le prove). Markdown minimo senza HTML
+   (`lib/markdown.ts`). Nessuna migrazione.
+
+## Conseguenze
+
+- Le tarature fatte prima di questa versione non hanno le righe nuove: servono una Taratura a
+  10 e una a 16 anni con "Universo storico" per vedere gli esiti.
+- Più righe nella Taratura (10 in più): qualche secondo di calcolo in più.
+- Le schede citano studi con i loro numeri; i risultati sui dati dell'utente vengono solo dalla
+  Taratura e sono mostrati accanto, mai mescolati.
