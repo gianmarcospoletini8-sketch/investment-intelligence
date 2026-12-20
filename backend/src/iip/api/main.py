@@ -2440,6 +2440,9 @@ class CalibrationRequest(BaseModel):
     universo_storico: bool = False
     # ADR 0042: imposte italiane e bollo nella simulazione (False = al lordo)
     imposte: bool = True
+    # capitale della simulazione in euro (None = IIP_PAPER_CAPITAL_EUR): con piu' capitale la
+    # commissione minima pesa meno sulle strategie con molti titoli
+    capitale: float | None = Field(default=None, ge=1_000, le=10_000_000)
 
 
 @app.get("/api/v1/calibration")
@@ -2455,7 +2458,12 @@ def calibration_view(session: SessionDep) -> dict[str, Any]:
 
 
 def _run_calibration_background(
-    settings: Settings, wl: Watchlist, years: int, historical: bool = False, taxes: bool = True
+    settings: Settings,
+    wl: Watchlist,
+    years: int,
+    historical: bool = False,
+    taxes: bool = True,
+    capital: float | None = None,
 ) -> None:
     def progress(i: int, n: int) -> None:
         _calibration_state.update(fatti=i, totale=n)
@@ -2477,7 +2485,7 @@ def _run_calibration_background(
                 settings.equity_risk_premium,
                 progress,
                 None,
-                settings.paper_capital_eur,
+                capital or settings.paper_capital_eur,
                 hist,
                 taxes,
             )
@@ -2503,13 +2511,20 @@ def calibration_start(
         raise HTTPException(409, "una taratura e' gia' in corso")
     _calibration_state.update(in_corso=True, errore=None, fatti=0, totale=years * 12)
     background.add_task(
-        _run_calibration_background, settings, wl, years, body.universo_storico, body.imposte
+        _run_calibration_background,
+        settings,
+        wl,
+        years,
+        body.universo_storico,
+        body.imposte,
+        body.capitale,
     )
     return {
         "avviata": True,
         "anni": years,
         "universo_storico": body.universo_storico,
         "imposte": body.imposte,
+        "capitale": body.capitale or settings.paper_capital_eur,
     }
 
 

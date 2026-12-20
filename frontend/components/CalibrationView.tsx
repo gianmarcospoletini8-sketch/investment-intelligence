@@ -47,6 +47,7 @@ export function CalibrationView() {
   const [years, setYears] = useState(10);
   const [historical, setHistorical] = useState(false);
   const [taxes, setTaxes] = useState(true);
+  const [capital, setCapital] = useState<number | null>(null);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const data = s.data;
@@ -60,7 +61,7 @@ export function CalibrationView() {
     setStarting(true);
     setError(null);
     try {
-      await api.calibrationStart(years, historical, taxes);
+      await api.calibrationStart(years, historical, taxes, capital);
       s.reload();
     } catch (e) {
       setError((e as Error).message);
@@ -102,6 +103,21 @@ export function CalibrationView() {
         <label title="26% a ogni vendita in guadagno con lo zainetto, bollo 0,2% l'anno; ogni curva vale quanto resterebbe vendendo tutto quel giorno">
           <input type="checkbox" checked={taxes} disabled={!!data?.in_corso} onChange={(e) => setTaxes(e.target.checked)} />{" "}
           Con imposte italiane
+        </label>{" "}
+        <label title="Con piu' capitale la commissione minima (2,50 euro) pesa meno sulle strategie con molti titoli">
+          Capitale{" "}
+          <select
+            value={capital ?? ""}
+            disabled={!!data?.in_corso}
+            onChange={(e) => setCapital(e.target.value ? Number(e.target.value) : null)}
+          >
+            <option value="">quello del portafoglio simulato</option>
+            {[10_000, 25_000, 50_000, 100_000].map((v) => (
+              <option key={v} value={v}>
+                {amount(v, "EUR")}
+              </option>
+            ))}
+          </select>
         </label>{" "}
         <button onClick={start} disabled={starting || !!data?.in_corso}>
           {data?.in_corso ? `Taratura in corso: ${data.fatti} di ${data.totale} mesi...` : "Avvia la taratura"}
