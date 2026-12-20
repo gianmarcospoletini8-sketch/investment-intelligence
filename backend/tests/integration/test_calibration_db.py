@@ -102,3 +102,11 @@ def test_calibration_with_historical_universe(screened: Repository) -> None:  # 
     keys = {r["key"] for r in sim["risultati"]}
     assert {"strategia_momentum", "strategia_rotazione_etf", "strategia_nucleo_momentum"} <= keys
     assert set(sim["strategie"]["etichette"]) >= {"momentum", "qualita_momentum", "multifattore"}
+    # libreria "Strategie d'investimento" (ADR 0100): ogni strategia nuova ha la sua riga
+    assert {
+        "strategia_bassa_volatilita",
+        "strategia_tendenza_10_mesi",
+        "strategia_momentum_doppio",
+        "strategia_difesa_attiva",
+        "strategia_bilanciere",
+    } <= keys

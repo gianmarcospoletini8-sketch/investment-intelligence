@@ -20,6 +20,7 @@ export const NAV: ReadonlyArray<readonly [string, string, string]> = [
   ["/inizia", "Inizia qui", "Start here"],
   ["/oggi", "Oggi", "Today"],
   ["/arena", "Arena", "Arena"],
+  ["/strategie", "Strategie d'investimento", "Investment strategies"],
   ["/", "Titoli", "Stocks"],
   ["/decisioni", "Decisioni", "Decisions"],
   ["/confronto", "Confronto", "Compare"],

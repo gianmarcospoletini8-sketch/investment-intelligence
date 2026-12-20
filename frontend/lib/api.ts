@@ -3190,6 +3190,66 @@ export interface MastersOverview {
   avvertenza: string;
 }
 
+// --- strategie d'investimento (ADR 0100) ---
+export interface StrategyCheck {
+  prova: string;
+  superata: boolean | null;
+  dettaglio: string;
+}
+
+export interface StrategyNumbers {
+  anni: number;
+  rendimento_annuo: number | null;
+  meta: (number | null)[] | null;
+  volatilita: number | null;
+  perdita_massima: number | null;
+  indice: {
+    rendimento_annuo: number | null;
+    meta: (number | null)[] | null;
+    volatilita: number | null;
+    perdita_massima: number | null;
+  };
+}
+
+export interface StrategyTest {
+  chiave: string;
+  nome: string;
+  esito: "batte" | "pari_meno_rischio" | "non_supera" | "incompleta" | "non_provata" | "riferimento";
+  dieci_anni: StrategyNumbers | null;
+  sedici_anni: StrategyNumbers | null;
+  controlli: StrategyCheck[];
+  controlli_rischio: StrategyCheck[];
+}
+
+export interface StrategyCard {
+  id: string;
+  titolo: string;
+  famiglia: string;
+  esito: string;
+  esito_nome: string;
+  origine: string;
+  autori: string;
+  sommario: string;
+  prove: StrategyTest[];
+}
+
+export interface StrategyLibrary {
+  schede: StrategyCard[];
+  famiglie: string[];
+  esiti: Record<string, string>;
+  tarature: {
+    dieci_anni: { id: number; creata: string } | null;
+    sedici_anni: { id: number; creata: string } | null;
+  };
+  regole: { pari_margine: number; volatilita_massima: number };
+  avvertenza: string;
+}
+
+export interface StrategyDetail extends Omit<StrategyCard, "sommario"> {
+  testo: string;
+  avvertenza: string;
+}
+
 export const api = {
   watchlist: () => call<WatchItem[]>("/watchlist"),
   scenarioAsk: (testo: string) =>
@@ -3432,4 +3492,6 @@ export const api = {
   modesPlan: () => call<ModePlan>("/modes/plan"),
   arena: (anni?: number) => call<ArenaResult>(`/arena${q({ anni })}`),
   masters: () => call<MastersOverview>("/masters"),
+  strategyLibrary: () => call<StrategyLibrary>("/strategies"),
+  strategy: (id: string) => call<StrategyDetail>(`/strategies/${encodeURIComponent(id)}`),
 };
