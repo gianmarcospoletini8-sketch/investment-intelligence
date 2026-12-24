@@ -7,7 +7,8 @@ import type { Data } from "plotly.js";
 import { useState } from "react";
 import { ErrorNote } from "@/components/bits";
 import { useTr } from "@/components/LangProvider";
-import Chart, { AXIS, SERIES_1 } from "@/components/Plot";
+import { AXIS, SERIES_1 } from "@/components/Plot";
+import TimeChart from "@/components/TimeChart";
 import { api, type WhatIf, type WhatIfSide } from "@/lib/api";
 import { money, pct } from "@/lib/format";
 
@@ -186,7 +187,7 @@ export default function WhatIfPage() {
                   ))}
                 </tbody>
               </table>
-              <Chart
+              <TimeChart
                 data={sides.map(
                   (s, i) =>
                     ({

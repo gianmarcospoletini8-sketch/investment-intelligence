@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import BreadthCard from "@/components/BreadthCard";
 import EarningsSeasonCard from "@/components/EarningsSeasonCard";
 import LiquidityCard from "@/components/LiquidityCard";
-import Chart, { AXIS, SERIES_1 } from "@/components/Plot";
+import { AXIS, SERIES_1 } from "@/components/Plot";
+import TimeChart from "@/components/TimeChart";
 import RecessionCard from "@/components/RecessionCard";
 import RiskPremiumCard from "@/components/RiskPremiumCard";
 import { ErrorNote, Tile, useLoad } from "@/components/bits";
@@ -204,7 +205,7 @@ export default function RegimiPage() {
           {cape.length ? (
             <div className="card">
               <h2>CAPE nel tempo</h2>
-              <Chart
+              <TimeChart
                 data={[
                   {
                     x: cape.map((r) => r.month),

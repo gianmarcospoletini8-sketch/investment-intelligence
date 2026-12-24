@@ -409,10 +409,11 @@ export interface Prices {
   last_date: string | null;
 }
 
-/** Prezzi dentro la giornata (ADR 0136): scaricati al momento, non salvati. Orari in UTC. */
+/** Prezzi scaricati al momento da Yahoo e non salvati (ADR 0136). Orari in UTC; con "max" una
+ * chiusura al giorno, alle 12:00 della sua data. */
 export interface Intraday {
   instrument: string;
-  range: "1g" | "1s";
+  range: "1g" | "1s" | "max";
   source: string;
   currency: string;
   interval: string;
@@ -3339,7 +3340,7 @@ export const api = {
   newsFeed: (days = 7) => call<NewsFeed>(`/news/feed${q({ days })}`),
   prices: (id: string, days = 730, asOf?: string) =>
     call<Prices>(`/instruments/${encodeURIComponent(id)}/prices${q({ days, as_of: asOf })}`),
-  intraday: (id: string, periodo: "1g" | "1s") =>
+  intraday: (id: string, periodo: Intraday["range"]) =>
     call<Intraday>(`/instruments/${encodeURIComponent(id)}/intraday${q({ periodo })}`),
   technical: (id: string, asOf?: string, years = 3) =>
     call<Technical>(`/instruments/${encodeURIComponent(id)}/technical${q({ as_of: asOf, years })}`),

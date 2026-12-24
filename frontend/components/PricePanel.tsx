@@ -5,10 +5,12 @@ import type { Data } from "plotly.js";
 import { useEffect, useState } from "react";
 import Chart, { AXIS, SERIES_1 } from "@/components/Plot";
 import TechnicalView from "@/components/TechnicalView";
+import PeriodPicker, { Reversed, today } from "@/components/PeriodPicker";
 import { PriceChart } from "@/components/Views";
 import { ErrorNote, useLoad } from "@/components/bits";
-import { api, type ChartNote, type Intraday } from "@/lib/api";
+import { api, type ChartNote, type Intraday, type Prices } from "@/lib/api";
 import {
+  MAX,
   PERIODS,
   type Selection,
   indexRange,
@@ -22,62 +24,8 @@ import {
 
 const TEN_YEARS = 3700; // giorni, con qualche giorno di margine
 const EVERYTHING = 36500;
-
-const today = () => new Date().toISOString().slice(0, 10);
-
-function PeriodPicker({
-  sel,
-  onChange,
-  intraday,
-  asOf,
-}: {
-  sel: Selection;
-  onChange: (s: Selection) => void;
-  /** Mostra anche 1 giorno e 1 settimana. */
-  intraday: boolean;
-  asOf?: string;
-}) {
-  const custom = "from" in sel ? sel : null;
-  const max = asOf ?? today();
-  const edit = (part: Partial<{ from: string; to: string }>) => {
-    const next = { from: custom?.from ?? "", to: custom?.to ?? "", ...part };
-    onChange(next.from || next.to ? next : { preset: "1a" });
-  };
-  return (
-    <div className="actions" style={{ marginBottom: 10 }}>
-      <span className="seg" role="group" aria-label="Periodo del grafico">
-        {PERIODS.filter((p) => intraday || p.months > 0).map((p) => {
-          const on = "preset" in sel && sel.preset === p.id;
-          const blocked = p.id === "1g" && !!asOf;
-          return (
-            <button
-              key={p.id}
-              aria-pressed={on}
-              disabled={blocked}
-              title={blocked ? "Non disponibile nella vista storica: i prezzi dentro la giornata non si salvano" : p.title}
-              onClick={() => onChange({ preset: p.id })}
-            >
-              {p.label}
-            </button>
-          );
-        })}
-      </span>
-      <label className="small">
-        dal <input type="date" value={custom?.from ?? ""} max={max} onChange={(e) => edit({ from: e.target.value })} />
-      </label>
-      <label className="small">
-        al <input type="date" value={custom?.to ?? ""} max={max} onChange={(e) => edit({ to: e.target.value })} />
-      </label>
-      {custom ? (
-        <button className="link" onClick={() => onChange({ preset: "1a" })}>
-          Togli le date
-        </button>
-      ) : null}
-    </div>
-  );
-}
-
-const REVERSED = 'La data "dal" viene dopo la data "al": correggi una delle due.';
+/** Senza 1 giorno e 1 settimana. */
+const DAILY = PERIODS.filter((p) => p.months > 0 || p.id === MAX);
 
 function IntradayChart({ d }: { d: Intraday }) {
   const times = d.times.map(romeTime);
@@ -125,12 +73,18 @@ export default function PricePanel({ id, asOf, notes }: { id: string; asOf?: str
   const [sel, setSel] = useState<Selection>({ preset: "1a" });
   const [days, setDays] = useState(TEN_YEARS);
   const prices = useLoad(() => api.prices(id, days, asOf), [id, days, asOf]);
-  const [live, setLive] = useState<{ range: string; data?: Intraday; error?: string } | null>(null);
+  const [live, setLive] = useState<{ range: Intraday["range"]; data?: Intraday; error?: string } | null>(null);
 
-  const range = !asOf && "preset" in sel && (sel.preset === "1g" || sel.preset === "1s") ? sel.preset : null;
+  const stored = prices.data;
+  const preset = "preset" in sel ? sel.preset : null;
+  const from = "from" in sel ? typedDate(sel.from) : "";
+  // Tutta la storia: "Max", oppure una data prima dei prezzi salvati.
+  const beyond = !!stored && !prices.loading && !!from && (!stored.dates.length || from < stored.dates[0]);
+  const range = asOf ? null : preset === "1g" || preset === "1s" ? preset : preset === MAX || beyond ? "max" : null;
   useEffect(() => {
     if (!range) return;
     let current = true;
+    setLive(null);
     api
       .intraday(id, range)
       .then((data) => current && setLive({ range, data }))
@@ -141,22 +95,22 @@ export default function PricePanel({ id, asOf, notes }: { id: string; asOf?: str
   }, [id, range]);
 
   const pick = (s: Selection) => {
-    setLive(null);
     setSel(s);
-    // Date prima dei 10 anni gia' caricati: si chiede tutto lo storico salvato.
-    if ("from" in s) {
-      const from = typedDate(s.from);
-      if ((from && from < monthsBefore(asOf ?? today(), 120)) || (!from && typedDate(s.to))) setDays(EVERYTHING);
-    }
+    // Oltre i 10 anni gia' caricati si chiede tutto lo storico salvato.
+    const start = "from" in s ? typedDate(s.from) : "";
+    if ("from" in s ? (start ? start < monthsBefore(asOf ?? today(), 120) : !!typedDate(s.to)) : s.preset === MAX)
+      setDays(EVERYTHING);
   };
 
-  const picker = <PeriodPicker sel={sel} onChange={pick} intraday asOf={asOf} />;
-  if (range && !live) return <>{picker}<p className="muted small">Scarico i prezzi...</p></>;
-  if (range && live?.data) return <>{picker}<IntradayChart d={live.data} /></>;
-  if (range === "1g") return <>{picker}<ErrorNote error={live?.error ?? null} /></>;
+  const picker = <PeriodPicker sel={sel} onChange={pick} asOf={asOf} />;
+  const now = range && live?.range === range ? live : null;
+  if (range && !now) return <>{picker}<p className="muted small">Scarico i prezzi...</p></>;
+  if (range && range !== "max" && now?.data) return <>{picker}<IntradayChart d={now.data} /></>;
+  if (range === "1g") return <>{picker}<ErrorNote error={now?.error ?? null} /></>;
 
-  const p = prices.data;
-  if (!p || prices.loading)
+  const full = range === "max" && now?.data ? asPrices(now.data) : null;
+  const p = full ?? stored;
+  if (!p || (!full && prices.loading))
     return (
       <>
         {picker}
@@ -173,12 +127,14 @@ export default function PricePanel({ id, asOf, notes }: { id: string; asOf?: str
   return (
     <>
       {picker}
-      <ErrorNote error={prices.error} />
-      {range === "1s" ? (
-        <p className="small muted">Mostro le chiusure di ogni giorno: {live?.error}.</p>
+      <ErrorNote error={full ? null : prices.error} />
+      {now?.error ? (
+        <p className="small muted">
+          Mostro {range === "max" ? "i prezzi salvati" : "le chiusure di ogni giorno"}: {now.error}.
+        </p>
       ) : null}
       {reversed(sel) ? (
-        <div className="notice">{REVERSED}</div>
+        <Reversed />
       ) : p.dates.length && a === b ? (
         <div className="notice">
           Nessun prezzo salvato in queste date: lo storico va dal {italianDate(p.dates[0])} al{" "}
@@ -187,6 +143,12 @@ export default function PricePanel({ id, asOf, notes }: { id: string; asOf?: str
       ) : (
         <PriceChart p={shown} notes={notes} />
       )}
+      {full ? (
+        <p className="small muted">
+          Storia completa dal {italianDate(p.dates[0])}, scaricata ora da Yahoo (fonte non ufficiale) e non salvata: serve
+          solo per il grafico, non entra nei calcoli.
+        </p>
+      ) : null}
       {short && a !== b ? (
         <p className="small muted">
           I prezzi salvati partono dal {italianDate(p.dates[0])}: il periodo scelto è più lungo, il grafico mostra tutto
@@ -195,6 +157,23 @@ export default function PricePanel({ id, asOf, notes }: { id: string; asOf?: str
       ) : null}
     </>
   );
+}
+
+/** La storia completa di Yahoo nella forma dei prezzi salvati, per lo stesso grafico. */
+function asPrices(d: Intraday): Prices {
+  const dates = d.times.map((t) => t.slice(0, 10));
+  return {
+    instrument: d.instrument,
+    source: d.source,
+    currency: d.currency,
+    adjustment: "split",
+    available_sources: [d.source],
+    split_applied: [],
+    warnings: [],
+    dates,
+    close: d.close,
+    last_date: dates.at(-1) ?? null,
+  };
 }
 
 function gapDays(a: string, b: string): number {
@@ -208,15 +187,15 @@ export function TechnicalPanel({ id, asOf }: { id: string; asOf?: string }) {
   const base = asOf ?? today();
   const from = windowFor(sel, base).from;
   // Un anno in piu' di quello mostrato: la media a 200 sedute deve gia' esserci all'inizio.
-  const years = from >= monthsBefore(base, 24) ? 3 : from >= monthsBefore(base, 121) ? 11 : 20;
+  const years = from >= monthsBefore(base, 24) ? 3 : from >= monthsBefore(base, 121) ? 11 : 60;
   const tech = useLoad(() => api.technical(id, asOf, years), [id, asOf, years]);
   const last = tech.data?.dates.at(-1);
   return (
     <>
-      <PeriodPicker sel={sel} onChange={setSel} intraday={false} asOf={asOf} />
+      <PeriodPicker sel={sel} onChange={setSel} asOf={asOf} options={DAILY} />
       <ErrorNote error={tech.error} />
       {reversed(sel) ? (
-        <div className="notice">{REVERSED}</div>
+        <Reversed />
       ) : tech.data && !tech.loading ? (
         <TechnicalView t={tech.data} window={windowFor(sel, last ?? base)} />
       ) : !tech.error ? (

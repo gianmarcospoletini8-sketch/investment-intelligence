@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import type { Data } from "plotly.js";
-import Chart, { AXIS, SERIES_1 } from "@/components/Plot";
+import { AXIS, SERIES_1 } from "@/components/Plot";
+import TimeChart from "@/components/TimeChart";
 import { Tile, Warnings } from "@/components/bits";
 import type { DecisionCard, DecisionHistory, Pillar } from "@/lib/api";
 import { money, num, pct } from "@/lib/format";
@@ -301,7 +302,7 @@ export function DecisionHistoryView({ h }: { h: DecisionHistory }) {
   return (
     <>
       {pts.length > 1 ? (
-        <Chart
+        <TimeChart
           data={[
             ...band,
             { type: "scatter", mode: "lines", x, y: pts.map((p) => p.base), name: "Valore Base", line: { color: "#f47230", width: 2 } },

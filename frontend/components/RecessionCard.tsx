@@ -1,6 +1,7 @@
 "use client";
 
-import Chart, { AXIS, SERIES_1 } from "@/components/Plot";
+import { AXIS, SERIES_1 } from "@/components/Plot";
+import TimeChart from "@/components/TimeChart";
 import { ErrorNote, Tile, useLoad } from "@/components/bits";
 import { api } from "@/lib/api";
 import { num, pct } from "@/lib/format";
@@ -40,7 +41,7 @@ export default function RecessionCard() {
         </p>
       ) : null}
       {hist.length ? (
-        <Chart
+        <TimeChart
           data={[
             {
               x: hist.map((r) => r.mese),

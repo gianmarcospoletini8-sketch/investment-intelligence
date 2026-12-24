@@ -718,7 +718,7 @@ def intraday_prices(
     service: IntradayDep,
     periodo: Annotated[IntradayRange, Query()] = IntradayRange.DAY,
 ) -> dict[str, Any]:
-    """Prezzi dentro la giornata (1 giorno o 1 settimana) scaricati ora da Yahoo e non
+    """Prezzi di 1 giorno, 1 settimana o tutta la storia scaricati ora da Yahoo e non
     salvati (ADR 0136): solo per il grafico."""
     try:
         return service.chart(wl, instrument, periodo)
@@ -727,7 +727,7 @@ def intraday_prices(
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     except ProviderError as exc:
-        raise HTTPException(503, f"prezzi dentro la giornata non disponibili: {exc}") from exc
+        raise HTTPException(503, f"prezzi da Yahoo non disponibili: {exc}") from exc
 
 
 def _note_target(instrument: str, wl: Watchlist) -> str:
@@ -1291,7 +1291,7 @@ def technical(
     session: SessionDep,
     wl: BrowseDep,
     as_of: AsOf = None,
-    years: Annotated[int, Query(ge=1, le=20)] = 3,
+    years: Annotated[int, Query(ge=1, le=60)] = 3,
 ) -> dict[str, Any]:
     """Indicatori tecnici (Wilder, Appel, Bollinger, Lane, Granville) con i dati noti."""
     try:

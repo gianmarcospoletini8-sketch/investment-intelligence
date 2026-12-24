@@ -13,10 +13,10 @@ La checklist (N5) chiede l'andamento dei bilanci di Fed e BCE accanto ai mercati
 - Serie FRED sempre scaricate: WALCL (attivo della Fed, milioni di $, settimanale),
   WTREGEN (conto del Tesoro presso la Fed), RRPONTSYD (pronti contro termine inversi,
   miliardi di $, giornaliera), ECBASSETSW (attivo della BCE, milioni di €).
-- Motore `engines/regime/cb_liquidity.py` (modello 1.0): tutto in miliardi; liquidita'
+- Motore `engines/regime/cb_liquidity.py` (modello 1.1): tutto in miliardi; liquidita'
   netta della Fed = attivo - TGA - RRP; variazioni a 4, 13 e 52 settimane; stato
   "espansione" o "contrazione" dal segno della variazione a 13 settimane; storia
-  settimanale di 10 anni con SPY accanto.
+  settimanale con SPY accanto, tutta quella salvata (modello 1.0: 10 anni; vedi ADR 0136).
 - API `GET /central-bank-liquidity`, scheda nella pagina Regimi.
 
 ## Conseguenze

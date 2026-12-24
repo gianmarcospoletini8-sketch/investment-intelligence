@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import Chart, { AXIS, SERIES_1 } from "@/components/Plot";
+import { AXIS, SERIES_1 } from "@/components/Plot";
+import TimeChart from "@/components/TimeChart";
 import { ErrorNote, Tile, Warnings } from "@/components/bits";
 import { ConditionsEditor, ConditionsStatus, conditionsFromRows, useConditionRows } from "@/components/ThesisConditions";
 import type { Journal, JournalDecision, Paper, PaperTrade, ThesisMetrics } from "@/lib/api";
@@ -125,7 +126,7 @@ export function PaperView({ p, onChange }: { p: Paper; onChange: () => void }) {
         <Tile k="Perdita massima" v={pct(p.max_drawdown, 1)} sub="dal primo ordine" />
       </div>
       {p.curve.length > 1 ? (
-        <Chart
+        <TimeChart
           data={[
             { type: "scatter", mode: "lines", x, y: p.curve.map((c) => c.nav), name: "Portafoglio simulato", line: { color: SERIES_1, width: 2 } },
             {

@@ -1,6 +1,7 @@
 "use client";
 
-import Chart, { AXIS, SERIES_1 } from "@/components/Plot";
+import TimeChart from "@/components/TimeChart";
+import { AXIS, SERIES_1 } from "@/components/Plot";
 import { ErrorNote, useLoad } from "@/components/bits";
 import { api, type LiquidityChanges } from "@/lib/api";
 import { num, pct } from "@/lib/format";
@@ -92,7 +93,8 @@ export default function LiquidityCard() {
           </tbody>
         </table>
       </div>
-      <Chart
+      <TimeChart
+        initial="10a"
         data={[
           {
             x: h.map((r) => r.giorno),
@@ -121,6 +123,8 @@ export default function LiquidityCard() {
             side: "right",
             title: { text: "SPY" },
           },
+          margin: { l: 56, r: 64, t: 40, b: 44 },
+          legend: { orientation: "h", x: 0, y: 1.02, yanchor: "bottom" },
         }}
       />
       <p className="small muted">
