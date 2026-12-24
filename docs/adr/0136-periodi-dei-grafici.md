@@ -27,6 +27,8 @@ più anni un frazionamento (Nvidia 10 per 1, giugno 2024) sembrerebbe un crollo 
 - L'analisi tecnica ha lo stesso selettore da 1 mese in su, perché gli indicatori sono sulle
   chiusure. Si scarica almeno un anno in più del periodo mostrato, per avere già la media a
   200 sedute.
+- Il selettore (`components/PeriodPicker.tsx`) e' riusato nel grafico della liquidita' delle
+  banche centrali (pagina Regimi), da 1 mese in su perche' i dati sono settimanali.
 
 ## Conseguenze
 

@@ -5,11 +5,11 @@ import type { Data } from "plotly.js";
 import { useEffect, useState } from "react";
 import Chart, { AXIS, SERIES_1 } from "@/components/Plot";
 import TechnicalView from "@/components/TechnicalView";
+import PeriodPicker, { REVERSED, today } from "@/components/PeriodPicker";
 import { PriceChart } from "@/components/Views";
 import { ErrorNote, useLoad } from "@/components/bits";
 import { api, type ChartNote, type Intraday } from "@/lib/api";
 import {
-  PERIODS,
   type Selection,
   indexRange,
   italianDate,
@@ -22,62 +22,6 @@ import {
 
 const TEN_YEARS = 3700; // giorni, con qualche giorno di margine
 const EVERYTHING = 36500;
-
-const today = () => new Date().toISOString().slice(0, 10);
-
-function PeriodPicker({
-  sel,
-  onChange,
-  intraday,
-  asOf,
-}: {
-  sel: Selection;
-  onChange: (s: Selection) => void;
-  /** Mostra anche 1 giorno e 1 settimana. */
-  intraday: boolean;
-  asOf?: string;
-}) {
-  const custom = "from" in sel ? sel : null;
-  const max = asOf ?? today();
-  const edit = (part: Partial<{ from: string; to: string }>) => {
-    const next = { from: custom?.from ?? "", to: custom?.to ?? "", ...part };
-    onChange(next.from || next.to ? next : { preset: "1a" });
-  };
-  return (
-    <div className="actions" style={{ marginBottom: 10 }}>
-      <span className="seg" role="group" aria-label="Periodo del grafico">
-        {PERIODS.filter((p) => intraday || p.months > 0).map((p) => {
-          const on = "preset" in sel && sel.preset === p.id;
-          const blocked = p.id === "1g" && !!asOf;
-          return (
-            <button
-              key={p.id}
-              aria-pressed={on}
-              disabled={blocked}
-              title={blocked ? "Non disponibile nella vista storica: i prezzi dentro la giornata non si salvano" : p.title}
-              onClick={() => onChange({ preset: p.id })}
-            >
-              {p.label}
-            </button>
-          );
-        })}
-      </span>
-      <label className="small">
-        dal <input type="date" value={custom?.from ?? ""} max={max} onChange={(e) => edit({ from: e.target.value })} />
-      </label>
-      <label className="small">
-        al <input type="date" value={custom?.to ?? ""} max={max} onChange={(e) => edit({ to: e.target.value })} />
-      </label>
-      {custom ? (
-        <button className="link" onClick={() => onChange({ preset: "1a" })}>
-          Togli le date
-        </button>
-      ) : null}
-    </div>
-  );
-}
-
-const REVERSED = 'La data "dal" viene dopo la data "al": correggi una delle due.';
 
 function IntradayChart({ d }: { d: Intraday }) {
   const times = d.times.map(romeTime);
@@ -213,7 +157,7 @@ export function TechnicalPanel({ id, asOf }: { id: string; asOf?: string }) {
   const last = tech.data?.dates.at(-1);
   return (
     <>
-      <PeriodPicker sel={sel} onChange={setSel} intraday={false} asOf={asOf} />
+      <PeriodPicker sel={sel} onChange={setSel} asOf={asOf} />
       <ErrorNote error={tech.error} />
       {reversed(sel) ? (
         <div className="notice">{REVERSED}</div>
