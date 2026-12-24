@@ -56,10 +56,10 @@ export default function QuarterReviewView() {
   return (
     <div>
       <p>
-        <button onClick={() => move(-1)}>&larr;</button>{" "}
+        <button className="secondary" onClick={() => move(-1)}>&larr;</button>{" "}
         <strong>{r.trimestre}</strong>
         {r.in_corso ? " (in corso)" : ""}{" "}
-        <button onClick={() => move(1)}>&rarr;</button>{" "}
+        <button className="secondary" onClick={() => move(1)}>&rarr;</button>{" "}
         <span className="muted small">
           dal {r.dal} al {r.al}
         </span>

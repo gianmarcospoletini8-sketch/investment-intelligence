@@ -53,7 +53,7 @@ Con la stessa chiave si accendono anche:
   il commento precedente viene riusato senza spendere nulla.
 - **Avvocato del diavolo**: il caso contro il giudizio della scheda e un pre-mortem. Con
   "approfondito" lo scrive Opus 5.5 (circa 0,20 $).
-- **Prova AI** (menu in alto): fai scrivere a Haiku, Sonnet e Opus il commento degli stessi
+- **Prova AI** (menu a sinistra, gruppo Sistema): fai scrivere a Haiku, Sonnet e Opus il commento degli stessi
   10 titoli, dai un voto senza sapere chi ha scritto cosa e guarda costi e frasi scartate.
   Costa una volta circa 1-3 $.
 

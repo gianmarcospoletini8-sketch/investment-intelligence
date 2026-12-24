@@ -49,7 +49,7 @@ export function DecisionTable({ cards }: { cards: DecisionCard[] }) {
           <tr>
             <th>Titolo</th>
             <th title="Regole fisse della piattaforma">Azione</th>
-            <th>Giudizio</th>
+            <th style={{ minWidth: 190 }}>Giudizio</th>
             <th>Zona</th>
             <th style={{ textAlign: "right" }}>Prezzo</th>
             <th style={{ textAlign: "right" }}>Ingresso</th>

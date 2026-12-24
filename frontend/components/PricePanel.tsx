@@ -45,14 +45,13 @@ function PeriodPicker({
   };
   return (
     <div className="actions" style={{ marginBottom: 10 }}>
-      <span className="seg" style={{ flexWrap: "wrap" }} role="group" aria-label="Periodo del grafico">
+      <span className="seg" role="group" aria-label="Periodo del grafico">
         {PERIODS.filter((p) => intraday || p.months > 0).map((p) => {
           const on = "preset" in sel && sel.preset === p.id;
           const blocked = p.id === "1g" && !!asOf;
           return (
             <button
               key={p.id}
-              className={on ? undefined : "secondary"}
               aria-pressed={on}
               disabled={blocked}
               title={blocked ? "Non disponibile nella vista storica: i prezzi dentro la giornata non si salvano" : p.title}

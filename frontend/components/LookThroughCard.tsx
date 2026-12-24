@@ -123,6 +123,7 @@ export default function LookThroughCard() {
               <td>
                 <button
                   type="button"
+                  className="secondary"
                   disabled={rows.length <= 1}
                   onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}
                 >
@@ -134,7 +135,7 @@ export default function LookThroughCard() {
         </tbody>
       </table>
       <p>
-        <button type="button" onClick={() => setRows((rs) => [...rs, empty()])}>
+        <button type="button" className="secondary" onClick={() => setRows((rs) => [...rs, empty()])}>
           Aggiungi riga
         </button>{" "}
         <button type="button" disabled={busy} onClick={() => void run()}>

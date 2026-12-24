@@ -111,7 +111,7 @@ export default function Arena() {
       <p className="actions">
         <span className="seg">
           {PERIODS.map((p) => (
-            <button key={p.label} onClick={() => setAnni(p.v)} disabled={p.v === anni}>
+            <button key={p.label} onClick={() => setAnni(p.v)} aria-pressed={p.v === anni}>
               {p.label}
             </button>
           ))}

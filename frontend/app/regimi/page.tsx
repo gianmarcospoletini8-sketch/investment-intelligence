@@ -193,7 +193,7 @@ export default function RegimiPage() {
             <h2>Rendimento del mese successivo, per fase</h2>
             <p className="seg">
               {Object.entries(LENSES).map(([k, v]) => (
-                <button key={k} className={k === lens ? undefined : "secondary"} onClick={() => setLens(k)}>
+                <button key={k} aria-pressed={k === lens} onClick={() => setLens(k)}>
                   {v}
                 </button>
               ))}

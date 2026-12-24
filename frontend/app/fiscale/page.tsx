@@ -178,15 +178,15 @@ function Calculator({ regime, categories }: { regime: string; categories: Record
                 <input type="number" min={0} value={o.fees_eur} onChange={(e) => set(i, { fees_eur: Number(e.target.value) })} />
               </td>
               <td>
-                <button onClick={() => setOps(ops.filter((_, j) => j !== i))}>Togli</button>
+                <button className="secondary" onClick={() => setOps(ops.filter((_, j) => j !== i))}>Togli</button>
               </td>
             </tr>
           ))}
         </tbody>
       </table>
       <p>
-        <button onClick={() => setOps([...ops, { ...EMPTY }])}>Aggiungi operazione</button>{" "}
-        <button onClick={() => setBag([...bag, { year: new Date().getFullYear() - 1, amount_eur: 0 }])}>
+        <button className="secondary" onClick={() => setOps([...ops, { ...EMPTY }])}>Aggiungi operazione</button>{" "}
+        <button className="secondary" onClick={() => setBag([...bag, { year: new Date().getFullYear() - 1, amount_eur: 0 }])}>
           Aggiungi minusvalenza gia&apos; nello zainetto
         </button>
       </p>

@@ -136,7 +136,7 @@ export function GeneralList({
           {KINDS.map((k) => (
             <button
               key={k.key}
-              className={kind === k.key ? undefined : "secondary"}
+              aria-pressed={kind === k.key}
               onClick={() => {
                 setKind(k.key);
                 setGroup("");

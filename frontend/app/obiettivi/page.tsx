@@ -148,11 +148,11 @@ function Goal({ ids }: { ids: string[] }) {
             ))}
           </select>{" "}
           peso % <Num v={p.w} set={(w) => setPesi(pesi.map((x, j) => (j === i ? { ...x, w } : x)))} />{" "}
-          {pesi.length > 1 ? <button onClick={() => setPesi(pesi.filter((_, j) => j !== i))}>Togli</button> : null}
+          {pesi.length > 1 ? <button className="secondary" onClick={() => setPesi(pesi.filter((_, j) => j !== i))}>Togli</button> : null}
         </p>
       ))}
       <p>
-        <button onClick={() => setPesi([...pesi, { id: ids[0] ?? "", w: 0 }])}>Aggiungi strumento</button>
+        <button className="secondary" onClick={() => setPesi([...pesi, { id: ids[0] ?? "", w: 0 }])}>Aggiungi strumento</button>
       </p>
       <p>
         Capitale iniziale EUR <Num v={iniziale} set={setIniziale} step={1000} /> versamento mensile EUR{" "}
