@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from typing import Any
 
 import pytest
@@ -14,10 +15,14 @@ from sqlalchemy.exc import DBAPIError
 
 from iip.ai.client import LlmReply
 from iip.ai.schema import AnalisiAI
+from iip.analysis.intraday import IntradayService
 from iip.api import main
 from iip.config import Settings
+from iip.core.provenance import Nature, Provenance
 from iip.core.units import Unit, UnitKind
 from iip.core.watchlist import Watchlist
+from iip.dal.contracts import ProviderError
+from iip.dal.models import CorporateAction, CorporateActionKind
 from iip.db.repository import Repository
 from tests.integration.conftest import URL  # noqa: F401
 from tests.integration.test_valuation_db import AS_OF, _rate, loaded  # noqa: F401
@@ -105,6 +110,58 @@ def test_watchlist_and_prices(client: TestClient) -> None:
     p = client.get("/api/v1/instruments/EXMPL/prices", params={"days": 30}).json()
     assert p["source"] == "tiingo" and p["currency"] == "USD"
     assert len(p["dates"]) == len(p["close"]) > 10 and p["last_date"] <= "2025-12-31"
+
+
+def test_prices_long_history_and_splits(client: TestClient, loaded: Repository) -> None:  # noqa: F811
+    url = "/api/v1/instruments/EXMPL/prices"
+    before = client.get(url, params={"days": 3700}).json()
+    assert before["split_applied"] == [] and before["warnings"] == []
+    k = len(before["dates"]) // 2
+    ex = date.fromisoformat(before["dates"][k])
+    loaded.add_actions(
+        [
+            CorporateAction(
+                instrument="EXMPL",
+                ex_date=ex,
+                kind=CorporateActionKind.SPLIT,
+                value=Decimal(2),
+                currency=None,
+                provenance=Provenance(
+                    source_id="tiingo",
+                    source_ref="split",
+                    nature=Nature.OBSERVED,
+                    known_at=datetime(ex.year, ex.month, ex.day, tzinfo=UTC),
+                    retrieved_at=AS_OF,
+                ),
+            )
+        ]
+    )
+    # Prima dello split i prezzi si dividono per 2, dopo restano uguali.
+    after = client.get(url, params={"days": 3700}).json()
+    assert after["split_applied"] == [{"data": ex.isoformat(), "rapporto": 2.0}]
+    assert after["close"][k - 1] == pytest.approx(before["close"][k - 1] / 2)
+    assert after["close"][k:] == before["close"][k:]
+    # Vista storica prima dello split: allora non si conosceva.
+    early = client.get(
+        url, params={"days": 3700, "as_of": (ex - timedelta(days=5)).isoformat()}
+    ).json()
+    assert early["split_applied"] == [] and early["close"][0] == before["close"][0]
+
+
+def test_intraday_endpoint(client: TestClient) -> None:
+    class Down:
+        def bars(self, symbol: str, span: object) -> object:
+            raise ProviderError("rete assente")
+
+    main.app.dependency_overrides[main.get_intraday] = lambda: IntradayService(
+        Down(),  # type: ignore[arg-type]
+        lambda: AS_OF,
+    )
+    r = client.get("/api/v1/instruments/EXMPL/intraday", params={"periodo": "1s"})
+    assert r.status_code == 503 and "rete assente" in r.json()["detail"]
+    assert client.get("/api/v1/instruments/NONE/intraday").status_code == 404
+    bad = client.get("/api/v1/instruments/EXMPL/intraday", params={"periodo": "2a"})
+    assert bad.status_code == 422
 
 
 def test_valuation_history_and_analysis(client: TestClient) -> None:

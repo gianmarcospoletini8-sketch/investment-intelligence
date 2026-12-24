@@ -5,6 +5,7 @@ import Chart, { AXIS, SERIES_1 } from "@/components/Plot";
 import { Warnings } from "@/components/bits";
 import type { Indicator, Technical } from "@/lib/api";
 import { num, pct } from "@/lib/format";
+import { indexRange, type Window } from "@/lib/periods";
 
 // Ordine fisso delle tinte categoriali (palette validata: blu, arancio, acqua).
 const SERIES_2 = "#f47230";
@@ -45,8 +46,24 @@ function fmt(ind: Indicator, v: number | null): string {
   return PERCENT.has(ind.name) ? pct(v) : num(v, 2);
 }
 
-export default function TechnicalView({ t }: { t: Technical }) {
-  if (!t.dates.length) return <div className="notice">Nessun prezzo utilizzabile alla data.</div>;
+/** Il pezzo di serie da disegnare; la tabella sotto usa sempre la serie intera. */
+function cut(t: Technical, w: Window): Technical {
+  const [a, b] = indexRange(t.dates, w);
+  return {
+    ...t,
+    dates: t.dates.slice(a, b),
+    close: t.close.slice(a, b),
+    indicators: t.indicators.map((i) => ({
+      ...i,
+      lines: Object.fromEntries(Object.entries(i.lines).map(([k, v]) => [k, v.slice(a, b)])),
+    })),
+  };
+}
+
+export default function TechnicalView({ t: full, window }: { t: Technical; window: Window }) {
+  const t = cut(full, window);
+  if (!full.dates.length) return <div className="notice">Nessun prezzo utilizzabile alla data.</div>;
+  if (!t.dates.length) return <div className="notice">Nessun prezzo nell&apos;intervallo scelto.</div>;
   const get = (n: string) => t.indicators.find((i) => i.name === n)!;
   const boll = get("bollinger").lines;
   const macd = get("macd").lines;
