@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Chart, { AXIS, SERIES_1 } from "@/components/Plot";
+import TimeChart from "@/components/TimeChart";
 import EmergencyFund from "@/components/EmergencyFund";
 import PersonalInflation from "@/components/PersonalInflation";
 import { ErrorNote, Tile, useLoad } from "@/components/bits";
@@ -67,7 +68,7 @@ function Pac({ ids }: { ids: string[] }) {
             ) : null}
           </div>
           {p.curve ? (
-            <Chart
+            <TimeChart
               data={[
                 { x: p.curve.map((c) => c.day), y: p.curve.map((c) => c.invested), name: "Versato", type: "scatter", line: { color: "#999999", shape: "hv" } },
                 { x: p.curve.map((c) => c.day), y: p.curve.map((c) => c.value), name: "Valore", type: "scatter", line: { color: SERIES_1 } },

@@ -1,7 +1,7 @@
 // Periodi dei grafici dei titoli (ADR 0136). Funzioni pure, verificate da periods.test.ts.
 // Le date sono testi AAAA-MM-GG: si confrontano in ordine alfabetico, senza fusi orari.
 
-/** Mesi di ogni periodo; 0 = si misura in giorni (1 giorno e 1 settimana). */
+/** Mesi di ogni periodo; 0 = 1 giorno, 1 settimana e "Max". */
 export const PERIODS: ReadonlyArray<{ id: string; label: string; title: string; months: number }> = [
   { id: "1g", label: "1g", title: "1 giorno", months: 0 },
   { id: "1s", label: "1sett", title: "1 settimana", months: 0 },
@@ -13,7 +13,9 @@ export const PERIODS: ReadonlyArray<{ id: string; label: string; title: string; 
     title: i === 0 ? "1 anno" : `${i + 1} anni`,
     months: 12 * (i + 1),
   })),
+  { id: "max", label: "Max", title: "Tutta la storia disponibile", months: 0 },
 ];
+export const MAX = "max";
 
 /** Un periodo pronto, oppure le date scritte dall'utente (vuota = nessun limite). */
 export type Selection = { preset: string } | { from: string; to: string };
@@ -47,6 +49,7 @@ export function typedDate(value: string): string {
 /** Intervallo da disegnare; i periodi pronti si contano all'indietro dall'ultimo prezzo. */
 export function windowFor(sel: Selection, lastDate: string): Window {
   if ("from" in sel) return { from: typedDate(sel.from) || "0000", to: typedDate(sel.to) || "9999" };
+  if (sel.preset === MAX) return { from: "0000", to: "9999" };
   const p = PERIODS.find((x) => x.id === sel.preset);
   if (p?.months) return { from: monthsBefore(lastDate, p.months), to: lastDate };
   return { from: daysBefore(lastDate, sel.preset === "1g" ? 1 : 7), to: lastDate };

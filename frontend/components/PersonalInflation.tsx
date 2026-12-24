@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Chart, { AXIS, SERIES_1 } from "@/components/Plot";
+import { AXIS, SERIES_1 } from "@/components/Plot";
+import TimeChart from "@/components/TimeChart";
 import { ErrorNote, Tile } from "@/components/bits";
 import { api, type PersonalInflation as Result } from "@/lib/api";
 import { pct } from "@/lib/format";
@@ -116,7 +117,7 @@ export default function PersonalInflation() {
         </div>
       ) : null}
       {res?.serie?.length ? (
-        <Chart
+        <TimeChart
           data={[
             {
               x: res.serie.map((r) => r.mese),

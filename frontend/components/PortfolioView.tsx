@@ -1,7 +1,8 @@
 "use client";
 
 import type { Data } from "plotly.js";
-import Chart, { AXIS, SERIES_1 } from "@/components/Plot";
+import { AXIS, SERIES_1 } from "@/components/Plot";
+import TimeChart from "@/components/TimeChart";
 import AttributionView from "@/components/AttributionView";
 import ConstructionView from "@/components/ConstructionView";
 import RiskView from "@/components/RiskView";
@@ -47,7 +48,7 @@ function ValueChart({ p }: { p: Portfolio }) {
     });
   }
   return (
-    <Chart
+    <TimeChart
       data={data}
       layout={{
         height: 320,

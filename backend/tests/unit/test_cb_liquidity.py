@@ -27,6 +27,11 @@ def test_liquidity() -> None:
     assert out["bce_variazioni"]["52_settimane"] < 0
     assert out["sp500_variazioni"]["4_settimane"] == pytest.approx(620 / 616 - 1)
     assert out["storico"][-1]["sp500"] == 620.0
+    assert len(out["storico"]) == len(WEEKS)
+    old = [(date(2003, 1, 1), 700_000.0)]
+    long = cbl.liquidity(old + fed, tga, rrp, ecb, spy, TODAY)["storico"]
+    assert long[0]["giorno"] == "2003-01-01"  # tutta la storia salvata, non solo 10 anni
+    assert long[0]["netta"] is None and long[0]["sp500"] is None
     no_net = cbl.liquidity(fed, [], [], [], [], TODAY)
     assert no_net["stato"] == "non_valutabile" and no_net["netta"] is None
     assert cbl.liquidity([], [], [], [], [], TODAY)["stato"] == "non_valutabile"

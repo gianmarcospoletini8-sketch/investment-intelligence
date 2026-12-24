@@ -1,7 +1,8 @@
 "use client";
 
 import type { Data } from "plotly.js";
-import Chart, { AXIS, SERIES_1 } from "@/components/Plot";
+import { AXIS, SERIES_1 } from "@/components/Plot";
+import TimeChart from "@/components/TimeChart";
 import { Tile, Warnings } from "@/components/bits";
 import type { RiskReport } from "@/lib/api";
 import { num, pct } from "@/lib/format";
@@ -52,7 +53,7 @@ function BacktestChart({ series }: { series: [string, number, number][] }) {
     },
   ];
   return (
-    <Chart
+    <TimeChart
       data={data}
       layout={{
         height: 300,

@@ -2,7 +2,8 @@
 
 import type { Data } from "plotly.js";
 import { useState } from "react";
-import Chart, { AXIS } from "@/components/Plot";
+import { AXIS } from "@/components/Plot";
+import TimeChart from "@/components/TimeChart";
 import type { OutcomeDistribution, OutOfSample, SimResult, TrialReport } from "@/lib/api";
 import { amount, num, pct } from "@/lib/format";
 
@@ -321,7 +322,7 @@ export function SimulationView({
           ) : null}
         </label>
       ) : null}
-      <Chart
+      <TimeChart
         data={data}
         layout={{
           height: 380,
@@ -543,7 +544,7 @@ function ModelWeights({
   return (
     <>
       <h4>Pesi nel tempo: soldi non usati {title}</h4>
-      <Chart
+      <TimeChart
         data={data}
         layout={{
           height: 260,
@@ -633,7 +634,7 @@ function EtfSection({
         Qui gli ETF da soli, senza titoli: le tre strategie di scelta fra gli ETF, ogni ETF comprato all&apos;inizio e
         tenuto, e gli indici di riferimento.
       </p>
-      <Chart
+      <TimeChart
         data={data}
         layout={{
           height: 340,
@@ -736,7 +737,7 @@ function StrategySection({
     <>
       <h3>Strategie alternative: {amount(capital, "EUR")} senza i segnali di acquisto</h3>
       <p className="small muted">{STRATEGY_NOTES}</p>
-      <Chart
+      <TimeChart
         data={data}
         layout={{
           height: 360,

@@ -1,4 +1,4 @@
-"""Grafici di 1 giorno e 1 settimana: scarico su richiesta con memoria breve (ADR 0136)."""
+"""Grafici di 1 giorno, 1 settimana e "Max": scarico su richiesta con memoria breve (ADR 0136)."""
 
 from __future__ import annotations
 

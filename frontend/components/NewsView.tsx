@@ -4,7 +4,8 @@
 // anomali, quanto pesano i comunicati e le notizie, elenco delle storie.
 import type { Data } from "plotly.js";
 import { useState } from "react";
-import Chart, { AXIS, SERIES_1 } from "@/components/Plot";
+import { AXIS, SERIES_1 } from "@/components/Plot";
+import TimeChart from "@/components/TimeChart";
 import { ErrorNote, Tile, useLoad } from "@/components/bits";
 import { api, type NewsAi, type NewsBrief, type NextEarnings, type Prices } from "@/lib/api";
 import { num, pct } from "@/lib/format";
@@ -89,7 +90,7 @@ function NewsChart({ p, marks }: { p: Prices; marks: { date: string; label: stri
   const idx = new Map(p.dates.map((d, i) => [d, i]));
   const pts = marks.filter((m) => idx.has(m.date));
   return (
-    <Chart
+    <TimeChart
       data={[
         {
           type: "scatter",

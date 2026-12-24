@@ -8,12 +8,13 @@ finanziario. Tutto in miliardi di dollari (o di euro per la BCE).
 
 from __future__ import annotations
 
+from bisect import bisect_right
 from collections.abc import Sequence
 from datetime import date, timedelta
 from typing import Any
 
-MODEL_VERSION = "1.0"
-HISTORY_YEARS = 10
+MODEL_VERSION = "1.1"
+HISTORY_YEARS = 60  # tutto lo storico salvato (WALCL parte da dicembre 2002)
 WINDOWS = {"4_settimane": 28, "13_settimane": 91, "52_settimane": 364}
 
 Points = Sequence[tuple[date, float]]
@@ -21,12 +22,8 @@ Points = Sequence[tuple[date, float]]
 
 def _at(points: Points, day: date) -> float | None:
     """Ultimo valore noto al giorno (serie ordinata)."""
-    best = None
-    for d, v in points:
-        if d > day:
-            break
-        best = v
-    return best
+    i = bisect_right(points, day, key=lambda p: p[0])
+    return points[i - 1][1] if i else None
 
 
 def _changes(points: Points, last: date) -> dict[str, float | None]:
@@ -65,12 +62,9 @@ def liquidity(
             "stato": "non_valutabile",
             "motivo": "bilancio della Fed (WALCL) non scaricato",
         }
-    start = fed[-1][0] - timedelta(days=round(365.25 * HISTORY_YEARS))
     weekly: list[dict[str, Any]] = []
     net: list[tuple[date, float]] = []
     for d, assets in fed:
-        if d < start:
-            continue
         t, r = _at(tga_b, d), _at(rrp_b, d)
         netta = assets - t - r if t is not None and r is not None else None
         if netta is not None:

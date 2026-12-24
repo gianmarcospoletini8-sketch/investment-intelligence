@@ -38,6 +38,15 @@ def test_parse_utc_and_discards_missing() -> None:
     assert s.retrieved_at == NOW and s.currency == "USD" and s.source == "yfinance"
 
 
+def test_full_history_keeps_exchange_dates() -> None:
+    # Mezzanotte di Berlino e' ancora il giorno prima in UTC: la data di borsa non slitta.
+    idx = pd.DatetimeIndex(["1999-07-01", "1999-07-02"], tz="Europe/Berlin")
+    s = parse_intraday(
+        pd.DataFrame({"Close": [1.0, 2.0]}, index=idx), {"currency": "EUR"}, "1d", lambda: NOW
+    )
+    assert [t.date().isoformat() for t in s.times] == ["1999-07-01", "1999-07-02"]
+
+
 @pytest.mark.parametrize(
     ("df", "meta", "match"),
     [

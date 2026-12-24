@@ -27,8 +27,16 @@ più anni un frazionamento (Nvidia 10 per 1, giugno 2024) sembrerebbe un crollo 
 - L'analisi tecnica ha lo stesso selettore da 1 mese in su, perché gli indicatori sono sulle
   chiusure. Si scarica almeno un anno in più del periodo mostrato, per avere già la media a
   200 sedute.
-- Il selettore (`components/PeriodPicker.tsx`) e' riusato nel grafico della liquidita' delle
-  banche centrali (pagina Regimi), da 1 mese in su perche' i dati sono settimanali.
+- **Max** sul grafico del prezzo scarica da Yahoo tutta la storia (una chiusura al giorno, dalla
+  quotazione), con le stesse regole di 1 giorno: non si salva, non entra nei calcoli, e se manca
+  si mostrano i prezzi salvati. Vale anche per una data "dal" prima dei prezzi salvati.
+  Nell'analisi tecnica "Max" usa solo i prezzi salvati, su cui si calcolano gli indicatori.
+- Tutti gli altri grafici con il tempo sull'asse usano `components/TimeChart.tsx`: stesso
+  selettore, taglio delle serie nel browser, solo i periodi piu' corti dello storico e con
+  almeno 3 punti. "Max" e' tutto cio' che la pagina riceve. Restano senza selettore i grafici
+  che non hanno date sull'asse (stagionalita', analoghi, stress, scenari, attribuzione,
+  proiezione dell'obiettivo).
+- La liquidita' delle banche centrali restituisce tutto lo storico salvato, non piu' 10 anni.
 
 ## Conseguenze
 
