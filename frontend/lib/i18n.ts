@@ -15,36 +15,98 @@ export function pick(lang: Lang, it: string, en: string): string {
   return lang === "en" ? en : it;
 }
 
-/** Voci del menu in alto: indirizzo, italiano, inglese. */
-export const NAV: ReadonlyArray<readonly [string, string, string]> = [
-  ["/inizia", "Inizia qui", "Start here"],
-  ["/oggi", "Oggi", "Today"],
-  ["/arena", "Arena", "Arena"],
-  ["/strategie", "Strategie d'investimento", "Investment strategies"],
-  ["/", "Titoli", "Stocks"],
-  ["/decisioni", "Decisioni", "Decisions"],
-  ["/confronto", "Confronto", "Compare"],
-  ["/operativa", "Operativa", "Operations"],
-  ["/notizie", "Notizie", "News"],
-  ["/report", "Report", "Reports"],
-  ["/diario", "Diario", "Journal"],
-  ["/simulato", "Simulato", "Paper portfolio"],
-  ["/e-se-avessi", "E se avessi…", "What if…"],
-  ["/btp", "Calcolatore BTP", "Bond calculator"],
-  ["/indici", "Indici", "Indices"],
-  ["/obiettivi", "PAC e obiettivi", "Savings plans & goals"],
-  ["/regimi", "Regimi", "Regimes"],
-  ["/sensibilita", "Sensibilità", "Sensitivity"],
-  ["/scenario", "Scenari", "Scenarios"],
-  ["/fiscale", "Fiscale", "Taxes"],
-  ["/fine-anno", "Fine anno", "Year end"],
-  ["/ucits", "ETF europei", "European ETFs"],
-  ["/taratura", "Taratura", "Calibration"],
-  ["/prova-modelli", "Prova AI", "AI trial"],
-  ["/consumo-ai", "Consumo AI", "AI usage"],
-  ["/screener", "Screener", "Screener"],
-  ["/portafogli", "Portafogli", "Portfolios"],
-  ["/backtest", "Backtest", "Backtest"],
-  ["/calcoli", "Storico calcoli", "Calculation log"],
-  ["/quarantena", "Quarantena", "Quarantine"],
+/** Voce del menu: indirizzo, italiano, inglese. */
+export type NavItem = readonly [string, string, string];
+
+export interface NavGroup {
+  key: string;
+  it: string;
+  en: string;
+  items: ReadonlyArray<NavItem>;
+}
+
+/** Menu laterale: le pagine raccolte per scopo (ADR 0150). */
+export const NAV_GROUPS: ReadonlyArray<NavGroup> = [
+  {
+    key: "giorno",
+    it: "Ogni giorno",
+    en: "Every day",
+    items: [
+      ["/inizia", "Inizia qui", "Start here"],
+      ["/oggi", "Oggi", "Today"],
+      ["/", "Titoli", "Stocks"],
+      ["/notizie", "Notizie", "News"],
+      ["/report", "Report", "Reports"],
+    ],
+  },
+  {
+    key: "decidere",
+    it: "Decidere",
+    en: "Decide",
+    items: [
+      ["/decisioni", "Decisioni", "Decisions"],
+      ["/operativa", "Operativa", "Operations"],
+      ["/confronto", "Confronto", "Compare"],
+      ["/screener", "Screener", "Screener"],
+      ["/diario", "Diario", "Journal"],
+    ],
+  },
+  {
+    key: "portafoglio",
+    it: "Portafoglio e tasse",
+    en: "Portfolio & taxes",
+    items: [
+      ["/portafogli", "Portafogli", "Portfolios"],
+      ["/simulato", "Simulato", "Paper portfolio"],
+      ["/obiettivi", "PAC e obiettivi", "Savings plans & goals"],
+      ["/fiscale", "Fiscale", "Taxes"],
+      ["/fine-anno", "Fine anno", "Year end"],
+    ],
+  },
+  {
+    key: "strategie",
+    it: "Strategie",
+    en: "Strategies",
+    items: [
+      ["/strategie", "Strategie d'investimento", "Investment strategies"],
+      ["/arena", "Arena", "Arena"],
+      ["/taratura", "Taratura", "Calibration"],
+      ["/backtest", "Backtest", "Backtest"],
+      ["/e-se-avessi", "E se avessi…", "What if…"],
+    ],
+  },
+  {
+    key: "mercati",
+    it: "Mercati",
+    en: "Markets",
+    items: [
+      ["/indici", "Indici", "Indices"],
+      ["/ucits", "ETF europei", "European ETFs"],
+      ["/btp", "Calcolatore BTP", "Bond calculator"],
+      ["/regimi", "Regimi", "Regimes"],
+      ["/scenario", "Scenari", "Scenarios"],
+      ["/sensibilita", "Sensibilità", "Sensitivity"],
+    ],
+  },
+  {
+    key: "sistema",
+    it: "Sistema",
+    en: "System",
+    items: [
+      ["/consumo-ai", "Consumo AI", "AI usage"],
+      ["/prova-modelli", "Prova AI", "AI trial"],
+      ["/calcoli", "Storico calcoli", "Calculation log"],
+      ["/quarantena", "Quarantena", "Quarantine"],
+    ],
+  },
 ];
+
+/** Tutte le voci del menu, senza gruppi. */
+export const NAV: ReadonlyArray<NavItem> = NAV_GROUPS.flatMap((g) => g.items);
+
+/** Indirizzo del menu a cui appartiene la pagina aperta; null se nessuno. */
+export function activeHref(path: string): string | null {
+  if (path === "/" || path.startsWith("/titolo/")) return "/";
+  const hit = NAV.find(([h]) => h !== "/" && (path === h || path.startsWith(`${h}/`)));
+  return hit ? hit[0] : null;
+}

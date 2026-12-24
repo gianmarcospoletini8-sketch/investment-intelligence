@@ -76,56 +76,60 @@ export function CalibrationView() {
   return (
     <div>
       <div className="card">
-        <label>
-          Anni da rigiocare{" "}
-          <select value={years} onChange={(e) => setYears(Number(e.target.value))} disabled={!!data?.in_corso}>
-            {(historical ? [3, 5, 8, 10, 12, 16] : [3, 5, 8, 10]).map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </select>
-        </label>{" "}
-        {data?.universo_storico_pronto ? (
-          <label title="A ogni fine mese i titoli del campione che erano nell'S&P 500 quel giorno (anche quelli usciti), e gli ETF dell'elenco come candidati del modello ETF">
-            <input
-              type="checkbox"
-              checked={historical}
-              disabled={!!data?.in_corso}
-              onChange={(e) => {
-                setHistorical(e.target.checked);
-                if (!e.target.checked && years > 10) setYears(10);
-              }}
-            />{" "}
-            Universo storico (S&P 500 alla data + ETF)
+        <div className="toolbar">
+          <label>
+            Anni da rigiocare{" "}
+            <select value={years} onChange={(e) => setYears(Number(e.target.value))} disabled={!!data?.in_corso}>
+              {(historical ? [3, 5, 8, 10, 12, 16] : [3, 5, 8, 10]).map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
           </label>
-        ) : null}{" "}
-        <label title="26% a ogni vendita in guadagno con lo zainetto, bollo 0,2% l'anno; ogni curva vale quanto resterebbe vendendo tutto quel giorno">
-          <input type="checkbox" checked={taxes} disabled={!!data?.in_corso} onChange={(e) => setTaxes(e.target.checked)} />{" "}
-          Con imposte italiane
-        </label>{" "}
-        <label title="Con piu' capitale la commissione minima (2,50 euro) pesa meno sulle strategie con molti titoli">
-          Capitale{" "}
-          <select
-            value={capital ?? ""}
-            disabled={!!data?.in_corso}
-            onChange={(e) => setCapital(e.target.value ? Number(e.target.value) : null)}
-          >
-            <option value="">quello del portafoglio simulato</option>
-            {[10_000, 25_000, 50_000, 100_000].map((v) => (
-              <option key={v} value={v}>
-                {amount(v, "EUR")}
-              </option>
-            ))}
-          </select>
-        </label>{" "}
-        <button onClick={start} disabled={starting || !!data?.in_corso}>
-          {data?.in_corso ? `Taratura in corso: ${data.fatti} di ${data.totale} mesi...` : "Avvia la taratura"}
-        </button>
-        <span className="small muted">
-          {" "}
+          {data?.universo_storico_pronto ? (
+            <label title="A ogni fine mese i titoli del campione che erano nell'S&P 500 quel giorno (anche quelli usciti), e gli ETF dell'elenco come candidati del modello ETF">
+              <input
+                type="checkbox"
+                checked={historical}
+                disabled={!!data?.in_corso}
+                onChange={(e) => {
+                  setHistorical(e.target.checked);
+                  if (!e.target.checked && years > 10) setYears(10);
+                }}
+              />{" "}
+              Universo storico (S&P 500 alla data + ETF)
+            </label>
+          ) : null}
+          <label title="26% a ogni vendita in guadagno con lo zainetto, bollo 0,2% l'anno; ogni curva vale quanto resterebbe vendendo tutto quel giorno">
+            <input type="checkbox" checked={taxes} disabled={!!data?.in_corso} onChange={(e) => setTaxes(e.target.checked)} />{" "}
+            Con imposte italiane
+          </label>
+          <label title="Con piu' capitale la commissione minima (2,50 euro) pesa meno sulle strategie con molti titoli">
+            Capitale{" "}
+            <select
+              value={capital ?? ""}
+              disabled={!!data?.in_corso}
+              onChange={(e) => setCapital(e.target.value ? Number(e.target.value) : null)}
+            >
+              <option value="">quello del portafoglio simulato</option>
+              {[10_000, 25_000, 50_000, 100_000].map((v) => (
+                <option key={v} value={v}>
+                  {amount(v, "EUR")}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button onClick={start} disabled={starting || !!data?.in_corso}>
+            {data?.in_corso ? `Taratura in corso: ${data.fatti} di ${data.totale} mesi...` : "Avvia la taratura"}
+          </button>
+        </div>
+        {data?.in_corso ? (
+          <progress value={data.fatti} max={Math.max(1, data.totale)} aria-label="Avanzamento della taratura" />
+        ) : null}
+        <p className="small muted">
           Ci vogliono alcuni minuti (ogni mese ricalcola tutte le valutazioni). Non costa nulla e non salva schede.
-        </span>
+        </p>
         <ErrorNote error={error ?? data?.errore ?? s.error} />
       </div>
 
@@ -149,7 +153,9 @@ export function CalibrationView() {
             </ul>
           </div>
           <div className="tiles">
-            <Tile k="Periodo" v={`${c.start ?? "n.d."} - ${c.end ?? "n.d."}`} sub={`${c.months} fine mese`} />
+            <Tile k="Periodo" v={`${c.start?.slice(0, 4) ?? "n.d."} - ${c.end?.slice(0, 4) ?? "n.d."}`}
+              sub={`${c.months} fine mese, dal ${c.start ?? "n.d."} al ${c.end ?? "n.d."}`}
+            />
             <Tile k="Schede valutabili" v={num(c.evaluable, 0)} sub={`su ${num(c.observations, 0)}`} />
             <Tile
               k="Compra a scaglioni"
@@ -164,8 +170,8 @@ export function CalibrationView() {
           </div>
 
           {r.simulazione?.risultati.length ? (
-            <>
-              <h3>Simulazione: {amount(r.simulazione.capitale, "EUR")} che seguono i segnali</h3>
+            <section className="card">
+              <h2>Simulazione: {amount(r.simulazione.capitale, "EUR")} che seguono i segnali</h2>
               <SimulationView
                 results={r.simulazione.risultati}
                 capital={r.simulazione.capitale}
@@ -184,7 +190,7 @@ export function CalibrationView() {
                 distribution={r.simulazione.distribuzione}
                 strategies={r.simulazione.strategie}
               />
-            </>
+            </section>
           ) : (
             <p className="small muted">
               La simulazione con {amount(10_000, "EUR")} compare dopo una nuova taratura.
@@ -192,8 +198,8 @@ export function CalibrationView() {
           )}
 
           {c.signals?.length ? (
-            <>
-              <h3>Segnali di acquisto a confronto</h3>
+            <section className="card">
+              <h2>Segnali di acquisto a confronto</h2>
               <table className="small">
                 <thead>
                   <tr>
@@ -247,10 +253,11 @@ export function CalibrationView() {
                 viene scelto. I segnali usano solo dati noti a ogni data; i primi anni servono a costruire la storia di
                 ogni titolo.
               </p>
-            </>
+            </section>
           ) : null}
 
-          <h3>E se il prezzo di ingresso fosse piu' alto?</h3>
+          <section className="card">
+          <h2>E se il prezzo di ingresso fosse piu' alto?</h2>
           <table className="small">
             <thead>
               <tr>
@@ -283,8 +290,10 @@ export function CalibrationView() {
             ingresso di oggi (stesse regole su qualita' e confidenza). Conviene solo se le occasioni in piu' sono andate
             meglio di tutte le schede.
           </p>
+          </section>
 
-          <h3>Cosa e' successo dopo, per azione</h3>
+          <section className="card">
+          <h2>Cosa e' successo dopo, per azione</h2>
           <table className="small">
             <thead>
               <tr>
@@ -307,8 +316,10 @@ export function CalibrationView() {
               ? "non calcolabile"
               : `${num(c.spearman, 2)} (p = ${num(c.spearman_p, 3)}, ${c.spearman_n} casi). Negativo = piu' vicino all'ingresso, meglio dopo.`}
           </p>
+          </section>
 
-          <h3>Azioni per anno</h3>
+          <section className="card">
+          <h2>Azioni per anno</h2>
           <table className="small">
             <thead>
               <tr>
@@ -333,8 +344,10 @@ export function CalibrationView() {
               ))}
             </tbody>
           </table>
+          </section>
 
-          <h3>Per titolo</h3>
+          <section className="card">
+          <h2>Per titolo</h2>
           <table className="small">
             <thead>
               <tr>
@@ -361,6 +374,7 @@ export function CalibrationView() {
               ))}
             </tbody>
           </table>
+          </section>
           <p className="small muted">{r.avvertenza}</p>
         </>
       )}

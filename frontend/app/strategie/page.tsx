@@ -92,11 +92,11 @@ export default function Strategie() {
           </div>
           <p className="actions">
             <span className="seg">
-              <button onClick={() => setFilter("")} disabled={!filter}>
+              <button onClick={() => setFilter("")} aria-pressed={!filter}>
                 Tutte
               </button>
               {Object.entries(d.esiti).map(([k, v]) => (
-                <button key={k} onClick={() => setFilter(k)} disabled={filter === k}>
+                <button key={k} onClick={() => setFilter(k)} aria-pressed={filter === k}>
                   {v}
                 </button>
               ))}
@@ -106,14 +106,14 @@ export default function Strategie() {
             const cards = d.schede.filter((s) => s.famiglia === f && (!filter || s.esito === filter));
             if (!cards.length) return null;
             return (
-              <div key={f} className="card">
+              <section key={f} className="group">
                 <h2>{FAMILY_NAMES[f] ?? f}</h2>
                 <div className="grid3">
                   {cards.map((s) => (
                     <Card key={s.id} s={s} />
                   ))}
                 </div>
-              </div>
+              </section>
             );
           })}
           <p className="small muted">{d.avvertenza}</p>

@@ -118,3 +118,4 @@
 | 0134 | [Posizioni corte (short interest)](0134-posizioni-corte.md) | accettata |
 | 0135 | [Radiografia del portafoglio](0135-look-through.md) | accettata |
 | 0136 | [Periodi dei grafici dei titoli](0136-periodi-dei-grafici.md) | accettata |
+| 0150 | [Nuovo aspetto e menu laterale](0150-aspetto-interfaccia.md) | accettata |

@@ -15,17 +15,20 @@ export function pct(x: number | null | undefined, decimals = 1): string {
   return `${num(x * 100, decimals)}%`;
 }
 
+/** Spazio che non va a capo: la valuta resta accanto al suo numero anche nelle tabelle strette. */
+const NBSP = "\u00a0";
+
 export function money(x: number | null | undefined, currency?: string | null): string {
   const s = num(x, 2);
-  return s === "n.d." || !currency ? s : `${s} ${currency}`;
+  return s === "n.d." || !currency ? s : `${s}${NBSP}${currency}`;
 }
 
 export function amount(x: number | null | undefined, currency?: string | null): string {
   if (x === null || x === undefined || !Number.isFinite(x)) return "n.d.";
   const a = Math.abs(x);
-  const ccy = currency ? ` ${currency}` : "";
-  if (a >= 1e9) return `${num(x / 1e9, 2)} mld${ccy}`;
-  if (a >= 1e6) return `${num(x / 1e6, 2)} mln${ccy}`;
+  const ccy = currency ? `${NBSP}${currency}` : "";
+  if (a >= 1e9) return `${num(x / 1e9, 2)}${NBSP}mld${ccy}`;
+  if (a >= 1e6) return `${num(x / 1e6, 2)}${NBSP}mln${ccy}`;
   return `${num(x, 0)}${ccy}`;
 }
 

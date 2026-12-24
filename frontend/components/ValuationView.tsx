@@ -165,6 +165,7 @@ export default function ValuationView({ v }: { v: Valuation }) {
                     <td className="num">
                       {pct(r.assumptions.ebit_margin[0])} → {pct(r.assumptions.ebit_margin.at(-1))}
                     </td>
+                    <td className="num">{pct(r.assumptions.terminal_growth)}</td>
                     <td className="num">{pct(r.assumptions.terminal_roic ?? r.assumptions.wacc)}</td>
                     <td className="num">{pct(r.terminal_share)} del valore</td>
                   </tr>
