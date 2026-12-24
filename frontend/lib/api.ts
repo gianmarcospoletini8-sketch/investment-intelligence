@@ -402,9 +402,25 @@ export interface Prices {
   currency: string | null;
   adjustment: string | null;
   available_sources: string[];
+  split_applied: { data: string; rapporto: number }[];
+  warnings: string[];
   dates: string[];
   close: number[];
   last_date: string | null;
+}
+
+/** Prezzi dentro la giornata (ADR 0136): scaricati al momento, non salvati. Orari in UTC. */
+export interface Intraday {
+  instrument: string;
+  range: "1g" | "1s";
+  source: string;
+  currency: string;
+  interval: string;
+  exchange_timezone: string;
+  times: string[];
+  close: number[];
+  discarded: number;
+  retrieved_at: string;
 }
 
 export interface Indicator {
@@ -3323,8 +3339,10 @@ export const api = {
   newsFeed: (days = 7) => call<NewsFeed>(`/news/feed${q({ days })}`),
   prices: (id: string, days = 730, asOf?: string) =>
     call<Prices>(`/instruments/${encodeURIComponent(id)}/prices${q({ days, as_of: asOf })}`),
-  technical: (id: string, asOf?: string) =>
-    call<Technical>(`/instruments/${encodeURIComponent(id)}/technical${q({ as_of: asOf })}`),
+  intraday: (id: string, periodo: "1g" | "1s") =>
+    call<Intraday>(`/instruments/${encodeURIComponent(id)}/intraday${q({ periodo })}`),
+  technical: (id: string, asOf?: string, years = 3) =>
+    call<Technical>(`/instruments/${encodeURIComponent(id)}/technical${q({ as_of: asOf, years })}`),
   statistics: (id: string, asOf?: string) =>
     call<Statistics>(`/instruments/${encodeURIComponent(id)}/statistics${q({ as_of: asOf })}`),
   estimates: (id: string, asOf?: string) =>

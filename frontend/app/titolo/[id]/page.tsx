@@ -8,7 +8,7 @@ import EstimatesView from "@/components/EstimatesView";
 import { DecisionDetail, DecisionHistoryView } from "@/components/DecisionView";
 import { BuyChecklist } from "@/components/OperationalView";
 import StatsView from "@/components/StatsView";
-import TechnicalView from "@/components/TechnicalView";
+import PricePanel, { TechnicalPanel } from "@/components/PricePanel";
 import ValuationView from "@/components/ValuationView";
 import NewsView from "@/components/NewsView";
 import LiquidityView from "@/components/LiquidityView";
@@ -26,7 +26,7 @@ import WhyMovedView from "@/components/WhyMovedView";
 import PeersView from "@/components/PeersView";
 import SensitivityView from "@/components/SensitivityView";
 import ChartNotes from "@/components/ChartNotes";
-import { FundamentalsView, MultiplesView, PriceChart } from "@/components/Views";
+import { FundamentalsView, MultiplesView } from "@/components/Views";
 import { ErrorNote, useLoad } from "@/components/bits";
 import { api, type Comparables, type Valuation } from "@/lib/api";
 
@@ -49,9 +49,7 @@ export default function Titolo() {
       setAdding(false);
     }
   }
-  const prices = useLoad(() => api.prices(id, 730, asOf || undefined), [id, asOf]);
   const notes = useLoad(() => api.chartNotes(id), [id]);
-  const tech = useLoad(() => api.technical(id, asOf || undefined), [id, asOf]);
   const stats = useLoad(() => api.statistics(id, asOf || undefined), [id, asOf]);
   const decisions = useLoad(() => api.decisions(asOf || undefined), [asOf]);
   const card = decisions.data?.schede.find((c) => c.id === id);
@@ -130,12 +128,7 @@ export default function Titolo() {
 
       <section className="card">
         <h2>Prezzo</h2>
-        <ErrorNote error={prices.error} />
-        {prices.data ? (
-          <PriceChart p={prices.data} notes={notes.data?.note ?? []} />
-        ) : (
-          <p className="muted small">Caricamento...</p>
-        )}
+        <PricePanel key={`${id}|${asOf}`} id={id} asOf={asOf || undefined} notes={notes.data?.note ?? []} />
         <ChartNotes id={id} notes={notes.data?.note ?? null} error={notes.error} onChange={notes.reload} />
       </section>
 
@@ -271,8 +264,7 @@ export default function Titolo() {
           Indicatori calcolati con le formule degli autori su prezzi rettificati per gli split, solo con i dati noti alla
           data. Descrivono l&apos;andamento del prezzo: non sono un consiglio di acquisto o vendita.
         </p>
-        <ErrorNote error={tech.error} />
-        {tech.data ? <TechnicalView t={tech.data} /> : !tech.error ? <p className="muted small">Caricamento...</p> : null}
+        <TechnicalPanel key={`${id}|${asOf}`} id={id} asOf={asOf || undefined} />
       </section>
 
       <section className="card">

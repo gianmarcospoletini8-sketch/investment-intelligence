@@ -86,6 +86,7 @@ from iip.analysis import estimates as estimates_report
 from iip.analysis import masters as masters_analysis
 from iip.analysis import modes as modes_analysis
 from iip.analysis.backtest import MODEL, run_backtest, strategies_catalog
+from iip.analysis.intraday import IntradayService
 from iip.analysis.screener import MODEL as SCREEN_MODEL
 from iip.analysis.screener import fields_catalog, run_screener
 from iip.config import Settings
@@ -116,6 +117,7 @@ from iip.dal.adapters import (
     yahoo,
     yahoo_news,
 )
+from iip.dal.adapters.yahoo_intraday import IntradayRange, YahooIntradayAdapter
 from iip.dal.contracts import ProviderError, ProviderInfo
 from iip.dal.historical_universe import (
     HistoricalEtf,
@@ -245,6 +247,14 @@ def get_browse_watchlist(session: SessionDep, settings: SettingsDep, wl: Watchli
 
 
 BrowseDep = Annotated[Watchlist, Depends(get_browse_watchlist)]
+
+
+@lru_cache(maxsize=1)
+def get_intraday() -> IntradayService:
+    return IntradayService(YahooIntradayAdapter(), lambda: now())
+
+
+IntradayDep = Annotated[IntradayService, Depends(get_intraday)]
 
 
 def _as_of(d: date | None) -> datetime:
@@ -696,9 +706,28 @@ def prices(
     session: SessionDep,
     wl: BrowseDep,
     as_of: AsOf = None,
-    days: Annotated[int, Query(ge=5, le=3650)] = 730,
+    days: Annotated[int, Query(ge=5, le=36600)] = 730,
 ) -> dict[str, Any]:
     return reports.price_history(session, wl, instrument, _as_of(as_of), days)
+
+
+@app.get("/api/v1/instruments/{instrument}/intraday")
+def intraday_prices(
+    instrument: str,
+    wl: BrowseDep,
+    service: IntradayDep,
+    periodo: Annotated[IntradayRange, Query()] = IntradayRange.DAY,
+) -> dict[str, Any]:
+    """Prezzi dentro la giornata (1 giorno o 1 settimana) scaricati ora da Yahoo e non
+    salvati (ADR 0136): solo per il grafico."""
+    try:
+        return service.chart(wl, instrument, periodo)
+    except KeyError as exc:
+        raise HTTPException(404, f"{instrument} non e' tra gli strumenti con una pagina") from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except ProviderError as exc:
+        raise HTTPException(503, f"prezzi dentro la giornata non disponibili: {exc}") from exc
 
 
 def _note_target(instrument: str, wl: Watchlist) -> str:

@@ -49,11 +49,21 @@ export function PriceChart({ p, notes = [] }: { p: Prices; notes?: ChartNote[] }
         }}
       />
       <p className="small muted">
-        Fonte {p.source} ({p.adjustment === "raw" ? "prezzi non rettificati" : `rettifica: ${p.adjustment}`}), ultimo
-        dato {p.last_date}. Fonti disponibili: {p.available_sources.join(", ")}.
+        Fonte {p.source} ({adjustmentText(p)}), ultimo dato {p.last_date}. Fonti disponibili:{" "}
+        {p.available_sources.join(", ")}.
       </p>
+      <Warnings items={p.warnings} title="Avvisi sui prezzi" />
     </>
   );
+}
+
+function adjustmentText(p: Prices): string {
+  if (p.adjustment === "split_dividend") return "prezzi rettificati per frazionamenti e dividendi";
+  if (p.adjustment === "split") return "prezzi rettificati per i frazionamenti, dividendi esclusi";
+  if (p.adjustment !== "raw" || p.warnings.length) return `rettifica: ${p.adjustment}`;
+  if (!p.split_applied.length) return "prezzi di borsa, nessun frazionamento, dividendi esclusi";
+  const list = p.split_applied.map((s) => `${num(s.rapporto, 2).replace(/,00$/, "")} per 1 del ${s.data}`);
+  return `prezzi riportati alla scala di oggi per i frazionamenti: ${list.join(", ")}; dividendi esclusi`;
 }
 
 function noteTrace(p: Prices, notes: ChartNote[]): Data[] {

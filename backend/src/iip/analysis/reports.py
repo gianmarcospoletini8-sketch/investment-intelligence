@@ -19,11 +19,13 @@ from iip.analysis.series import series_report
 from iip.analysis.technical import technical_report
 from iip.analysis.valuation import ValuationRequest, run_valuation
 from iip.core.watchlist import Watchlist
+from iip.dal.models import PriceAdjustment, unique_splits
 from iip.db.repository import Repository
 from iip.engines.fundamentals import allocation, debt_maturity, stability
 from iip.engines.fundamentals.concepts import ALL_CONCEPTS
 from iip.engines.fundamentals.ratios import compute_ratios
 from iip.engines.fundamentals.statements import build_history
+from iip.engines.market import split_adjusted_closes
 from iip.engines.valuation.bridge import reference_metrics
 
 DISCLAIMER = "Strumento di ricerca, non consulenza finanziaria."
@@ -106,21 +108,38 @@ def comparables(
 def price_history(
     session: Session, wl: Watchlist, instrument: str, as_of: datetime, days: int
 ) -> dict[str, Any]:
-    """Chiusure validate note alla data, dalla fonte preferita della watchlist."""
+    """Chiusure validate note alla data, dalla fonte preferita della watchlist.
+
+    I prezzi non rettificati si riportano alla scala di oggi con gli split noti alla data
+    (ADR 0136): altrimenti su piu' anni uno split sembrerebbe un crollo."""
     item = wl.instrument(instrument)
     end = as_of.date()
-    bars = Repository(session).bars_as_of(instrument, end - timedelta(days=days), end, as_of)
+    repo = Repository(session)
+    bars = repo.bars_as_of(instrument, end - timedelta(days=days), end, as_of)
     prefs = list(item.sources) if item else []
     source = next((s for s in prefs if bars.get(s)), None) or (sorted(bars)[0] if bars else None)
     series = bars.get(source, []) if source else []
+    actions = [a for a in repo.actions_as_of(instrument, as_of) if a.ex_date <= end]
+    warnings: list[str] = []
+    try:
+        closes = split_adjusted_closes(series, actions)
+    except ValueError as exc:  # rettifica sconosciuta o mista: si mostra il dato com'e'
+        closes = [(b.trade_date, float(b.close)) for b in series]
+        warnings.append(f"prezzi mostrati come li da' la fonte: {exc}")
+    raw = bool(series) and not warnings and series[-1].adjustment is PriceAdjustment.RAW
+    splits = [s for s in unique_splits(actions) if raw and s.ex_date > series[0].trade_date]
     return {
         "instrument": instrument,
         "source": source,
         "currency": series[-1].currency if series else (item.currency if item else None),
         "adjustment": series[-1].adjustment.value if series else None,
         "available_sources": sorted(bars),
-        "dates": [b.trade_date.isoformat() for b in series],
-        "close": [float(b.close) for b in series],
+        "split_applied": [
+            {"data": s.ex_date.isoformat(), "rapporto": float(s.value)} for s in splits
+        ],
+        "warnings": warnings,
+        "dates": [d.isoformat() for d, _ in closes],
+        "close": [c for _, c in closes],
         "last_date": series[-1].trade_date.isoformat() if series else None,
         "as_of": as_of.isoformat(),
     }
