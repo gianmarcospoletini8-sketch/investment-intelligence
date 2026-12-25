@@ -33,6 +33,7 @@ from iip.analysis.weekly_report import deliver_weekly, prepare_weekly
 from iip.analysis.why_moved import SECTOR_ETF
 from iip.config import Settings
 from iip.core.provenance import Nature, Provenance
+from iip.core.ucits_catalog import load_ucits_catalog
 from iip.dal import notify
 from iip.dal.adapters import (
     ecb_fx,
@@ -486,6 +487,29 @@ def build_jobs(
         return {"titoli": len(items), "aggiornati": updated, "errori": errors}
 
     jobs.append(JobSpec("universe_prices", Mode.LATEST, with_repo(universe_prices_job)))
+
+    # I 100 ETF europei scelti (ADR 0151): solo Yahoo; la prima volta tutta la storia.
+    ucits = load_ucits_catalog(Path(settings.watchlist_path).parent).etf
+
+    def ucits_prices_job(repo: Repository, day: date) -> dict[str, Any]:
+        have = {i.id for i in watchlist.instruments}  # gia' aggiornati dal lavoro "prices"
+        todo = [e.instrument() for e in ucits if e.id not in have]
+        updated = 0
+        errors: dict[str, Any] = {}
+        for item in todo:
+            start = fetch_start(repo.bar_date_range(item.id, "yfinance"), day, years)
+            if start > day:
+                continue
+            rep = ingest_prices(repo, item, yahoo_only, start, day, now)
+            updated += 1
+            if rep.get("errors"):
+                errors[item.id] = rep["errors"]
+        if updated and len(errors) == updated:
+            raise ProviderError("ETF europei: nessun prezzo Yahoo scaricato")
+        return {"etf": len(todo), "aggiornati": updated - len(errors), "errori": errors}
+
+    if ucits:
+        jobs.append(JobSpec("ucits_prices", Mode.LATEST, with_repo(ucits_prices_job)))
 
     def breadth_job(repo: Repository, day: date) -> dict[str, Any]:
         return breadth.run(repo, watchlist, now)
