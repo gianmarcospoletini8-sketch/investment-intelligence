@@ -265,3 +265,39 @@ def test_overview_and_detail_with_runs() -> None:
     assert all(
         t["esito"] in ("non_provata", "riferimento") for s in empty["schede"] for t in s["prove"]
     )
+
+
+# --- correzioni dopo la prima taratura a 16 anni (strategie 2.1, simulazione 2.5) --------
+
+
+def test_small_new_positions_are_bought_despite_band() -> None:
+    from iip.engines.decision.simulation import simulate_signal
+
+    dates = D[:6]
+    lv = {f"S{k}": {d: 100.0 for d in dates} for k in range(40)} | {
+        "SPY": {d: 100.0 for d in dates}
+    }
+    w = {f"S{k}": 0.3 / 40 for k in range(40)} | {"SPY": 0.7}  # 0,75% a titolo, banda 1%
+    r = simulate_signal("x", "x", dates, {}, lv, lv, 100_000.0, core={dates[0]: w}, band=0.01)
+    assert r.trades + r.core_switches >= 41
+
+
+def test_coverage_gaps_flag_late_fx_and_reference() -> None:
+    from iip.analysis.calibration import coverage_gaps
+
+    dates = D[:24]
+    late = [(D[12], 1.0)]
+    series = {"SPY": (late, "USD")}
+    gaps = coverage_gaps(dates, series, {"USD": late}, {D[12]: 0.02}, {"SPY": "S&P 500"})
+    assert len(gaps) == 3 and "EUR/USD" in gaps[0]
+    ok = [(D[0], 1.0)]
+    assert coverage_gaps(dates, {"SPY": (ok, "USD")}, {"USD": ok}, {D[0]: 0.02}, {"SPY": "x"}) == []
+
+
+def test_incomplete_runs_are_ignored_by_the_tests() -> None:
+    p = {"universo_storico": True}
+    bad = _run(16, ROWS) | {"dati_incompleti": ["cambio EUR/USD solo dal 2016-12-01"]}
+    runs = [summarize(1, _run(10, ROWS), p), summarize(2, bad, p)]
+    ev = evaluate(runs)
+    assert ev.taratura_lunga is None
+    assert any("va rifatta" in a for a in ev.avvisi)

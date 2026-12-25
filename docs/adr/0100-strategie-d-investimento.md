@@ -48,3 +48,16 @@ sviluppi strategie nuove per battere l'S&P 500 o renderne quanto con meno volati
 - Più righe nella Taratura (10 in più): qualche secondo di calcolo in più.
 - Le schede citano studi con i loro numeri; i risultati sui dati dell'utente vengono solo dalla
   Taratura e sono mostrati accanto, mai mescolati.
+
+## Correzioni dopo la prima taratura a 16 anni (2026-12-25)
+
+- Cambi BCE, curva AAA e prezzi della watchlist (compresi SPY, IEF, GLD...) si scaricavano
+  per 10 anni (`IIP_HISTORY_YEARS`): nella taratura a 16 anni i primi 6 anni restavano fermi a
+  100.000 EUR e mancava la riga dell'S&P 500. Ora il valore predefinito è 17 anni; la taratura
+  scrive `dati_incompleti` quando cambio, indice o liquidità iniziano dopo il primo mese, la
+  pagina lo mostra e le prove (promozione, libreria) ignorano quelle tarature.
+- Simulazione 2.5: una posizione nuova con peso sotto la banda (es. 0,75% a titolo nel 30% di
+  40 titoli) non veniva mai comprata; ora entrate e uscite si fanno sempre.
+- Strategie 2.1: la formula conservativa tiene 20 titoli (un quinto della metà calma, come
+  l'originale); con 40 non trovava abbastanza titoli con momentum e valore e non sceglieva mai.
+  La taratura elenca in `senza_scelte` le strategie che non hanno mai scelto.

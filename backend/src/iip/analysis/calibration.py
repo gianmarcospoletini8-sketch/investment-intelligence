@@ -575,6 +575,37 @@ def library_strategies(
     }
 
 
+COVERAGE_SLACK_DAYS = 40
+
+
+def coverage_gaps(
+    dates: list[date],
+    series: dict[str, tuple[Levels, str | None]],
+    fx: dict[str, Levels],
+    cash_rate: dict[date, float],
+    references: dict[str, str],
+) -> list[str]:
+    """Cosa inizia troppo tardi rispetto al primo mese simulato: senza cambio, liquidita' o
+    indice di riferimento i primi anni restano fermi e il confronto con l'indice non vale."""
+    if not dates:
+        return []
+    first = dates[0]
+    late = first + timedelta(days=COVERAGE_SLACK_DAYS)
+    out: list[str] = []
+    for ccy, lv in sorted(fx.items()):
+        if not lv or lv[0][0] > late:
+            since = lv[0][0].isoformat() if lv else "mai"
+            out.append(f"cambio EUR/{ccy} della BCE disponibile solo dal {since}")
+    for ref, label in references.items():
+        lv = series.get(ref, ([], None))[0]
+        if lv and lv[0][0] > late:
+            out.append(f"{label}: prezzi solo dal {lv[0][0].isoformat()}")
+    known = [d for d in dates if d in cash_rate]
+    if known and known[0] > late:
+        out.append(f"tasso BCE della liquidita' solo dal {known[0].isoformat()}")
+    return out
+
+
 def run_calibration(
     repo: Repository,
     wl: Watchlist,
@@ -688,6 +719,7 @@ def run_calibration(
     fx = {c: _fx_levels(repo, c, today) for c in sorted(currencies)}
     month_dates = [x.date() for x in dates]
     cash_rate = _cash_rate(repo, month_dates, today)
+    gaps = coverage_gaps(month_dates, series, fx, cash_rate, references)
     first_ids = sorted({o.instrument for o in obs if o.as_of == month_dates[0]})
     strategies = (
         build_strategies(
@@ -725,6 +757,10 @@ def run_calibration(
             "ultimi_pesi": {
                 k: {"data": max(w).isoformat(), "pesi": w[max(w)]} for k, w in strategies.items()
             },
+            # strategie che non hanno mai scelto da sole (solo l'S&P 500 della partenza)
+            "senza_scelte": sorted(
+                k for k, w in strategies.items() if all(set(x) <= {"SPY"} for x in w.values())
+            ),
         }
     sim_info["tasso_liquidita"] = "curva BCE AAA 3 mesi" if cash_rate else None
     # contatore delle prove e Sharpe sgonfiato (ADR 0043)
@@ -751,6 +787,8 @@ def run_calibration(
             "risultati": [r.model_dump(mode="json") for r in sims],
         },
         "errori": errors,
+        # dati che iniziano dopo la prima data: la taratura non vale per le prove (ADR 0100)
+        "dati_incompleti": gaps,
         "avvertenza": DISCLAIMER_HISTORICAL if historical is not None else DISCLAIMER,
         "versione": CALIBRATION_VERSION,
     }

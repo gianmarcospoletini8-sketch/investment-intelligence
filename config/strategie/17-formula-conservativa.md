@@ -31,4 +31,4 @@ Nei rally guidati da titoli molto volatili; quando i titoli difensivi sono cari.
 
 ## Nella piattaforma
 
-Nuova strategia **Formula conservativa** della Taratura, adattata ai dati disponibili: fra i titoli che erano nell'S&P 500 si tiene la meta' meno volatile (12 mesi), poi la media dei ranghi di momentum 12-1 e di valore (rendimento degli utili e del free cash flow, al posto dei riacquisti che i dati storici gratuiti non hanno). I 40 migliori, a pesi uguali, ogni trimestre.
+Nuova strategia **Formula conservativa** della Taratura, adattata ai dati disponibili: fra i titoli che erano nell'S&P 500 si tiene la meta' meno volatile (12 mesi), poi la media dei ranghi di momentum 12-1 e di valore (rendimento degli utili e del free cash flow, al posto dei riacquisti che i dati storici gratuiti non hanno). I 20 migliori (un quinto della meta' calma, come i 100 su 500 dell'originale), a pesi uguali, ogni trimestre.

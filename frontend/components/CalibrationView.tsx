@@ -162,6 +162,18 @@ export function CalibrationView() {
               cresciuti: il risultato passato e&apos; un po&apos; piu&apos; bello di quello che si sarebbe potuto ottenere davvero.
             </p>
           ) : null}
+          {r.dati_incompleti?.length ? (
+            <div className="notice error">
+              <strong>Dati incompleti: questa taratura non vale per le prove delle strategie.</strong>
+              <ul className="plain small">
+                {r.dati_incompleti.map((x, i) => (
+                  <li key={i}>{x}</li>
+                ))}
+              </ul>
+              Nei mesi senza questi dati i soldi restano fermi e il confronto con l&apos;S&amp;P 500 non e&apos; giusto. Fai
+              doppio clic su aggiorna.bat (scarica 17 anni di cambi, tassi e prezzi della watchlist), poi rifai la taratura.
+            </div>
+          ) : null}
           <div className="notice">
             <strong>Cosa dice</strong>
             <ul className="plain">

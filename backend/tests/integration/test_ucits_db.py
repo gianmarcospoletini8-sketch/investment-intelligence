@@ -134,9 +134,7 @@ def test_ucits_prices_job_goes_on_after_a_bad_symbol(
 
     monkeypatch.setattr(tasks.yahoo, "YahooAdapter", FakeYahoo)
     wl = Watchlist(
-        instruments=[
-            WatchedInstrument(id="SXR8", currency="EUR", sources={"yfinance": "SXR8.DE"})
-        ]
+        instruments=[WatchedInstrument(id="SXR8", currency="EUR", sources={"yfinance": "SXR8.DE"})]
     )
     settings = Settings(watchlist_path=str(tmp_path / "watchlist.json"))
     jobs, _ = tasks.build_jobs(settings, wl, sessionmaker(engine), lambda: END)
