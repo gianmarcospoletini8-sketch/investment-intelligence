@@ -123,6 +123,7 @@ from iip.analysis import (
 from iip.analysis.backtest import compact, run_backtest
 from iip.analysis.screener import run_screener
 from iip.config import Settings
+from iip.core.ucits_catalog import load_ucits_catalog
 from iip.core.watchlist import load_watchlist
 from iip.dal import notify
 from iip.db.repository import Repository
@@ -780,6 +781,11 @@ def main(argv: list[str] | None = None) -> int:
         help="simulazione senza imposte italiane e bollo (di norma incluse, ADR 0042)",
     )
     ta.add_argument(
+        "--etf-europei",
+        action="store_true",
+        help="il modello ETF sceglie fra i 100 ETF europei di config/etf_ucits.json (ADR 0151)",
+    )
+    ta.add_argument(
         "--capitale",
         type=float,
         default=None,
@@ -990,6 +996,9 @@ def main(argv: list[str] | None = None) -> int:
                     args.capitale or settings.paper_capital_eur,
                     hist,
                     not args.lordo,
+                    load_ucits_catalog(Path(settings.watchlist_path).parent).etf
+                    if args.etf_europei
+                    else None,
                 )
         finally:
             engine.dispose()

@@ -31,7 +31,7 @@ export interface GeneralItem {
   nome: string | null;
   tipo: "titolo" | "etf" | "indice";
   gruppo: string | null;
-  origine: "watchlist" | "universo_storico";
+  origine: "watchlist" | "universo_storico" | "etf_europei";
   in_watchlist: boolean;
   aggiunto: boolean;
   aggiungibile: boolean;
@@ -2091,6 +2091,7 @@ export interface CalibrationResult {
   simulazione?: {
     capitale: number;
     versione: string;
+    elenco_etf?: "usa" | "ucits";
     regole_vendita?: Record<string, string>;
     etf_base?: string | null;
     modi_liquidita?: Record<string, string>;
@@ -2632,6 +2633,33 @@ export interface UcitsResult {
   coppie: UcitsPair[];
   verificato: string | null;
   avvertenza: string;
+}
+
+/** Un ETF europeo dell'elenco scelto (ADR 0151). */
+export interface UcitsEtf {
+  id: string;
+  nome: string;
+  isin: string;
+  indice: string;
+  categoria: string;
+  paese: string;
+  ter: number;
+  dimensione_mln_eur: number;
+  replica: string;
+  dividendi: string;
+  valuta_fondo: string;
+  coperto_eur: boolean;
+  dal: string;
+  borsa_italiana: string | null;
+  xetra: string | null;
+  yahoo: string;
+  valuta: string;
+  fiscale: string;
+  dati_al: string;
+  fonte: string;
+  in_watchlist: boolean;
+  prezzi_dal: string | null;
+  prezzi_al: string | null;
 }
 
 export interface CrashPlan {
@@ -3399,10 +3427,10 @@ export const api = {
   removeFromWatchlist: (id: string) =>
     call<{ id: string }>(`/watchlist/aggiunti/${encodeURIComponent(id)}`, { method: "DELETE" }),
   calibration: () => call<CalibrationState>("/calibration"),
-  calibrationStart: (anni: number, universo_storico = false, imposte = true, capitale: number | null = null) =>
+  calibrationStart: (anni: number, universo_storico = false, imposte = true, capitale: number | null = null, etf_europei = false) =>
     call<{ avviata: boolean; anni: number }>("/calibration", {
       method: "POST",
-      body: JSON.stringify({ anni, universo_storico, imposte, capitale }),
+      body: JSON.stringify({ anni, universo_storico, imposte, capitale, etf_europei }),
     }),
   aiTrial: (mostra = false) => call<Trial>(`/ai/trial${q({ mostra: mostra ? "true" : undefined })}`),
   aiTrialStart: (titoli = 10) =>
@@ -3489,6 +3517,7 @@ export const api = {
   crashPlan: () => call<CrashPlanView>("/crash-plan"),
   saveCrashPlan: (plan: CrashPlan) => call<CrashPlan>("/crash-plan", { method: "PUT", body: JSON.stringify(plan) }),
   ucits: () => call<UcitsResult>("/ucits"),
+  ucitsList: () => call<{ criteri: string[]; etf: UcitsEtf[] }>("/ucits/elenco"),
   netDividends: () => call<NetDividends>("/dividends/net"),
   weeklyReportNow: () =>
     call<WeeklyReports & { preparato: boolean; nota_ai?: string }>("/weekly-reports", { method: "POST" }),

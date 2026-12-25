@@ -28,6 +28,7 @@ from iip.analysis.masters import load_data as load_masters
 from iip.analysis.quant import RATE_MAX_LAG_DAYS
 from iip.analysis.screener import default_universe
 from iip.analysis.series import load_series
+from iip.core.ucits_catalog import UcitsEtf, with_ucits
 from iip.core.watchlist import Watchlist
 from iip.dal.historical_universe import (
     HistoricalEtf,
@@ -307,6 +308,7 @@ def simulations(
     equal_weight_ids: list[str] | None = None,
     strategies: dict[str, Weights] | None = None,
     taxes: bool = True,
+    model_etfs: dict[str, str] | None = None,
 ) -> tuple[list[SimResult], dict[str, Any]]:
     """Portafoglio da ``capital`` euro per ogni segnale, ogni indice di riferimento e la
     watchlist a pesi uguali.
@@ -315,9 +317,17 @@ def simulations(
     anche gli ETF dell'elenco). ``equal_weight_ids``: titoli del portafoglio a pesi uguali
     (di norma tutti quelli osservati; con l'universo storico solo quelli presenti alla
     prima data, per non scegliere col senno di poi). ``taxes``: imposte italiane e bollo,
-    curve al netto di quanto si pagherebbe vendendo tutto (ADR 0042)."""
+    curve al netto di quanto si pagherebbe vendendo tutto (ADR 0042). ``model_etfs``: se
+    c'e', il modello ETF sceglie solo fra questi (ETF europei, ADR 0151)."""
     etf_names = CORE_ETFS if etf_names is None else etf_names
-    etfs = set(etf_names) | set(references) | set(CORE_CHOICES) | set(STRATEGY_ONLY_ETFS)
+    model_names = etf_names if model_etfs is None else model_etfs
+    etfs = (
+        set(etf_names)
+        | set(model_names)
+        | set(references)
+        | set(CORE_CHOICES)
+        | set(STRATEGY_ONLY_ETFS)
+    )
     tx: dict[str, Any] = {"taxes": taxes, "etfs": etfs}
 
     def conv(lag: int) -> EurLevels:
@@ -344,7 +354,7 @@ def simulations(
 
     above_bull = by_date(bull)
     core = next((c for c in CORE_CHOICES if dates and exec_lv.get(c, {}).get(dates[0])), None)
-    candidates = [c for c in etf_names if mark_lv.get(c)]
+    candidates = [c for c in model_names if mark_lv.get(c)]
     modes: dict[str, tuple[str, CoreSpec]] = {"liquidita": ("fermi in liquidita'", None)}
     if core:
         modes[core] = (f"sempre nell'ETF {core}", core)
@@ -413,7 +423,7 @@ def simulations(
             out.append(eq_etf)
     for c in candidates:  # ogni ETF candidato comprato all'inizio e tenuto
         one = simulate_buy_and_hold(
-            f"etf_{c}", f"{c} · {etf_names[c]}", dates, {c: 1.0}, exec_lv, mark_lv, capital, **tx
+            f"etf_{c}", f"{c} · {model_names[c]}", dates, {c: 1.0}, exec_lv, mark_lv, capital, **tx
         )
         if one is not None:
             out.append(one)
@@ -475,7 +485,7 @@ def simulations(
         out.append(eq)
     info: dict[str, Any] = {
         "modi_liquidita": {k: v[0] for k, v in modes.items()},
-        "etf_candidati": {c: etf_names[c] for c in candidates},
+        "etf_candidati": {c: model_names[c] for c in candidates},
         "pesi_modello": model_weights.get(MODEL_KEY, []),
         "pesi_varianti": model_weights,
         "modello_versione": ALLOCATION_VERSION,
@@ -631,10 +641,12 @@ def run_calibration(
     capital: float = 10_000.0,
     historical: tuple[HistoricalPlan, list[HistoricalEtf]] | None = None,
     taxes: bool = True,
+    ucits: list[UcitsEtf] | None = None,
 ) -> dict[str, Any]:
     """Con ``historical`` (piano e ETF di ``iip universo-storico``, ADR 0032) a ogni fine
     mese entrano anche i titoli del campione che quel giorno erano nell'S&P 500, e gli ETF
-    dell'elenco diventano candidati del modello ETF."""
+    dell'elenco diventano candidati del modello ETF. Con ``ucits`` il modello ETF sceglie
+    solo fra quegli ETF europei (ADR 0151); le altre strategie non cambiano."""
     started = now()
     years = max(1, min(years, MAX_YEARS_HISTORICAL if historical else MAX_YEARS))
     today = now()
@@ -647,6 +659,9 @@ def run_calibration(
         wl_all = extended_watchlist(wl, hplan, etf_list)
         etf_names |= {e.id: e.nome for e in etf_list if e.id in hplan.etfs}
         ended = {st.id for st in hplan.stocks if st.listed is False}
+    if ucits:
+        wl_all = with_ucits(wl_all, ucits)
+    model_etfs = {e.id: e.indice for e in ucits} if ucits else None
     masters_data = load_masters(repo) if historical is not None else None
     if masters_data is not None:
         wl_all = with_masters(wl_all, masters_data)
@@ -657,7 +672,7 @@ def run_calibration(
     master_ids = (
         [t for t, st in masters_data.price_status.items() if st == "ok"] if masters_data else []
     )
-    for bk in [*references, *etf_names, *master_ids, *STRATEGY_ONLY_ETFS]:
+    for bk in [*references, *etf_names, *(model_etfs or {}), *master_ids, *STRATEGY_ONLY_ETFS]:
         if bk not in series:
             series[bk] = _levels_ccy(repo, wl_all, bk, today, span)
     levels = {iid: series[iid][0] for iid in ids}
@@ -755,7 +770,10 @@ def run_calibration(
         first_ids if historical is not None else None,
         strategies,
         taxes,
+        model_etfs,
     )
+    # con un altro elenco di ETF sono prove diverse: contano a parte (ADR 0043)
+    sim_version = f"{SIM_VERSION}-ucits" if ucits else SIM_VERSION
     if strategies:
         sim_info["strategie"] = {
             "versione": STRATEGY_VERSION,
@@ -771,7 +789,7 @@ def run_calibration(
     sim_info["tasso_liquidita"] = "curva BCE AAA 3 mesi" if cash_rate else None
     # contatore delle prove e Sharpe sgonfiato (ADR 0043)
     seen = {k for k in repo.calibration_trial_keys(MODEL) if is_trial(k.split(":", 1)[-1])}
-    this_run = {f"{SIM_VERSION}:{r.key}" for r in sims if is_trial(r.key)}
+    this_run = {f"{sim_version}:{r.key}" for r in sims if is_trial(r.key)}
     sim_info["prove"] = trial_report(sims, f"indice_{TRIAL_REFERENCE}", len(seen - this_run))
     sim_info["fuori_campione"] = out_of_sample(sims, f"indice_{TRIAL_REFERENCE}")
     sim_info["distribuzione"] = outcome_distribution(
@@ -786,7 +804,8 @@ def run_calibration(
         "osservazioni": [o.model_dump(mode="json") for o in obs],
         "simulazione": {
             "capitale": capital,
-            "versione": SIM_VERSION,
+            "versione": sim_version,
+            "elenco_etf": "ucits" if ucits else "usa",
             "regole_vendita": {r.value: EXIT_LABELS[r] for r in ExitRule},
             **sim_info,
             "risultati": [r.model_dump(mode="json") for r in sims],
@@ -816,6 +835,7 @@ def run_calibration(
             "titoli": ids,
             "universo_storico": historical is not None,
             "imposte": taxes,
+            "etf_ucits": bool(ucits),
         },
         {"date": [x.isoformat() for x in dates]},
         result,
