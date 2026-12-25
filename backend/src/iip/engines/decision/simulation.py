@@ -43,7 +43,8 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
 
-SIM_VERSION = "2.4"  # 2.4: imposte italiane e bollo (ADR 0042)
+SIM_VERSION = "2.5"  # 2.5: posizioni nuove sotto la banda comprate comunque (ADR 0100)
+# 2.4: imposte italiane e bollo (ADR 0042)
 # 2.3: strategie a pesi (ADR 0033), uscita dei non quotati
 # 2.2: rendimento nelle due meta' del periodo
 # 2.1: soldi non usati in ETF (fisso o a rotazione)
@@ -406,7 +407,14 @@ def simulate_signal(
                     continue
                 now = units.get(e, 0.0) * px
                 diff = tw.get(e, 0.0) * idle - now
-                if abs(diff) > band * idle or (tw.get(e, 0.0) == 0 and now > 0):
+                # entrate e uscite sempre; la banda vale solo per ridimensionare (con 40
+                # titoli al 30% ogni peso e' 0,75%, sotto la banda: non si comprava nulla)
+                target = tw.get(e, 0.0)
+                if (
+                    abs(diff) > band * idle
+                    or (target == 0 and now > 0)
+                    or (target > 0 and now == 0)
+                ):
                     gaps[e] = (diff, px)
             for e, (diff, px) in sorted(gaps.items(), key=lambda kv: kv[1][0]):  # prima vendite
                 if diff < 0:

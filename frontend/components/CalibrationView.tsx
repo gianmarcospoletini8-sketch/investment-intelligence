@@ -144,6 +144,18 @@ export function CalibrationView() {
               ? ` · universo storico: ${r.universo_storico.stati["pronto"] ?? 0} titoli del campione con dati su ${r.universo_storico.campione}, ${r.universo_storico.etf} ETF candidati`
               : ""}
           </p>
+          {r.dati_incompleti?.length ? (
+            <div className="notice error">
+              <strong>Dati incompleti: questa taratura non vale per le prove delle strategie.</strong>
+              <ul className="plain small">
+                {r.dati_incompleti.map((x, i) => (
+                  <li key={i}>{x}</li>
+                ))}
+              </ul>
+              Nei mesi senza questi dati i soldi restano fermi e il confronto con l&apos;S&amp;P 500 non e&apos; giusto. Fai
+              doppio clic su aggiorna.bat (scarica 17 anni di cambi, tassi e prezzi della watchlist), poi rifai la taratura.
+            </div>
+          ) : null}
           <div className="notice">
             <strong>Cosa dice</strong>
             <ul className="plain">

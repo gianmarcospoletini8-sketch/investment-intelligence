@@ -43,7 +43,10 @@ class Settings(BaseSettings):
     # Tipo di rettifica dei prezzi Stooq: 'unknown' finche' `iip check-sources` non lo verifica.
     stooq_adjustment: str = "unknown"
     # Anni di storico scaricati la prima volta per prezzi, cambi e tassi (poi solo i giorni nuovi).
-    history_years: int = 10
+    # 17 = la taratura piu' lunga con l'universo storico (16 anni) piu' l'anno prima per
+    # l'andamento a 12 mesi: con 10 anni cambi BCE, liquidita' e ETF della watchlist (SPY...)
+    # mancavano nei primi 6 anni della taratura a 16 anni.
+    history_years: int = 17
     watchlist_path: str = "config/watchlist.json"
     backup_dir: str = "/backups"
     # Seconda cartella per una copia dei backup cifrati (es. OneDrive); vuoto = nessuna copia.
