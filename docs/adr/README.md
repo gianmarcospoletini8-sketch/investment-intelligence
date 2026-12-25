@@ -119,3 +119,4 @@
 | 0135 | [Radiografia del portafoglio](0135-look-through.md) | accettata |
 | 0136 | [Periodi dei grafici dei titoli](0136-periodi-dei-grafici.md) | accettata |
 | 0150 | [Nuovo aspetto e menu laterale](0150-aspetto-interfaccia.md) | accettata |
+| 0151 | [I 100 ETF europei](0151-cento-etf-europei.md) | accettata |

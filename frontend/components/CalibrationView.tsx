@@ -48,6 +48,7 @@ export function CalibrationView() {
   const [historical, setHistorical] = useState(false);
   const [taxes, setTaxes] = useState(true);
   const [capital, setCapital] = useState<number | null>(null);
+  const [euEtfs, setEuEtfs] = useState(false);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const data = s.data;
@@ -61,7 +62,7 @@ export function CalibrationView() {
     setStarting(true);
     setError(null);
     try {
-      await api.calibrationStart(years, historical, taxes, capital);
+      await api.calibrationStart(years, historical, taxes, capital, euEtfs);
       s.reload();
     } catch (e) {
       setError((e as Error).message);
@@ -105,6 +106,17 @@ export function CalibrationView() {
             <input type="checkbox" checked={taxes} disabled={!!data?.in_corso} onChange={(e) => setTaxes(e.target.checked)} />{" "}
             Con imposte italiane
           </label>
+          <label title="Fra quali ETF sceglie il modello ETF. Quelli americani hanno piu' storia ma dall'Italia non si comprano; quelli europei si comprano ma spesso hanno meno anni di prezzi">
+            ETF del modello{" "}
+            <select
+              value={euEtfs ? "ucits" : "usa"}
+              disabled={!!data?.in_corso}
+              onChange={(e) => setEuEtfs(e.target.value === "ucits")}
+            >
+              <option value="usa">americani (storia lunga)</option>
+              <option value="ucits">100 ETF europei</option>
+            </select>
+          </label>
           <label title="Con piu' capitale la commissione minima (2,50 euro) pesa meno sulle strategie con molti titoli">
             Capitale{" "}
             <select
@@ -144,6 +156,12 @@ export function CalibrationView() {
               ? ` · universo storico: ${r.universo_storico.stati["pronto"] ?? 0} titoli del campione con dati su ${r.universo_storico.campione}, ${r.universo_storico.etf} ETF candidati`
               : ""}
           </p>
+          {r.simulazione?.elenco_etf === "ucits" ? (
+            <p className="small muted">
+              Modello ETF sui 100 ETF europei. L&apos;elenco e&apos; stato scelto oggi, fra i fondi che sono sopravvissuti e
+              cresciuti: il risultato passato e&apos; un po&apos; piu&apos; bello di quello che si sarebbe potuto ottenere davvero.
+            </p>
+          ) : null}
           {r.dati_incompleti?.length ? (
             <div className="notice error">
               <strong>Dati incompleti: questa taratura non vale per le prove delle strategie.</strong>

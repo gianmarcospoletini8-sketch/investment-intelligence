@@ -1,6 +1,7 @@
 "use client";
 
 import { ErrorNote, useLoad } from "@/components/bits";
+import { UcitsList } from "@/components/UcitsList";
 import { api, type UcitsPair } from "@/lib/api";
 import { num, pct } from "@/lib/format";
 
@@ -89,7 +90,9 @@ export default function UcitsPage() {
   const { data, error, loading } = useLoad(() => api.ucits(), []);
   return (
     <>
-      <h1>ETF europei equivalenti</h1>
+      <h1>ETF europei</h1>
+      <UcitsList />
+      <h2>Equivalenti degli ETF americani</h2>
       <p className="muted">
         Per ogni ETF americano usato nei test, il fondo acquistabile in Italia che segue lo stesso indice e quanto ha
         reso di diverso nel passato.

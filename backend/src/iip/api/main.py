@@ -95,6 +95,7 @@ from iip.core.chart_notes import load_notes as load_chart_notes
 from iip.core.labels import load_labels, save_labels
 from iip.core.labels import summary as labels_summary
 from iip.core.labels import with_item as labels_with_item
+from iip.core.ucits_catalog import UcitsEtf, load_ucits_catalog, with_ucits
 from iip.core.watchlist import (
     WatchedInstrument,
     Watchlist,
@@ -239,7 +240,8 @@ def browse_watchlist(session: Session, settings: Settings, wl: Watchlist) -> Wat
         if e.id not in have:
             extra.append(etf_instrument(e))
             have.add(e.id)
-    return wl.model_copy(update={"instruments": [*wl.instruments, *extra]})
+    out = wl.model_copy(update={"instruments": [*wl.instruments, *extra]})
+    return with_ucits(out, _ucits_etfs(settings))
 
 
 def get_browse_watchlist(session: SessionDep, settings: SettingsDep, wl: WatchlistDep) -> Watchlist:
@@ -285,7 +287,8 @@ def watchlist(wl: WatchlistDep, settings: SettingsDep) -> list[dict[str, Any]]:
         if i.subject and i.benchmark:
             bench[i.benchmark] = bench.get(i.benchmark, 0) + 1
     hist_etfs = _historical_etfs(settings)
-    names = {e.id: e.nome for e in hist_etfs} | calibration.REFERENCES | calibration.CORE_ETFS
+    names = {e.id: e.nome for e in _ucits_etfs(settings)}
+    names |= {e.id: e.nome for e in hist_etfs} | calibration.REFERENCES | calibration.CORE_ETFS
     index_etfs = {e.id for e in hist_etfs if _etf_kind(e) == "indice"}
 
     def kind(i: WatchedInstrument) -> str:
@@ -390,6 +393,11 @@ def _historical_etfs(settings: Settings) -> list[HistoricalEtf]:
         return load_etfs(folder / calibration.HISTORICAL_ETF_FILE)
     except FileNotFoundError:
         return []
+
+
+def _ucits_etfs(settings: Settings) -> list[UcitsEtf]:
+    """I 100 ETF europei scelti (ADR 0151)."""
+    return load_ucits_catalog(Path(settings.watchlist_path).parent).etf
 
 
 def _general_sources(
@@ -552,6 +560,32 @@ def _general_rows(
                 "simboli": [],
             }
         )
+    for u in _ucits_etfs(settings):
+        if u.id in have:
+            continue
+        have.add(u.id)
+        if only is not None and u.id != only:
+            continue
+        rows.append(
+            {
+                "id": u.id,
+                "nome": u.nome,
+                "tipo": "etf",
+                "gruppo": f"ETF europei: {u.categoria}",
+                "origine": "etf_europei",
+                "in_watchlist": False,
+                "aggiunto": False,
+                "aggiungibile": True,
+                "motivo": None,
+                "valuta": u.valuta,
+                "dati_al": day(u.id),
+                "nota": None if last_day(u.id) else "prezzi non ancora scaricati",
+                "valutabile": False,
+                "concorrenti": [],
+                "isin": u.isin,
+                "simboli": sorted({x for x in (u.yahoo, u.borsa_italiana, u.xetra) if x}),
+            }
+        )
     return rows
 
 
@@ -643,7 +677,10 @@ class AddRequest(BaseModel):
 
 
 def _addition_for(
-    iid: str, stocks: list[HistoricalStock], etfs: list[HistoricalEtf]
+    iid: str,
+    stocks: list[HistoricalStock],
+    etfs: list[HistoricalEtf],
+    ucits: list[UcitsEtf],
 ) -> WatchedInstrument:
     st = next((s for s in stocks if s.id == iid), None)
     if st is not None:
@@ -657,6 +694,9 @@ def _addition_for(
     e = next((x for x in etfs if x.id == iid), None)
     if e is not None:
         return etf_instrument(e)
+    u = next((x for x in ucits if x.id == iid), None)
+    if u is not None:
+        return u.instrument()
     raise HTTPException(404, f"{iid} non e' nell'elenco generale")
 
 
@@ -670,7 +710,7 @@ def add_to_watchlist(
     if wl.instrument(iid) is not None:
         raise HTTPException(409, f"{iid} e' gia' nella watchlist")
     stocks, etfs, _ = _general_sources(session, settings)
-    item = _addition_for(iid, stocks, etfs)
+    item = _addition_for(iid, stocks, etfs, _ucits_etfs(settings))
     path = Path(settings.watchlist_path)
     try:
         save_additions(path, [*load_additions(path), item])
@@ -2238,6 +2278,26 @@ def goals_emergency(body: EmergencyRequest, session: SessionDep) -> dict[str, An
 # --- equivalenti europei degli ETF americani (ADR 0045) ---------------------------------
 
 
+@app.get("/api/v1/ucits/elenco")
+def ucits_list(session: SessionDep, settings: SettingsDep, wl: WatchlistDep) -> dict[str, Any]:
+    """I 100 ETF europei scelti (ADR 0151): criteri, dati di ogni fondo con giorno e fonte,
+    e periodo dei prezzi gia' salvati (vuoto finche' non passa l'aggiornamento notturno)."""
+    cat = load_ucits_catalog(Path(settings.watchlist_path).parent)
+    repo = Repository(session)
+    rows = []
+    for e in cat.etf:
+        first, last = repo.bar_date_range(e.id)
+        rows.append(
+            e.model_dump(mode="json")
+            | {
+                "in_watchlist": wl.instrument(e.id) is not None,
+                "prezzi_dal": first.isoformat() if first else None,
+                "prezzi_al": last.isoformat() if last else None,
+            }
+        )
+    return {"criteri": cat.criteri, "etf": rows}
+
+
 @app.get("/api/v1/ucits")
 def ucits_equivalents(
     session: SessionDep, settings: SettingsDep, wl: WatchlistDep
@@ -2488,6 +2548,8 @@ class CalibrationRequest(BaseModel):
     # capitale della simulazione in euro (None = IIP_PAPER_CAPITAL_EUR): con piu' capitale la
     # commissione minima pesa meno sulle strategie con molti titoli
     capitale: float | None = Field(default=None, ge=1_000, le=10_000_000)
+    # ADR 0151: il modello ETF sceglie fra i 100 ETF europei invece che fra quelli americani
+    etf_europei: bool = False
 
 
 @app.get("/api/v1/calibration")
@@ -2509,6 +2571,7 @@ def _run_calibration_background(
     historical: bool = False,
     taxes: bool = True,
     capital: float | None = None,
+    ucits: bool = False,
 ) -> None:
     def progress(i: int, n: int) -> None:
         _calibration_state.update(fatti=i, totale=n)
@@ -2533,6 +2596,7 @@ def _run_calibration_background(
                 capital or settings.paper_capital_eur,
                 hist,
                 taxes,
+                _ucits_etfs(settings) if ucits else None,
             )
         _calibration_state["errore"] = None
     except Exception as exc:  # l'errore si mostra nella pagina
@@ -2563,6 +2627,7 @@ def calibration_start(
         body.universo_storico,
         body.imposte,
         body.capitale,
+        body.etf_europei,
     )
     return {
         "avviata": True,
@@ -2570,6 +2635,7 @@ def calibration_start(
         "universo_storico": body.universo_storico,
         "imposte": body.imposte,
         "capitale": body.capitale or settings.paper_capital_eur,
+        "etf_europei": body.etf_europei,
     }
 
 
