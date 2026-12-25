@@ -832,6 +832,15 @@
       },
       "country": "US",
       "riferimento": true
+    },
+    {
+      "id": "SSO",
+      "currency": "USD",
+      "sources": {
+        "yfinance": "SSO"
+      },
+      "country": "US",
+      "riferimento": true
     }
   ],
   "fred_series": [

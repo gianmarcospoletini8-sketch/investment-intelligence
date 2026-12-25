@@ -301,3 +301,72 @@ def test_incomplete_runs_are_ignored_by_the_tests() -> None:
     ev = evaluate(runs)
     assert ev.taratura_lunga is None
     assert any("va rifatta" in a for a in ev.avvisi)
+
+
+# --- strategie 2.2: soglia fra comprare e tenere, leva con tendenza ---------------------
+
+
+def test_hold_threshold_keeps_stocks_that_slip_a_little() -> None:
+    from iip.engines.decision.strategies import stock_momentum
+
+    dates = _dates(30)
+    names = [f"S{k:02d}" for k in range(50)]
+    members = dict.fromkeys(dates, names)
+    # i primi 12 mesi: S00 il piu' forte, S49 il piu' debole
+    lv: dict[str, dict[date, float]] = {
+        s: {d: 100.0 * (1 + 0.001 * (50 - k)) ** i for i, d in enumerate(dates)}
+        for k, s in enumerate(names)
+    }
+    first = stock_momentum(dates, members, lv, top=20, hold=40)
+    plain = stock_momentum(dates, members, lv, top=20)
+    start = min(first)
+    assert set(first[start]) == {f"S{k:02d}" for k in range(20)} == set(plain[start])
+    # da qui S00-S04 rallentano e scivolano verso il 25esimo-30esimo posto
+    for k in range(5):
+        s = names[k]
+        base = lv[s][dates[12]]
+        for i, d in enumerate(dates[13:], start=13):
+            lv[s][d] = base * (1 + 0.001 * 22) ** (i - 12)
+    held = stock_momentum(dates, members, lv, top=20, hold=40)
+    plain = stock_momentum(dates, members, lv, top=20)
+    later = max(held)
+    assert {"S00", "S01"} <= set(held[later])  # tenuti: ancora fra i primi 40
+    assert "S00" not in plain[later]  # senza soglia escono subito
+    assert len(held[later]) == 20 and sum(held[later].values()) == pytest.approx(1.0)
+
+
+def test_leveraged_trend_follows_the_200_day_average() -> None:
+    from iip.engines.decision.strategies_ext import above_sma, leveraged_trend
+
+    start = date(2014, 1, 1)
+    up = [(start + timedelta(days=k), 100.0 * 1.001**k) for k in range(600)]
+    days = [x[0] for x in up]
+    assert above_sma(up, days, start + timedelta(days=100)) is None  # meno di 200 prezzi
+    assert above_sma(up, days, start + timedelta(days=400)) is True
+    assert above_sma(up, days, start + timedelta(days=700)) is None  # prezzo troppo vecchio
+    down = [(d, 100.0 * 0.999**k) for k, (d, _) in enumerate(up)]
+    when = [d for d in D if start + timedelta(days=250) < d < start + timedelta(days=590)]
+    grid = {"SSO": dict.fromkeys(when, 1.0), "SHY": dict.fromkeys(when, 1.0)}
+    assert all(w == {"SSO": 1.0} for w in leveraged_trend(when, {"SPY": up}, grid).values())
+    assert all(w == {"SHY": 1.0} for w in leveraged_trend(when, {"SPY": down}, grid).values())
+    no_sso = leveraged_trend(when, {"SPY": up}, {"SHY": grid["SHY"]})
+    assert no_sso == {}  # senza prezzi dell'ETF a leva non si sceglie
+
+
+def test_leverage_is_tested_but_never_a_satellite_candidate() -> None:
+    assert "leva_con_tendenza" in STRATEGY_LABELS and "leva_con_tendenza" not in CANDIDATES
+    assert "qualita_momentum_soglia" in STRATEGY_LABELS
+    assert "qualita_momentum_soglia" in CANDIDATES
+
+
+def test_a_reference_born_later_does_not_invalidate_the_run() -> None:
+    """VWRL quota dal 2012: a 16 anni manca la sua riga, ma la taratura resta valida."""
+    from iip.analysis.calibration import REFERENCES, coverage_gaps, judged_references
+
+    dates = D[:24]
+    early, late = [(D[0], 1.0)], [(D[12], 1.0)]
+    series = {"SPY": (early, "USD"), "VWRL": (late, "EUR")}
+    judged = judged_references(REFERENCES)
+    assert list(judged) == ["SPY"]
+    assert coverage_gaps(dates, series, {"USD": early}, {D[0]: 0.02}, judged) == []
+    assert coverage_gaps(dates, series, {"USD": early}, {D[0]: 0.02}, REFERENCES) != []

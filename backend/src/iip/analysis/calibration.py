@@ -65,6 +65,8 @@ from iip.engines.decision.simulation import (
 )
 from iip.engines.decision.strategies import (
     BAND,
+    CORE_ETF,
+    HOLD_RANK,
     STRATEGY_LABELS,
     STRATEGY_VERSION,
     Factors,
@@ -78,9 +80,11 @@ from iip.engines.decision.strategies import (
     stock_momentum,
 )
 from iip.engines.decision.strategies_ext import (
+    LEVERED,
     blend,
     conservative,
     dual_momentum,
+    leveraged_trend,
     low_volatility,
     magic_formula,
     risk_parity,
@@ -134,6 +138,9 @@ REFERENCES = {"SPY": "S&P 500 (ETF SPY)", "VWRL": "FTSE All-World (ETF VWRL)"}
 # ETF in cui restano i soldi non usati nella variante "con l'indice" (il primo con prezzi
 # dall'inizio del periodo)
 CORE_CHOICES = ("VWRL", "SPY")
+# ETF usati solo dalle strategie a pesi, fuori dagli elenchi degli ETF (la leva 2x non deve
+# diventare un candidato del modello ETF ne' della rotazione)
+STRATEGY_ONLY_ETFS = (LEVERED,)
 MODEL_KEY = "modello"
 # ETF del modello per i soldi non usati (nell'ordine di preferenza a pari merito)
 CORE_ETFS = {
@@ -310,7 +317,7 @@ def simulations(
     prima data, per non scegliere col senno di poi). ``taxes``: imposte italiane e bollo,
     curve al netto di quanto si pagherebbe vendendo tutto (ADR 0042)."""
     etf_names = CORE_ETFS if etf_names is None else etf_names
-    etfs = set(etf_names) | set(references) | set(CORE_CHOICES)
+    etfs = set(etf_names) | set(references) | set(CORE_CHOICES) | set(STRATEGY_ONLY_ETFS)
     tx: dict[str, Any] = {"taxes": taxes, "etfs": etfs}
 
     def conv(lag: int) -> EurLevels:
@@ -522,6 +529,7 @@ def build_strategies(
         factors.setdefault(o.as_of, {})[o.instrument] = Factors(o.quality_score, o.pe, o.fcf_yield)
     mom = from_start(stock_momentum(ext, members, grid), sim)
     qmom = from_start(stock_momentum(ext, members, grid, quality), sim)
+    qmom_hold = from_start(stock_momentum(ext, members, grid, quality, hold=HOLD_RANK), sim)
     rot = from_start(etf_rotation(ext, grid, etfs), sim)
     multi = from_start(multifactor(ext, members, grid, factors), sim)
     extra: dict[str, Weights] = {}
@@ -532,6 +540,7 @@ def build_strategies(
     return extra | {
         "momentum": mom,
         "qualita_momentum": qmom,
+        "qualita_momentum_soglia": qmom_hold,
         "rotazione_etf": rot,
         "multifattore": multi,
         "nucleo_momentum": core_satellite(mom),
@@ -568,10 +577,17 @@ def library_strategies(
         "fattori_con_tendenza": from_start(trend_gate(ext, multi, grid), sim),
         "difesa_attiva": blend([(low, 0.5), (dual, 0.5)]),
         "bilanciere": blend([(mom, 0.5), (low, 0.5)]),
+        "leva_con_tendenza": from_start(leveraged_trend(ext, daily, grid), sim),
     }
 
 
 COVERAGE_SLACK_DAYS = 40
+
+
+def judged_references(references: dict[str, str]) -> dict[str, str]:
+    """Gli indici con cui si giudicano le strategie (l'S&P 500): solo loro devono avere i
+    prezzi dal primo mese perche' la taratura valga."""
+    return {k: v for k, v in references.items() if k == CORE_ETF}
 
 
 def coverage_gaps(
@@ -582,7 +598,9 @@ def coverage_gaps(
     references: dict[str, str],
 ) -> list[str]:
     """Cosa inizia troppo tardi rispetto al primo mese simulato: senza cambio, liquidita' o
-    indice di riferimento i primi anni restano fermi e il confronto con l'indice non vale."""
+    indice di confronto i primi anni restano fermi e il confronto con l'indice non vale.
+    ``references``: solo gli indici con cui si giudica (l'S&P 500); un altro riferimento
+    nato dopo (VWRL dal 2012) manca e basta, senza invalidare la taratura."""
     if not dates:
         return []
     first = dates[0]
@@ -639,7 +657,7 @@ def run_calibration(
     master_ids = (
         [t for t, st in masters_data.price_status.items() if st == "ok"] if masters_data else []
     )
-    for bk in [*references, *etf_names, *master_ids]:
+    for bk in [*references, *etf_names, *master_ids, *STRATEGY_ONLY_ETFS]:
         if bk not in series:
             series[bk] = _levels_ccy(repo, wl_all, bk, today, span)
     levels = {iid: series[iid][0] for iid in ids}
@@ -710,7 +728,7 @@ def run_calibration(
     fx = {c: _fx_levels(repo, c, today) for c in sorted(currencies)}
     month_dates = [x.date() for x in dates]
     cash_rate = _cash_rate(repo, month_dates, today)
-    gaps = coverage_gaps(month_dates, series, fx, cash_rate, references)
+    gaps = coverage_gaps(month_dates, series, fx, cash_rate, judged_references(references))
     first_ids = sorted({o.instrument for o in obs if o.as_of == month_dates[0]})
     strategies = (
         build_strategies(
