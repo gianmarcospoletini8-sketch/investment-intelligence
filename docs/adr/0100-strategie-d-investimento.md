@@ -61,3 +61,26 @@ sviluppi strategie nuove per battere l'S&P 500 o renderne quanto con meno volati
 - Strategie 2.1: la formula conservativa tiene 20 titoli (un quinto della metà calma, come
   l'originale); con 40 non trovava abbastanza titoli con momentum e valore e non sceglieva mai.
   La taratura elenca in `senza_scelte` le strategie che non hanno mai scelto.
+- Solo l'S&P 500 (`judged_references`) deve avere i prezzi dal primo mese: VWRL quota dal 2012
+  e, senza questa regola, ogni taratura a 16 anni sarebbe risultata "incompleta". A 16 anni la
+  riga di VWRL semplicemente manca.
+
+## Due strategie nuove dopo i primi risultati validi (strategie 2.2, 2026-12-25)
+
+A 10 anni (2017-2026) la migliore strategia sui titoli, Qualità + momentum, batteva l'S&P 500
+nella prima metà e perdeva nella seconda, con circa l'1,3% l'anno di costi più le imposte
+pagate a ogni vendita in guadagno. Regole fissate prima di vedere i risultati:
+
+1. `qualita_momentum_soglia`: Qualità + momentum con una soglia fra comprare (primi 20) e
+   tenere (primi 40, `HOLD_RANK`), la tecnica più efficace contro i costi in Novy-Marx e
+   Velikov (RFS 2016). Candidata del satellite.
+2. `leva_con_tendenza`: `SSO` (S&P 500 a leva 2x giornaliera) quando `SPY` a fine mese è
+   sopra la media dei 200 giorni di Borsa, altrimenti `SHY` (Gayed e Bilello 2016; dati
+   1928-2015, quindi i 10 anni della Taratura sono fuori campione). Controllo mensile invece
+   che giornaliero. **Solo prova**: non è in `CANDIDATES`, perché accettare la leva è una
+   scelta di rischio dell'utente. `SSO` è nella watchlist come riferimento (prezzi dai
+   download notturni) e la taratura lo carica a parte (`STRATEGY_ONLY_ETFS`), così non
+   diventa un candidato del modello ETF né della rotazione; è tassato come ETF.
+
+Scheda nuova `config/strategie/36-leva-con-tendenza.md`; la scheda delle nuove strategie
+descrive entrambe. Due prove in più nel contatore dello Sharpe sgonfiato.

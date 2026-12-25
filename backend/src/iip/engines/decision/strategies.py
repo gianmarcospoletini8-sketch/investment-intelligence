@@ -24,7 +24,12 @@ quella data erano nell'S&P 500 (universo storico, ADR 0032):
    10 titoli piu' pesanti si somma il peso, gestore per gestore; si tengono a pesi uguali i 20
    titoli con la somma piu' alta (le "idee migliori" condivise, Cohen-Polk-Silli 2010). Si
    cambia solo quando cambia la lista (in pratica dopo i nuovi depositi, ogni trimestre);
-6. ``nucleo_*``: 70% nell'S&P 500 (``SPY``) e 30% in una delle strategie sopra.
+6. ``nucleo_*``: 70% nell'S&P 500 (``SPY``) e 30% in una delle strategie sopra;
+7. ``qualita_momentum_soglia`` (2.2): la Qualita' + momentum con una soglia fra comprare e
+   tenere (Novy-Marx e Velikov 2016): si compra fra i primi 20, ma un titolo gia' tenuto
+   resta finche' e' fra i primi 40 (``HOLD_RANK``, il doppio); i posti liberi vanno ai
+   migliori non tenuti. Meno vendite vuol dire meno commissioni e meno imposte pagate
+   ogni anno, che erano il freno principale.
 
 L'andamento si misura anche sui 12 mesi prima del periodo simulato, cosi' la prima scelta
 e' alla prima data; se una strategia non puo' ancora scegliere, i soldi restano nell'S&P 500.
@@ -38,9 +43,11 @@ from collections.abc import Mapping, Sequence
 from datetime import date
 from typing import NamedTuple
 
-STRATEGY_VERSION = "2.1"  # 1.1 multifattore; 1.2 maestri (13F); 2.0 libreria (ADR 0100)
+STRATEGY_VERSION = "2.2"  # 1.1 multifattore; 1.2 maestri (13F); 2.0 libreria (ADR 0100)
 # 2.1: formula conservativa con 20 titoli (con 40 non sceglieva mai)
+# 2.2: qualita' + momentum con soglia; leva 2x con tendenza (solo prova)
 TOP_STOCKS = 20
+HOLD_RANK = 40  # soglia per tenere: il doppio dei titoli comprati (Novy-Marx e Velikov 2016)
 TOP_ETFS = 3
 TOP_MULTI = 40
 REBALANCE_MONTHS = (3, 6, 9, 12)  # titoli: ribilanciamento trimestrale (meno commissioni)
@@ -74,6 +81,8 @@ STRATEGY_LABELS = {
     "fattori_con_tendenza": "Nuova: multifattore con filtro di tendenza",
     "difesa_attiva": "Nuova: 50% bassa volatilita' + 50% momentum doppio",
     "bilanciere": "Nuova: 50% momentum + 50% bassa volatilita'",
+    "qualita_momentum_soglia": "Nuova: qualita' + momentum con soglia (meno vendite)",
+    "leva_con_tendenza": "Leva 2x con tendenza: solo prova, rischio piu' alto",
 }
 
 Levels = Mapping[str, Mapping[date, float]]  # strumento -> fine mese -> livello
@@ -105,11 +114,15 @@ def stock_momentum(
     levels: Levels,
     quality: Mapping[date, Mapping[str, float]] | None = None,
     top: int = TOP_STOCKS,
+    hold: int | None = None,
 ) -> Weights:
     """Pesi a ogni data di ribilanciamento (fine trimestre; la prima data utile anche fuori
     trimestre). ``members``: titoli nell'indice a ogni data. ``quality``: punteggio di
-    qualita' a ogni data; se dato, si tengono solo i titoli dalla mediana in su."""
+    qualita' a ogni data; se dato, si tengono solo i titoli dalla mediana in su. ``hold``:
+    un titolo gia' tenuto resta finche' e' fra i primi ``hold`` (soglia fra comprare e
+    tenere); senza, si tengono sempre i primi ``top``."""
     out: Weights = {}
+    held: list[str] = []
     for i, d in enumerate(dates):
         if out and d.month not in REBALANCE_MONTHS:
             continue
@@ -127,7 +140,10 @@ def stock_momentum(
             ranked = [(m, s) for m, s in ranked if s in q and q[s] >= med]
         if len(ranked) < top:
             continue
-        chosen = [s for _, s in sorted(ranked, key=lambda x: (-x[0], x[1]))[:top]]
+        order = [s for _, s in sorted(ranked, key=lambda x: (-x[0], x[1]))]
+        keep = [s for s in order[:hold] if s in held] if hold else []
+        chosen = keep + [s for s in order if s not in keep][: top - len(keep)]
+        held = chosen
         out[d] = dict.fromkeys(chosen, 1.0 / top)
     return out
 

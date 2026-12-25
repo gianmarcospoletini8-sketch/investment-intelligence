@@ -109,4 +109,6 @@ def test_calibration_with_historical_universe(screened: Repository) -> None:  # 
         "strategia_momentum_doppio",
         "strategia_difesa_attiva",
         "strategia_bilanciere",
+        "strategia_qualita_momentum_soglia",  # strategie 2.2
+        "strategia_leva_con_tendenza",
     } <= keys

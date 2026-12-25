@@ -33,6 +33,14 @@ Nuove combinazioni (costruite sulle schede, una ragione scritta per ognuna)
    difensiva e uscita dal mercato nelle discese lunghe, due difese che si sommano;
 10. ``bilanciere``: 50% momentum + 50% bassa volatilita': due premi documentati che si
     muovono in modo diverso (il momentum attacca, la bassa volatilita' difende).
+
+Solo prova (2.2), fuori dal satellite finche' l'utente non decide se accettare la leva
+11. ``leva_con_tendenza``: ``SSO`` (ETF S&P 500 a leva 2x giornaliera) se a fine mese ``SPY``
+    chiude sopra la media dei suoi ultimi 200 giorni di Borsa, altrimenti ``SHY`` (Gayed e
+    Bilello 2016, "Leverage for the Long Run"). Nella ricerca il controllo e' giornaliero:
+    qui e' a fine mese come tutte le scelte della Taratura, con meno cambi e meno imposte,
+    ma un crollo dentro il mese si prende per intero. I prezzi veri di ``SSO`` contengono
+    gia' le spese e la perdita da ribilanciamento giornaliero della leva.
 """
 
 from __future__ import annotations
@@ -72,6 +80,9 @@ BONDS = ("AGG", "IEF")
 PARITY_ASSETS = ("SPY", "TLT", "GLD", "DBC")
 PARITY_MIN = 3
 TRADING_DAYS = 252
+LEVERED = "SSO"  # ProShares Ultra S&P500, 2x giornaliero, dal 2006
+SMA_DAYS = 200
+STALE_PRICE_DAYS = 10  # ultimo prezzo giornaliero troppo lontano dal fine mese: non si sceglie
 
 Daily = Mapping[str, Sequence[tuple[date, float]]]  # strumento -> prezzi giornalieri
 
@@ -282,6 +293,44 @@ def risk_parity(
             continue
         total = sum(inv.values())
         out[d] = {a: x / total for a, x in inv.items()}
+    return out
+
+
+def above_sma(
+    series: Sequence[tuple[date, float]],
+    days: Sequence[date],
+    d: date,
+    window: int = SMA_DAYS,
+) -> bool | None:
+    """Ultimo prezzo fino a ``d`` sopra la media degli ultimi ``window`` giorni di Borsa
+    (compreso)? ``days``: le date di ``series``, gia' estratte."""
+    hi = bisect_right(days, d)
+    if hi < window or d - days[hi - 1] > timedelta(days=STALE_PRICE_DAYS):
+        return None
+    px = [p for _, p in series[hi - window : hi]]
+    if any(p <= 0 for p in px):
+        return None
+    return px[-1] > statistics.fmean(px)
+
+
+def leveraged_trend(
+    dates: Sequence[date],
+    daily: Daily,
+    levels: Levels,
+    index: str = RISKY,
+    levered: str = LEVERED,
+    safe: str = SAFE,
+) -> Weights:
+    series = daily.get(index, ())
+    days = [x[0] for x in series]
+    out: Weights = {}
+    for d in dates:
+        up = above_sma(series, days, d)
+        if up is None:
+            continue
+        if up and not levels.get(levered, {}).get(d):
+            continue  # ETF a leva senza prezzo quel giorno: nessuna scelta
+        out[d] = {levered: 1.0} if up else _safe(levels, d, safe)
     return out
 
 

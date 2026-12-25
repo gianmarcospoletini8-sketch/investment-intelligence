@@ -46,6 +46,9 @@ CANDIDATES = (
     "fattori_con_tendenza",
     "difesa_attiva",
     "bilanciere",
+    "qualita_momentum_soglia",
+    # "leva_con_tendenza" no: e' solo una prova; la leva entra nel satellite solo se
+    # l'utente decide di accettarne il rischio
 )
 EVEN_MARGIN = 0.01  # "pari": al massimo 1 punto l'anno sotto l'indice in ogni meta'
 CALMER = 0.85  # "meno rischio": volatilita' almeno del 15% piu' bassa
