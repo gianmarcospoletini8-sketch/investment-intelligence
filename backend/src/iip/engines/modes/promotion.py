@@ -70,6 +70,7 @@ class RunSummary(BaseModel):
     drawdown: dict[str, float]
     probability: dict[str, float]  # chiave risultato -> probabilita' corretta
     volatility: dict[str, float | None] = {}  # chiave risultato -> volatilita' annua
+    complete: bool = True  # False: dati iniziati dopo la prima data (cambi, indice)
     latest_weights: dict[str, dict[str, Any]]  # strategia -> {"data", "pesi"}
 
 
@@ -97,6 +98,7 @@ def summarize(run_id: int, output: Mapping[str, Any], params: Mapping[str, Any])
         drawdown={r["key"]: float(r.get("max_drawdown") or 0.0) for r in res},
         probability={k: float(v.get("probabilita") or 0.0) for k, v in trials.items()},
         volatility={r["key"]: annual_volatility(r.get("points") or []) for r in res},
+        complete=not output.get("dati_incompleti"),
         latest_weights=dict((sim.get("strategie") or {}).get("ultimi_pesi") or {}),
     )
 
@@ -133,7 +135,11 @@ class Promotion(BaseModel):
 
 
 def _pick(runs: Sequence[RunSummary], lo: int, hi: int | None) -> RunSummary | None:
-    ok = [r for r in runs if r.historical and r.years >= lo and (hi is None or r.years < hi)]
+    ok = [
+        r
+        for r in runs
+        if r.historical and r.complete and r.years >= lo and (hi is None or r.years < hi)
+    ]
     return max(ok, key=lambda r: r.run_id) if ok else None
 
 
@@ -257,6 +263,14 @@ def evaluate(runs: Sequence[RunSummary]) -> Promotion:
         warnings.append("Manca una taratura di 10 anni con l'universo storico.")
     if long is None:
         warnings.append("Manca una taratura di 16 anni con l'universo storico.")
+    bad = [r for r in runs if r.historical and not r.complete]
+    if bad:
+        newest = max(bad, key=lambda r: r.run_id)
+        warnings.append(
+            f"La taratura a {newest.years} anni del {newest.created[:10]} ha dati che iniziano "
+            "dopo il primo mese (cambi o indice): non vale per le prove, va rifatta dopo "
+            "aggiorna.bat."
+        )
     for r in (short, long):
         if r is not None and not r.taxes:
             warnings.append(f"La taratura a {r.years} anni e' al lordo delle imposte.")

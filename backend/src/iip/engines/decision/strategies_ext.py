@@ -11,7 +11,8 @@ Repliche della letteratura
    2014);
 2. ``conservativa``: la meta' meno volatile, poi la media dei ranghi di momentum 12-1 e valore
    (rendimento degli utili e del free cash flow al posto del rendimento per l'azionista, che
-   i dati storici gratuiti non hanno); i 40 migliori, ogni trimestre (Blitz-van Vliet 2018);
+   i dati storici gratuiti non hanno); i 20 migliori (un quinto della meta' calma, come i
+   100 su 500 dell'originale), ogni trimestre (Blitz-van Vliet 2018);
 3. ``formula_magica``: media dei ranghi di rendimento degli utili (1/PE) e qualita' della
    scheda (che parte dal ritorno sul capitale); i 30 migliori, ricambiati ogni dicembre
    (Greenblatt 2005);
@@ -53,7 +54,9 @@ from iip.engines.decision.strategies import (
 )
 
 LOW_VOL_TOP = 40
-CONSERVATIVE_TOP = 40
+# 20 = un quinto della meta' calma, come nell'originale (100 su 500); con 40 servivano 40
+# titoli calmi con momentum e valore insieme e la strategia non sceglieva mai (2.1)
+CONSERVATIVE_TOP = 20
 MAGIC_TOP = 30
 MAGIC_MONTH = 12
 VOL_DAYS = 365  # 12 mesi di prezzi giornalieri

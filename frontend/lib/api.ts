@@ -2110,6 +2110,7 @@ export interface CalibrationResult {
     risultati: SimResult[];
   };
   errori: string[];
+  dati_incompleti?: string[];
   avvertenza: string;
   calc_run_id: number;
   universo_storico?: {

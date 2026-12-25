@@ -38,7 +38,8 @@ from collections.abc import Mapping, Sequence
 from datetime import date
 from typing import NamedTuple
 
-STRATEGY_VERSION = "2.0"  # 1.1 multifattore; 1.2 maestri (13F); 2.0 libreria (ADR 0100)
+STRATEGY_VERSION = "2.1"  # 1.1 multifattore; 1.2 maestri (13F); 2.0 libreria (ADR 0100)
+# 2.1: formula conservativa con 20 titoli (con 40 non sceglieva mai)
 TOP_STOCKS = 20
 TOP_ETFS = 3
 TOP_MULTI = 40
